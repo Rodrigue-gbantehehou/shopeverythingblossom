@@ -1,0 +1,55 @@
+.dialog {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  width: min(56rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: min(90dvh, 44rem);
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cacao);
+}
+
+.dialog::backdrop { background: rgb(31 22 24 / 68%); backdrop-filter: blur(3px); }
+.modal { position: relative; display: grid; min-height: 30rem; grid-template-columns: minmax(16rem, 0.88fr) minmax(0, 1.12fr); overflow: hidden; background: var(--ivory-cream); box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 30%); }
+.imagePanel { position: relative; min-height: 30rem; overflow: hidden; background: #35292b; }
+.imagePanel > img { object-fit: cover; object-position: 50% 28%; }
+.imageAccent { position: absolute; right: 1.15rem; bottom: 1.15rem; display: grid; width: 5.2rem; height: 5.2rem; place-items: center; border: 1px solid rgb(255 255 255 / 75%); border-radius: 50%; background: var(--rose-nude); color: var(--cacao); font-size: 1.35rem; font-weight: 700; transform: rotate(-8deg); }
+.content { position: relative; display: flex; flex-direction: column; justify-content: center; padding: clamp(2rem, 4vw, 3.6rem); }
+.closeButton { position: absolute; top: 1rem; right: 1rem; display: grid; width: 2.6rem; height: 2.6rem; place-items: center; border: 1px solid rgb(53 41 43 / 35%); border-radius: 50%; background: transparent; color: var(--cacao); cursor: pointer; transition: background-color 160ms ease, color 160ms ease; }
+.closeButton:hover { background: var(--cacao); color: var(--ivory-cream); }
+.closeButton svg { width: 1.15rem; height: 1.15rem; }
+.eyebrow { margin: 0 2.8rem 1rem 0; color: #87464e; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.17em; text-transform: uppercase; }
+.content h2 { max-width: 12ch; margin: 0; color: var(--cacao); font-size: clamp(2rem, 3.5vw, 3.1rem); font-weight: 600; letter-spacing: -0.065em; line-height: 1.03; }
+.description { max-width: 28rem; margin: 1rem 0 1.5rem; font-size: 0.9rem; line-height: 1.65; }
+.form { display: grid; gap: 0.65rem; }
+.emailLabel { font-size: 0.72rem; font-weight: 600; }
+.form input { width: 100%; min-height: 3.25rem; padding: 0.75rem 0.9rem; border: 1px solid rgb(53 41 43 / 45%); border-radius: 0; outline-offset: 3px; background: #fff; color: var(--cacao); font: inherit; font-size: 0.82rem; }
+.form input::placeholder { color: #75686a; opacity: 1; }
+.submitButton { min-height: 3.25rem; margin-top: 0.25rem; padding: 0.75rem 1rem; border: 1px solid var(--cacao); border-radius: 0; background: var(--cacao); color: var(--ivory-cream); font: inherit; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; cursor: pointer; transition: background-color 160ms ease, color 160ms ease; }
+.submitButton:hover { background: var(--rose-nude); color: var(--cacao); }
+.status { margin: 0.25rem 0 0; padding-left: 0.7rem; border-left: 2px solid var(--rose-nude); font-size: 0.75rem; line-height: 1.5; }
+.disclaimer { margin: 1.1rem 0 0; font-size: 0.68rem; font-style: italic; line-height: 1.55; }
+.consent { margin: 0.65rem 0 0; color: #5e5153; font-size: 0.66rem; line-height: 1.5; }
+
+@media (max-width: 680px) {
+  .dialog { width: min(30rem, calc(100vw - 1.25rem)); max-height: calc(100dvh - 1.25rem); }
+  .modal { min-height: 0; grid-template-columns: 1fr; grid-template-rows: minmax(8.5rem, 31dvh) auto; max-height: calc(100dvh - 1.25rem); overflow-y: auto; }
+  .imagePanel { min-height: 8.5rem; }
+  .imagePanel > img { object-position: 50% 24%; }
+  .imageAccent { right: 0.8rem; bottom: 0.65rem; width: 3.7rem; height: 3.7rem; font-size: 1rem; }
+  .content { padding: 1.5rem 1.35rem 1.35rem; }
+  .closeButton { top: 0.65rem; right: 0.65rem; width: 2.35rem; height: 2.35rem; }
+  .eyebrow { margin-bottom: 0.65rem; font-size: 0.61rem; }
+  .content h2 { max-width: 15ch; padding-right: 1rem; font-size: clamp(1.75rem, 8.5vw, 2.4rem); }
+  .description { margin: 0.75rem 0 1rem; font-size: 0.82rem; }
+  .disclaimer { margin-top: 0.8rem; font-size: 0.65rem; }
+  .consent { margin-top: 0.5rem; font-size: 0.63rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .closeButton, .submitButton { transition: none; }
+}

@@ -1,0 +1,62 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  min-height: 15rem;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  padding: 1.5rem;
+  border: 1px solid var(--cacao);
+  border-radius: 0.8rem;
+  background: var(--ivory-cream);
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+.withImage { isolation: isolate; }
+.image { z-index: -2; object-fit: cover; transition: transform 240ms ease; }
+.shade { position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg, rgb(53 41 43 / 4%) 20%, rgb(53 41 43 / 76%) 100%); }
+.withImage:hover .image { transform: scale(1.035); }
+.withImage h2, .withImage p, .withImage .parent, .withImage .index { z-index: 1; color: #fff; }
+.card:hover { border-color: var(--cacao); transform: translateY(-2px); }
+
+.index {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.9rem;
+  color: var(--rose-nude);
+  font-family: var(--font-body);
+  font-size: clamp(3.5rem, 8vw, 6rem);
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+}
+
+.card h2 {
+  position: relative;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: clamp(1.25rem, 2.4vw, 1.75rem);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.card p, .parent { position: relative; max-width: 32rem; margin: 0.75rem 0 0; font-size: 0.83rem; line-height: 1.7; }
+.parent { font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; }
+
+@media (max-width: 760px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card { min-height: 12rem; padding: 1rem; }
+}
+
+@media (max-width: 480px) {
+  .grid { grid-template-columns: 1fr; }
+  .card { min-height: 9rem; }
+}

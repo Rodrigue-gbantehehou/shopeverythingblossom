@@ -1,0 +1,81 @@
+.page {
+  display: grid;
+  min-height: 62svh;
+  place-items: center;
+  padding: clamp(2.5rem, 6vw, 5rem) clamp(1rem, 5vw, 3rem);
+  background: var(--ivory-cream);
+}
+
+.panel {
+  display: grid;
+  width: min(100%, 38rem);
+  gap: 1rem;
+  padding: clamp(1.5rem, 5vw, 3.5rem);
+  border: 1px solid var(--cacao);
+  background: var(--bs-body-bg);
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--cacao);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+}
+
+.panel h1 {
+  margin: 0;
+  color: var(--cacao);
+  font-family: var(--font-body);
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+
+.description {
+  max-width: 34rem;
+  margin: 0;
+  color: var(--bs-body-color);
+  font-size: 0.92rem;
+  line-height: 1.7;
+}
+
+.action {
+  width: fit-content;
+  min-height: 3rem;
+  margin-top: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border: 1px solid var(--cacao);
+  background: var(--cacao);
+  color: var(--ivory-cream);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.action:hover { background: var(--rose-nude); color: var(--cacao); }
+.action:focus-visible, .homeLink:focus-visible { outline: 2px solid var(--cacao); outline-offset: 3px; }
+.action:disabled { cursor: wait; opacity: 0.7; }
+
+.status {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-left: 3px solid var(--rose-nude);
+  background: var(--ivory-cream);
+  color: var(--cacao);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.homeLink {
+  width: fit-content;
+  color: var(--cacao);
+  font-size: 0.78rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}

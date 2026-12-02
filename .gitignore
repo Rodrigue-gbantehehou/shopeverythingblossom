@@ -1,0 +1,38 @@
+# Local application configuration and credentials
+/api/.env
+/api/.env.*
+!/api/.env.example
+!/api/.env.*.example
+/.env
+/.env.*
+!/.env.example
+
+# Runtime data, uploaded media and signing keys
+/api/var/
+/api/vendor/
+/api/public/media/
+/api/config/jwt/*.pem
+*.pem
+*.key
+/docs/xhtml/script/
+
+# Frontend local dependencies and build output
+/frontend/node_modules/
+/frontend/.next/
+/frontend/out/
+/frontend/build/
+/frontend/coverage/
+/frontend/.env*
+!/frontend/.env.example
+/frontend/*.tsbuildinfo
+
+# Local database exports and logs
+*.sql
+*.sqlite
+*.db
+*.dump
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,99 @@
+{
+  "source": {
+    "name": "Open Beauty Facts",
+    "url": "https://world.openbeautyfacts.org",
+    "dataLicense": "ODbL 1.0",
+    "dataLicenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "imageAttribution": "Open Beauty Facts contributors",
+    "imageLicense": "CC BY-SA 3.0",
+    "imageLicenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "retrievedAt": "2026-11-29"
+  },
+  "categories": [
+    { "slug": "skincare", "nameEn": "Skincare", "nameFr": "Soins de la peau" },
+    { "slug": "makeup", "nameEn": "Makeup", "nameFr": "Maquillage" }
+  ],
+  "products": [
+    {
+      "barcode": "3337875597180",
+      "brand": "CeraVe",
+      "quantity": "236 ml",
+      "nameEn": "CeraVe Hydrating Cleanser 236 ml",
+      "nameFr": "CeraVe Nettoyant hydratant 236 ml",
+      "category": "skincare",
+      "image": "https://images.openbeautyfacts.org/images/products/333/787/559/7180/front_en.35.400.jpg"
+    },
+    {
+      "barcode": "3337875597197",
+      "brand": "CeraVe",
+      "quantity": "236 ml",
+      "nameEn": "CeraVe Foaming Cleanser 236 ml",
+      "nameFr": "CeraVe Gel moussant 236 ml",
+      "category": "skincare",
+      "image": "https://images.openbeautyfacts.org/images/products/333/787/559/7197/front_en.5.400.jpg"
+    },
+    {
+      "barcode": "3337875597388",
+      "brand": "CeraVe",
+      "quantity": "454 g",
+      "nameEn": "CeraVe Moisturising Cream 454 g",
+      "nameFr": "CeraVe Crème hydratante 454 g",
+      "category": "skincare",
+      "image": "https://images.openbeautyfacts.org/images/products/333/787/559/7388/front_nl.29.400.jpg"
+    },
+    {
+      "barcode": "3337875784054",
+      "brand": "CeraVe",
+      "quantity": "236 ml",
+      "nameEn": "CeraVe Blemish Control Cleanser 236 ml",
+      "nameFr": "CeraVe Gel nettoyant anti-imperfections 236 ml",
+      "category": "skincare",
+      "image": "https://images.openbeautyfacts.org/images/products/333/787/578/4054/front_en.21.400.jpg"
+    },
+    {
+      "barcode": "3337875597395",
+      "brand": "CeraVe",
+      "quantity": "473 ml",
+      "nameEn": "CeraVe Moisturising Lotion 473 ml",
+      "nameFr": "CeraVe Lait hydratant 473 ml",
+      "category": "skincare",
+      "image": "https://images.openbeautyfacts.org/images/products/333/787/559/7395/front_en.31.400.jpg"
+    },
+    {
+      "barcode": "4005808890576",
+      "brand": "NIVEA",
+      "quantity": "75 ml",
+      "nameEn": "NIVEA Soft Moisturising Cream 75 ml",
+      "nameFr": "NIVEA Soft Crème hydratante 75 ml",
+      "category": "skincare",
+      "image": "https://images.openbeautyfacts.org/images/products/400/580/889/0576/front_en.42.400.jpg"
+    },
+    {
+      "barcode": "3600542541633",
+      "brand": "Garnier",
+      "quantity": "30 ml",
+      "nameEn": "Garnier Vitamin C Super Brightening Night Serum 30 ml",
+      "nameFr": "Garnier Sérum de nuit Vitamine C 30 ml",
+      "category": "skincare",
+      "image": "https://images.openbeautyfacts.org/images/products/360/054/254/1633/front_tr.5.400.jpg"
+    },
+    {
+      "barcode": "3600531411107",
+      "brand": "Maybelline New York",
+      "quantity": "5 ml",
+      "nameEn": "Maybelline New York SuperStay Matte Ink 15 Lover 5 ml",
+      "nameFr": "Maybelline New York SuperStay Matte Ink 15 Lover 5 ml",
+      "category": "makeup",
+      "image": "https://images.openbeautyfacts.org/images/products/360/053/141/1107/front_en.4.400.jpg"
+    },
+    {
+      "barcode": "3600521893500",
+      "brand": "L'Oréal Paris",
+      "quantity": "10.7 ml",
+      "nameEn": "L'Oréal Paris Volume Million Lashes 01 Extra Black Mascara 10.7 ml",
+      "nameFr": "L'Oréal Paris Mascara Volume Million Lashes 01 Extra Black 10,7 ml",
+      "category": "makeup",
+      "image": "https://images.openbeautyfacts.org/images/products/360/052/189/3500/front_nl.9.400.jpg"
+    }
+  ]
+}

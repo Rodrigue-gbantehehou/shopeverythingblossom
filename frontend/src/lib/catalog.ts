@@ -1,0 +1,126 @@
+import type { Locale } from "@/lib/i18n";
+
+export type ProductImage = {
+  id: string;
+  path: string;
+  position: number;
+  cover: boolean;
+  altText: string | null;
+  attribution: string | null;
+  sourceUrl: string | null;
+  license: string | null;
+  licenseUrl: string | null;
+};
+
+export type ProductVariant = {
+  id: string;
+  sku: string;
+  options: Record<string, string | number | boolean | null>;
+  price: { amountMinor: number; currency: string };
+  available: boolean;
+};
+
+export type Product = {
+  id: string;
+  slug: string;
+  brand: string | null;
+  barcode: string | null;
+  packageQuantity: string | null;
+  dataSource: { name: string; url: string | null; license: string | null; licenseUrl: string | null } | null;
+  name: string | null;
+  description: string | null;
+  contentLocale: Locale | null;
+  pricesFrom: Record<string, { amountMinor: number; currency: string }>;
+  categories: { id: string; slug: string; name: string | null; contentLocale: Locale | null }[];
+  inStock: boolean;
+  variants: ProductVariant[];
+  images: ProductImage[];
+  featured: boolean;
+};
+
+type ApiEnvelope<T> = {
+  data: T;
+  meta: {
+    pagination?: PaginationMeta;
+    [key: string]: unknown;
+  };
+  errors: { code?: string; message?: string }[];
+};
+
+export type PaginationMeta = { page: number; size: number; totalItems: number; totalPages: number };
+
+export type Category = {
+  id: string;
+  slug: string;
+  imagePath: string | null;
+  name: string | null;
+  description: string | null;
+  contentLocale: Locale | null;
+  parentId: string | null;
+};
+
+export function withCategoryImages(categories: Category[], products: Product[]): Category[] {
+  return categories.map((category) => {
+    if (category.imagePath) return category;
+    const relatedProduct = products.find((product) =>
+      product.categories.some((productCategory) => productCategory.id === category.id)
+      && product.images.length > 0,
+    );
+    const cover = relatedProduct?.images.find((image) => image.cover) ?? relatedProduct?.images[0];
+    return cover ? { ...category, imagePath: cover.path } : category;
+  });
+}
+
+function apiBaseUrl(): string {
+  return (process.env.API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
+}
+
+async function fetchApi<T>(path: string, locale: Locale): Promise<ApiEnvelope<T>> {
+  const response = await fetch(`${apiBaseUrl()}${path}`, {
+    headers: { Accept: "application/json", "Accept-Language": locale },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(`Catalogue API returned ${response.status}`);
+  }
+
+  return (await response.json()) as ApiEnvelope<T>;
+}
+
+export async function getProducts(locale: Locale, page = 1, size = 24, marketId?: string | null) {
+  const market = marketId ? `&market=${encodeURIComponent(marketId)}` : "";
+  return fetchApi<Product[]>(`/api/v1/products?page=${page}&size=${size}&lang=${locale}${market}`, locale);
+}
+
+export async function getCategories(locale: Locale, page = 1, size = 50) {
+  return fetchApi<Category[]>(`/api/v1/categories?page=${page}&size=${size}&lang=${locale}`, locale);
+}
+
+export async function getProduct(id: string, locale: Locale, marketId?: string | null) {
+  const market = marketId ? `&market=${encodeURIComponent(marketId)}` : "";
+  return fetchApi<Product>(`/api/v1/products/${encodeURIComponent(id)}?lang=${locale}${market}`, locale);
+}
+
+export function resolveProductImage(path: string): string | null {
+  try {
+    const url = new URL(path, `${apiBaseUrl()}/`);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function formatPrice(amountMinor: number, currency: string, locale: Locale): string {
+  try {
+    const formatter = new Intl.NumberFormat(locale === "fr" ? "fr-FR" : "en-US", {
+      style: "currency",
+      currency,
+    });
+    const fractionDigits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
+    return formatter.format(amountMinor / 10 ** fractionDigits);
+  } catch {
+    return `${amountMinor} ${currency}`;
+  }
+}

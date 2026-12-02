@@ -1,0 +1,64 @@
+@font-face {
+  font-family: "cart-feather";
+  src: url("/template/contact/feather.woff") format("woff");
+  font-display: block;
+}
+
+.cartTrigger { position: relative; display: inline-grid; width: 2.75rem; height: 2.75rem; place-items: center; border: 0; background: transparent; color: var(--bs-secondary); cursor: pointer; }
+.cartIcon { font-family: "cart-feather" !important; font-size: 1.55rem; line-height: 1; }
+.cartIcon::before { content: "\e905"; }
+.cartBadge { position: absolute; top: 0.1rem; right: 0.05rem; display: grid; min-width: 1.15rem; height: 1.15rem; place-items: center; padding-inline: 0.18rem; border: 1px solid var(--bs-body-bg); border-radius: 50%; background: var(--bs-primary); color: #fff; font-size: 0.58rem; font-weight: 700; }
+
+.backdrop { position: fixed; z-index: 1040; inset: 0; visibility: hidden; border: 0; background: rgba(10, 51, 102, 0.48); opacity: 0; transition: opacity 300ms ease, visibility 300ms ease; cursor: pointer; }
+.backdropOpen { visibility: visible; opacity: 1; }
+.drawer { position: fixed; z-index: 1045; inset: 0 0 0 auto; display: flex; width: min(28rem, 100vw); height: 100vh; height: 100dvh; overflow: hidden; background: var(--bs-body-bg); color: var(--bs-body-color); box-shadow: -1rem 0 3rem rgba(10, 51, 102, 0.15); transform: translateX(102%); visibility: hidden; transition: transform 420ms ease, visibility 420ms ease; }
+.drawerOpen { transform: translateX(0); visibility: visible; }
+.closeButton { position: absolute; z-index: 1; top: 0.75rem; right: 0.9rem; display: grid; width: 2.6rem; height: 2.6rem; place-items: center; border: 0; background: transparent; color: var(--bs-secondary); font: inherit; font-size: 2rem; line-height: 1; cursor: pointer; }
+.drawerBody { width: 100%; overflow-y: auto; padding: 2rem 1.5rem 1.25rem; }
+.sidebarCartWrapper { display: flex; min-height: 100%; flex-direction: column; }
+.drawerTitle { display: flex; align-items: center; gap: 0.6rem; margin: 0 2.5rem 0 0; padding: 0.3rem 0 1rem; border-bottom: 1px solid rgba(10, 51, 102, 0.15); color: var(--bs-secondary); font-size: 1.05rem; font-weight: 600; }
+.countBadge { display: inline-grid; min-width: 1.35rem; height: 1.35rem; place-items: center; padding-inline: 0.25rem; border-radius: 999px; background: var(--bs-primary); color: #fff; font-size: 0.67rem; }
+.sidebarCart { display: flex; min-height: calc(100dvh - 6rem); flex: 1; flex-direction: column; }
+.itemList { max-height: min(52vh, 34rem); overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.item { padding: 1.2rem 0; border-bottom: 1px solid rgba(10, 51, 102, 0.14); }
+.itemWidget { display: grid; grid-template-columns: 5rem minmax(0, 1fr) 1.6rem; align-items: center; gap: 0.85rem; }
+.media { position: relative; display: grid; width: 5rem; height: 5rem; overflow: hidden; place-items: center; border-radius: 1rem; background: var(--bs-light); color: var(--bs-secondary); font-size: 1.35rem; font-weight: 600; }
+.media img { object-fit: cover; }
+.itemContent { min-width: 0; }
+.itemTitle { display: block; overflow: hidden; color: var(--bs-secondary); font-size: 0.9rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.variantOptions { overflow: hidden; margin: 0.2rem 0 0.65rem; color: var(--bs-body-color); font-size: 0.68rem; text-overflow: ellipsis; white-space: nowrap; }
+.imageCredit { margin: -0.35rem 0 0.55rem; color: var(--bs-body-color); font-size: 0.58rem; line-height: 1.45; }
+.imageCredit a { color: var(--bs-secondary); text-decoration: underline; text-underline-offset: 0.1rem; }
+.itemControls { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.quantityControl { display: grid; grid-template-columns: 1.65rem 1.9rem 1.65rem; height: 1.8rem; overflow: hidden; align-items: center; border: 1px solid var(--bs-secondary); border-radius: 999px; text-align: center; }
+.quantityControl button { display: grid; height: 100%; place-items: center; border: 0; background: var(--bs-secondary); color: #fff; font: inherit; line-height: 1; cursor: pointer; }
+.quantityControl button:disabled { opacity: 0.45; cursor: not-allowed; }
+.quantityControl span { font-size: 0.7rem; }
+.itemPrice { color: var(--bs-secondary); font-size: 0.78rem; white-space: nowrap; }
+.removeButton { display: grid; width: 1.5rem; height: 1.5rem; place-items: center; border: 0; background: transparent; color: var(--bs-secondary); font: inherit; font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.removeButton:disabled { opacity: 0.4; cursor: wait; }
+.unavailable { margin: 0.4rem 0 0; color: var(--bs-primary); font-size: 0.68rem; }
+.totals { margin: auto 0 0.8rem; padding-top: 1rem; }
+.totals p { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; padding: 0.25rem 0; color: var(--bs-secondary); font-size: 0.87rem; }
+.drawerActions { display: grid; gap: 0.6rem; padding-top: 0.6rem; }
+.checkoutButton,
+.viewCartButton { display: flex; min-height: 3rem; align-items: center; justify-content: center; padding: 0.7rem 1rem; border: 1px solid var(--bs-primary); border-radius: 0.35rem; background: var(--bs-primary); color: #fff; font-size: 0.78rem; font-weight: 600; text-align: center; transition: background-color 150ms ease, color 150ms ease; }
+.checkoutButton:hover { background: var(--bs-secondary); border-color: var(--bs-secondary); }
+.viewCartButton { border-color: var(--bs-secondary); background: transparent; color: var(--bs-secondary); }
+.viewCartButton:hover { background: var(--bs-secondary); color: #fff; }
+.drawerActions > p { margin: 0.2rem 0 0; color: var(--bs-body-color); font-size: 0.68rem; line-height: 1.5; text-align: center; }
+.stateMessage { display: grid; min-height: 15rem; align-content: center; justify-items: center; gap: 0.75rem; margin: 0; padding: 1rem; text-align: center; font-size: 0.88rem; }
+.stateMessage p { margin: 0; }
+.textButton { display: inline-flex; min-height: 2.4rem; align-items: center; border: 0; background: transparent; color: var(--bs-primary); font: inherit; font-size: 0.76rem; font-weight: 600; text-decoration: underline; text-underline-offset: 0.2rem; cursor: pointer; }
+.errorMessage { margin: 0.5rem 0; padding: 0.65rem; border-left: 3px solid var(--bs-primary); font-size: 0.78rem; }
+
+@media (max-width: 575px) {
+  .drawer { width: 100vw; }
+  .drawerBody { padding-inline: 1.15rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .drawer,
+  .checkoutButton,
+  .viewCartButton { transition: none; }
+}

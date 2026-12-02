@@ -1,0 +1,8 @@
+{% extends 'emails/base.html.twig' %}
+{% block email_title %}Votre commande a été expédiée{% endblock %}
+{% block email_content %}
+  <h1 style="margin:0 0 16px;color:#35292B;font-size:26px;line-height:1.2">Votre commande a été expédiée</h1>
+  <p style="margin:0 0 16px;font-size:15px;line-height:1.6">La commande {{ order_number }} a été marquée comme expédiée.</p>
+  {% if carrier %}<p style="margin:0 0 8px;font-size:14px;line-height:1.6">Transporteur : {{ carrier }}</p>{% endif %}
+  {% if tracking_number %}<p style="margin:0;font-size:14px;line-height:1.6">Numéro de suivi : {{ tracking_number }}</p>{% endif %}
+{% endblock %}

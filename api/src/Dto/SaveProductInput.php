@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Dto;
+
+use OpenApi\Attributes as OA;
+use Symfony\Component\Validator\Constraints as Assert;
+
+#[OA\Schema(
+    schema: 'SaveProductInput',
+    required: ['slug', 'active', 'featured', 'categoryIds', 'translations'],
+    properties: [
+        new OA\Property(property: 'slug', type: 'string', maxLength: 180, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'),
+        new OA\Property(property: 'active', type: 'boolean'),
+        new OA\Property(property: 'featured', type: 'boolean'),
+        new OA\Property(property: 'categoryIds', type: 'array', maxItems: 100, items: new OA\Items(type: 'string', format: 'uuid')),
+        new OA\Property(property: 'translations', type: 'object', required: ['en'], properties: [
+            new OA\Property(property: 'en', type: 'object', required: ['name'], properties: [
+                new OA\Property(property: 'name', type: 'string', maxLength: 180),
+                new OA\Property(property: 'description', type: 'string', nullable: true),
+                new OA\Property(property: 'seoTitle', type: 'string', maxLength: 180, nullable: true),
+                new OA\Property(property: 'seoDescription', type: 'string', maxLength: 320, nullable: true),
+            ]),
+            new OA\Property(property: 'fr', type: 'object', properties: [
+                new OA\Property(property: 'name', type: 'string', maxLength: 180),
+                new OA\Property(property: 'description', type: 'string', nullable: true),
+                new OA\Property(property: 'seoTitle', type: 'string', maxLength: 180, nullable: true),
+                new OA\Property(property: 'seoDescription', type: 'string', maxLength: 320, nullable: true),
+            ]),
+        ]),
+    ],
+)]
+final readonly class SaveProductInput
+{
+    /** @param list<string> $categoryIds @param array<string, array<string, mixed>> $translations */
+    public function __construct(
+        #[Assert\NotBlank(normalizer: 'trim')]
+        #[Assert\Length(max: 180)]
+        #[Assert\Regex(pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/')]
+        public string $slug,
+        public bool $active,
+        public bool $featured,
+        #[Assert\All([new Assert\Uuid])]
+        #[Assert\Count(max: 100)]
+        public array $categoryIds,
+        #[Assert\Type('array')]
+        #[Assert\Count(min: 1, max: 2)]
+        public array $translations,
+    ) {
+    }
+}

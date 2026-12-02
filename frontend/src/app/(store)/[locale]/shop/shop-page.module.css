@@ -1,0 +1,76 @@
+.shopPage:global(.page-shell) {
+  width: 100%;
+  max-width: none;
+  padding: clamp(2rem, 4vw, 3.75rem) clamp(1.15rem, 5.5vw, 5.5rem) clamp(4rem, 7vw, 7rem);
+}
+
+.shopIntro {
+  display: grid;
+  gap: clamp(1.6rem, 3vw, 2.6rem);
+  margin: 0 auto clamp(2.2rem, 4vw, 3.4rem);
+  padding-bottom: clamp(1.5rem, 3vw, 2.5rem);
+  border-bottom: 1px solid rgb(53 41 43 / 28%);
+}
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  color: var(--bs-body-color);
+  list-style: none;
+  font-size: 0.7rem;
+}
+
+.breadcrumb li + li::before { margin-right: 0.55rem; color: var(--bs-body-color); content: "/"; }
+.breadcrumb a { text-decoration: underline; text-decoration-color: var(--rose-nude); text-underline-offset: 0.2rem; }
+
+.introMain {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.introCopy { max-width: 45rem; }
+.eyebrow { margin: 0 0 0.7rem; color: var(--bs-body-color); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
+.introCopy h1 { margin: 0; color: var(--cacao); font-family: var(--font-body); font-size: clamp(3rem, 7vw, 6.2rem); font-weight: 550; letter-spacing: -0.075em; line-height: 0.95; }
+.introDescription { max-width: 34rem; margin: 1rem 0 0; color: var(--bs-body-color); font-size: clamp(0.82rem, 1vw, 0.95rem); line-height: 1.7; }
+
+.shopLinks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.shopLinks a { display: inline-flex; min-height: 2.8rem; align-items: center; justify-content: center; padding: 0.7rem 1rem; border: 1px solid var(--cacao); color: var(--cacao); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.07em; text-decoration: none; text-transform: uppercase; transition: background-color 150ms ease, color 150ms ease; }
+.shopLinks a:hover { background: var(--cacao); color: var(--ivory-cream); }
+.shopLinks a:focus-visible { outline: 2px solid var(--cacao); outline-offset: 3px; }
+
+.catalogue { width: 100%; max-width: 110rem; margin-inline: auto; }
+
+/* Shop-only square tiles; the home carousel and wishlist keep their own styling. */
+.catalogue :global(.shop-card-square) { overflow: hidden; border: 1px solid rgb(53 41 43 / 16%); border-radius: 0; background: var(--ivory-cream); box-shadow: 0 3px 14px rgb(53 41 43 / 7%); }
+.catalogue :global(.shop-card-square .dz-media) { aspect-ratio: 0.9; border-radius: 0; background: var(--ivory-cream); }
+.catalogue :global(.shop-card-square .dz-content) { min-height: 8.5rem; align-items: flex-start; flex-direction: column; justify-content: flex-start; gap: 0.45rem; padding: 1rem 1rem 1.1rem; border: 0; border-top: 1px solid rgb(53 41 43 / 12%); border-radius: 0; background: var(--ivory-cream); }
+.catalogue :global(.shop-card-square .inner-content) { width: 100%; }
+.catalogue :global(.shop-card-square .title) { color: var(--cacao); font-size: clamp(0.92rem, 1.2vw, 1.08rem); line-height: 1.35; }
+.catalogue :global(.shop-card-square .product-card-categories) { min-height: 0; margin-top: 0.4rem; color: var(--bs-body-color); font-size: 0.65rem; letter-spacing: 0.07em; text-transform: uppercase; }
+.catalogue :global(.shop-card-square .price) { margin-top: 0.6rem; color: var(--cacao); font-size: 0.9rem; font-weight: 650; }
+.catalogue :global(.shop-card-square .shop-action) { border-radius: 0; box-shadow: none; }
+.catalogue :global(.shop-card-square .shop-action:focus-visible) { outline: 2px solid var(--cacao); outline-offset: 2px; }
+.catalogueMessage { margin-bottom: 2rem; }
+
+@media (max-width: 700px) {
+  .shopPage:global(.page-shell) { padding: 1.7rem 1rem 4rem; }
+  .introMain { align-items: flex-start; flex-direction: column; gap: 1.3rem; }
+  .shopIntro { gap: 1.4rem; margin-bottom: 1.7rem; padding-bottom: 1.4rem; }
+  .introCopy h1 { font-size: clamp(2.8rem, 13vw, 4.5rem); }
+  .introDescription { margin-top: 0.75rem; }
+  .catalogue :global(.shop-card-square .dz-content) { min-height: 8rem; padding: 0.8rem 0.75rem 0.9rem; }
+  .catalogue :global(.shop-card-square .title) { font-size: 0.88rem; }
+  .catalogue :global(.shop-card-square .price) { font-size: 0.82rem; }
+  .catalogue :global(.shop-card-square .shop-action) { min-width: 2.5rem; min-height: 2.5rem; }
+  .shopLinks { width: 100%; }
+  .shopLinks a { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shopLinks a { transition: none; }
+}

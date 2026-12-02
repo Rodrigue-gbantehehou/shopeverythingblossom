@@ -1,0 +1,6 @@
+Votre commande a été livrée
+
+La commande {{ order_number }} a été marquée comme livrée.
+{% if carrier %}Transporteur : {{ carrier }}
+{% endif %}{% if tracking_number %}Numéro de suivi : {{ tracking_number }}
+{% endif %}

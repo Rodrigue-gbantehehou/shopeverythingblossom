@@ -1,0 +1,6 @@
+Votre commande a été expédiée
+
+La commande {{ order_number }} a été marquée comme expédiée.
+{% if carrier %}Transporteur : {{ carrier }}
+{% endif %}{% if tracking_number %}Numéro de suivi : {{ tracking_number }}
+{% endif %}

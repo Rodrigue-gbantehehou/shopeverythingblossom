@@ -1,0 +1,9 @@
+{% extends 'emails/base.html.twig' %}
+{% block email_title %}Verify your email{% endblock %}
+{% block email_content %}
+  <h1 style="margin:0 0 16px;color:#35292B;font-size:26px;line-height:1.2">Verify your email</h1>
+  <p style="margin:0 0 24px;font-size:15px;line-height:1.6">Use the button below to verify the email address for your Everything Blossom account.</p>
+  <p style="margin:0 0 28px"><a href="{{ verification_url }}" style="display:inline-block;padding:14px 22px;background:#35292B;color:#F8F5F1;text-decoration:none;font-size:14px;font-weight:bold">Verify email address</a></p>
+  <p style="margin:0 0 12px;font-size:13px;line-height:1.6">This link expires in {{ expires_in }}. If you did not create an account, you can ignore this email.</p>
+  <p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all">If the button does not work, copy this link:<br>{{ verification_url }}</p>
+{% endblock %}

@@ -1,0 +1,24 @@
+nelmio_api_doc:
+    documentation:
+        info:
+            title: Shop Everything Blossom API
+            description: API REST JSON de la boutique Shop Everything Blossom.
+            version: 1.0.0
+        servers:
+            - url: http://localhost:8000
+              description: Environnement local
+            - url: https://api.shopeverythingblossom.com
+              description: Domaine de production prévu
+        components:
+            securitySchemes:
+                Bearer:
+                    type: http
+                    scheme: bearer
+                    bearerFormat: JWT
+                GuestCartCookie:
+                    type: apiKey
+                    in: cookie
+                    name: cart_token
+    areas: # to filter documented areas
+        path_patterns:
+            - ^/api/v1(?!/doc(?:\.json)?$)

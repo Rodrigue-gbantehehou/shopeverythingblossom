@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Service;
+
+use App\Entity\User;
+
+final readonly class AccountVerificationEmailSender
+{
+    public function __construct(private TransactionalEmailSender $emails)
+    {
+    }
+
+    public function send(User $user, string $locale, string $verificationUrl, string $expiresIn): void
+    {
+        $isFrench = $locale === 'fr';
+        $this->emails->send(
+            $user->getEmail(),
+            $isFrench ? 'Confirmez votre adresse e-mail — Everything Blossom' : 'Verify your email — Everything Blossom',
+            sprintf('emails/account-verification.%s.html.twig', $isFrench ? 'fr' : 'en'),
+            $locale,
+            ['verification_url' => $verificationUrl, 'expires_in' => $expiresIn],
+            sprintf('emails/account-verification.%s.txt.twig', $isFrench ? 'fr' : 'en'),
+        );
+    }
+}

@@ -1,0 +1,16 @@
+.profile { display: grid; gap: 1.25rem; }
+.profile header { padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid rgb(53 41 43 / 12%); border-radius: .35rem; background: linear-gradient(110deg, rgb(238 159 168 / 17%), rgb(248 245 241 / 70%) 64%); }
+.profile header h2 { margin: 0; color: var(--cacao); font-size: clamp(1.35rem, 2.3vw, 1.9rem); font-weight: 600; letter-spacing: -.025em; }
+.profile header p:last-child { margin: .5rem 0 0; color: var(--bs-body-color); font-size: .78rem; line-height: 1.6; }
+.eyebrow { margin: 0 0 .35rem; color: #87464e; font-size: .64rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.details { display: grid; margin: 0; border-top: 1px solid rgb(53 41 43 / 15%); }
+.details > div { display: grid; grid-template-columns: minmax(9rem, .45fr) minmax(0, 1fr); gap: 1rem; padding: 1rem .25rem; border-bottom: 1px solid rgb(53 41 43 / 15%); }
+.details dt { color: #75686a; font-size: .73rem; }
+.details dd { margin: 0; color: var(--cacao); font-size: .82rem; font-weight: 600; overflow-wrap: anywhere; }
+.note, .notice, .success { margin: 0; padding: .8rem 1rem; border-left: 3px solid var(--cacao); color: var(--bs-body-color); font-size: .78rem; line-height: 1.6; }
+.notice { border-color: #87464e; }
+.success { border-color: #4b7658; }
+.passwordForm { display: grid; gap: 1.1rem; max-width: 38rem; padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid rgb(53 41 43 / 13%); border-radius: .35rem; background: var(--bs-body-bg); }
+.passwordForm h3 { margin: 0; color: var(--cacao); font-size: 1rem; }
+.passwordForm button { justify-self: start; }
+@media (max-width: 520px) { .details > div { grid-template-columns: 1fr; gap: .35rem; } .passwordForm button { width: 100%; } }

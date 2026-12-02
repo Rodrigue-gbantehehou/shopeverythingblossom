@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="{{ email_locale|default('en') }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width">
+    <title>{% block email_title %}Everything Blossom{% endblock %}</title>
+  </head>
+  <body style="margin:0;background:#FFF8F7;color:#4D3B3F;font-family:Arial,sans-serif">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#FFF8F7;padding:32px 12px">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#F8F5F1">
+          <tr><td style="padding:28px 32px;background:#EE9FA8;color:#35292B;font-size:14px;font-weight:bold;letter-spacing:2px">EVERYTHING BLOSSOM</td></tr>
+          <tr><td style="padding:32px;color:#4D3B3F">{% block email_content %}{% endblock %}</td></tr>
+          <tr><td style="padding:18px 32px;background:#F8F5F1;color:#4D3B3F;font-size:12px">Everything Blossom</td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>

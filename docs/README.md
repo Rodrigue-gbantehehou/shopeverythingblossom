@@ -1,0 +1,58 @@
+# Documentation du projet
+
+Cette documentation conserve les règles de travail et les décisions utiles aux personnes et agents qui contribueront au projet.
+
+## Lire dans cet ordre
+
+1. [`../AGENTS.md`](../AGENTS.md) — consignes communes du dépôt.
+2. [`../SHOP_EVERYTHING_BLOSSOM_MASTER_SPECIFICATION.md`](../SHOP_EVERYTHING_BLOSSOM_MASTER_SPECIFICATION.md) — vision et exigences initiales.
+3. [`project-status.md`](project-status.md) — état constaté et prochaines étapes.
+4. [`brand-direction.md`](brand-direction.md) — thème copié et autres éléments créatifs proposés.
+5. [`business-inputs.md`](business-inputs.md) — informations métier à obtenir.
+6. [`decisions/`](decisions/) — décisions datées et leur statut.
+
+Pour toute conception ou implémentation backend, lire également [`backend-api-architecture.md`](backend-api-architecture.md) ; les choix encore ouverts y sont identifiés comme tels.
+
+Le contrat des routes backend réellement disponibles est résumé dans [`api-contract.md`](api-contract.md) et exposé en OpenAPI depuis l'application.
+
+L'aperçu technique des coupons attachés au panier et les règles encore en attente de validation sont décrits dans [`decisions/2026-12-02-aperçu-coupon-panier.md`](decisions/2026-12-02-aperçu-coupon-panier.md).
+
+L'espace d'administration utilise un cadre distinct de la boutique avec barre latérale; voir [`decisions/2026-12-02-interface-admin-independante.md`](decisions/2026-12-02-interface-admin-independante.md).
+
+Le modèle relationnel complet à implémenter est décrit dans [`database-model.md`](database-model.md).
+
+Les règles du catalogue et de ses URLs sont cadrées par [`decisions/2026-11-26-catalogue-fictif.md`](decisions/2026-11-26-catalogue-fictif.md) et [`decisions/2026-11-26-catalogue-api.md`](decisions/2026-11-26-catalogue-api.md). Les choix MySQL, JWT, langue API, OpenAPI, stockage des traductions et périmètre complet sont documentés dans [`decisions/2026-11-26-mysql.md`](decisions/2026-11-26-mysql.md), [`decisions/2026-11-26-auth-jwt.md`](decisions/2026-11-26-auth-jwt.md), [`decisions/2026-11-26-langue-api.md`](decisions/2026-11-26-langue-api.md), [`decisions/2026-11-26-openapi.md`](decisions/2026-11-26-openapi.md), [`decisions/2026-11-26-stockage-traductions.md`](decisions/2026-11-26-stockage-traductions.md) et [`decisions/2026-11-26-perimetre-produit-complet.md`](decisions/2026-11-26-perimetre-produit-complet.md). La hiérarchie des catégories et la conservation de 30 jours des paniers restent proposées dans [`decisions/2026-11-26-hierarchie-categories.md`](decisions/2026-11-26-hierarchie-categories.md) et [`decisions/2026-11-26-retention-panier.md`](decisions/2026-11-26-retention-panier.md).
+
+La proposition de limitation des tentatives de connexion est décrite dans [`decisions/2026-11-27-limitation-debit.md`](decisions/2026-11-27-limitation-debit.md) ; les seuils restent à confirmer.
+
+La modale de newsletter et l'offre de première commande demandées par le propriétaire sont décrites dans [`decisions/2026-11-29-modale-newsletter-offre-premiere-commande.md`](decisions/2026-11-29-modale-newsletter-offre-premiere-commande.md). L'inscription enregistre le consentement et le parcours signé de désinscription est décrit dans [`decisions/2026-12-02-desinscription-newsletter.md`](decisions/2026-12-02-desinscription-newsletter.md). Aucun courriel newsletter ni code de coupon n'est envoyé tant que le checkout et les règles complètes du coupon ne sont pas définis.
+
+Le socle mail backend utilise `api/src/Service/TransactionalEmailSender.php` et la mise en page Twig commune `api/templates/emails/base.html.twig`. Les courriels transactionnels d'inscription, récupération de mot de passe et expédition existent en HTML et texte brut, en anglais et français. La newsletter a un lien signé de désinscription et une page de confirmation, mais son envoi promotionnel et son code coupon restent désactivés jusqu'à la définition des règles coupon et à l'implémentation du checkout. Les routes, limites de débit et migrations sont décrites dans [`api-contract.md`](api-contract.md).
+
+Les marchés pays/devise configurables et leurs tarifs par variante sont cadrés dans [`decisions/2026-11-29-marches-et-prix-par-pays.md`](decisions/2026-11-29-marches-et-prix-par-pays.md), puis décrits dans le contrat API et le modèle de données.
+
+Les prix de référence XOF enregistrés pour les neuf variantes catalogue, avec leurs sources et incertitudes, sont dans [`proposals/2026-11-29-prix-catalogue-xof.md`](proposals/2026-11-29-prix-catalogue-xof.md). Le propriétaire a demandé leur enregistrement ; le stock initial reste nul.
+
+La palette rose `#EE9FA8`, cacao et ivoire est définie dans [`decisions/2026-11-29-hero-beaute-africaine-rose.md`](decisions/2026-11-29-hero-beaute-africaine-rose.md), corrigée selon la précision du propriétaire : le hero est une vitrine de vente alimentée par les produits de l'API. Cette décision remplace la palette `skin-3` et le hero ClinicMaster.
+
+Le stockage local des images d'administration pour le développement, ses formats et ses limites sont définis dans [`decisions/2026-12-02-stockage-media-local.md`](decisions/2026-12-02-stockage-media-local.md).
+
+Le template ClinicMaster fourni dans `docs/xhtml` a été choisi comme référence visuelle du frontend ; son périmètre d'adaptation est décrit dans [`decisions/2026-11-28-template-frontend.md`](decisions/2026-11-28-template-frontend.md).
+
+La proposition d'architecture du frontend Next.js et de ses routes localisées est décrite dans [`decisions/2026-11-28-architecture-frontend.md`](decisions/2026-11-28-architecture-frontend.md). L'état précis des parcours intégrés, des pages non publiées et des limites front/API figure dans [`../frontend/README.md`](../frontend/README.md).
+
+La préparation du frontend Next.js pour Passenger sur O2switch et les étapes cPanel sont documentées dans [`hebergement-o2switch-passenger.md`](hebergement-o2switch-passenger.md), selon la décision [`2026-12-02-hebergement-frontend-o2switch-passenger.md`](decisions/2026-12-02-hebergement-frontend-o2switch-passenger.md). Aucun déploiement n'a été effectué.
+
+La préparation conjointe des domaines `shopeverythingblossom.com` et `api.shopeverythingblossom.com`, des environnements de production, des sauvegardes et du rollback O2switch est décrite dans [`deploiement-production-o2switch.md`](deploiement-production-o2switch.md).
+
+Le catalogue réel importé depuis Open Beauty Facts, ses licences et sa commande de réimport sont documentés dans [`decisions/2026-11-29-source-catalogue-open-beauty-facts.md`](decisions/2026-11-29-source-catalogue-open-beauty-facts.md) ; le manifeste machine-readable est servi dans `api/public/open-data/`.
+
+Les parcours frontend actuellement raccordés et leurs limites sont documentés dans [`../frontend/README.md`](../frontend/README.md) ; comparer avec [`api-contract.md`](api-contract.md) avant tout nouvel écran afin de ne pas simuler une route absente.
+
+## Règles de maintenance
+
+- Modifier ces documents au fil des décisions, pas en recopiant toute la spécification.
+- Toute proposition doit être étiquetée « proposée » ; seule une validation explicite du propriétaire permet de la marquer « approuvée ».
+- Ajouter une décision importante dans `decisions/` avec date, statut, contexte, choix et conséquences.
+- Conserver les inconnues visibles. Ne pas les remplir par des suppositions.
+- Actualiser `project-status.md` après une étape significative et indiquer les vérifications réellement faites.

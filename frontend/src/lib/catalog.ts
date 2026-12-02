@@ -48,6 +48,7 @@ type ApiEnvelope<T> = {
 };
 
 export type PaginationMeta = { page: number; size: number; totalItems: number; totalPages: number };
+export type CmsPage = { key: string; locale: Locale; title: string; body: string; seoTitle: string | null; seoDescription: string | null };
 
 export type Category = {
   id: string;
@@ -95,6 +96,14 @@ export async function getProducts(locale: Locale, page = 1, size = 24, marketId?
 
 export async function getCategories(locale: Locale, page = 1, size = 50) {
   return fetchApi<Category[]>(`/api/v1/categories?page=${page}&size=${size}&lang=${locale}`, locale);
+}
+
+export async function getPublishedPage(key: string, locale: Locale): Promise<CmsPage | null> {
+  try {
+    return (await fetchApi<CmsPage>(`/api/v1/content/pages/${encodeURIComponent(key)}?lang=${locale}`, locale)).data;
+  } catch {
+    return null;
+  }
 }
 
 export async function getProduct(id: string, locale: Locale, marketId?: string | null) {

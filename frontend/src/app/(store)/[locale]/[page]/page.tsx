@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { getMessages, isLocale } from "@/lib/i18n";
 import styles from "./page.module.css";
 import { CatalogSources } from "@/components/catalog-sources";
+import { getPublishedPage } from "@/lib/catalog";
 
 const pageTitles = {
   about: "aboutPage",
@@ -26,21 +27,22 @@ function isInfoPage(value: string): value is InfoPage { return Object.hasOwn(pag
 export async function generateMetadata({ params }: { params: Promise<{ locale: string; page: string }> }): Promise<Metadata> {
   const { locale, page } = await params;
   if (!isLocale(locale) || !isInfoPage(page)) return { title: "Not found" };
-  return { title: getMessages(locale)[pageTitles[page]] };
+  const cmsPage = page === "about" || page === "contact" ? await getPublishedPage(page, locale) : null;
+  return { title: cmsPage?.seoTitle ?? cmsPage?.title ?? getMessages(locale)[pageTitles[page]], description: cmsPage?.seoDescription ?? undefined };
 }
 
 export default async function InformationPage({ params }: { params: Promise<{ locale: string; page: string }> }) {
   const { locale, page } = await params;
   if (!isLocale(locale) || !isInfoPage(page)) notFound();
   const messages = getMessages(locale);
+  const cmsPage = page === "about" || page === "contact" ? await getPublishedPage(page, locale) : null;
 
   if (page === "sources") return <CatalogSources locale={locale} />;
 
   if (page === "contact") {
-    const channels = locale === "fr"
-      ? ["Adresse", "Téléphone", "E-mail", "Horaires"]
-      : ["Address", "Call Us", "Send us a Mail", "Opening Time"];
-    const contactIcons = ["icon-map-pin", "icon-phone", "icon-mail", "icon-clock"];
+    const channels = locale === "fr" ? ["WhatsApp", "E-mail"] : ["WhatsApp", "Email"];
+    const contactDetails = (cmsPage?.body ?? "").split("\n").filter((line) => /whatsapp|e-mail|email/i.test(line));
+    const contactIcons = ["icon-phone", "icon-mail"];
     const contactFormLabels = locale === "fr"
       ? { name: "Votre nom", email: "Votre adresse e-mail", phone: "Numéro de téléphone", message: "Écrivez votre message", send: "Envoyer le message" }
       : { name: "Your Name", email: "Your Email Address", phone: "Phone Number", message: "Write Message", send: "Send Message" };
@@ -54,7 +56,7 @@ export default async function InformationPage({ params }: { params: Promise<{ lo
         >
           <div className="container">
             <div className={`dz-bnr-inr-entry d-table-cell wow fadeInUp ${styles.bannerContent}`} data-wow-delay="0.2s" data-wow-duration="0.8s">
-              <h1 id="contact-title">{messages.contactPage}</h1>
+              <h1 id="contact-title">{cmsPage?.title ?? messages.contactPage}</h1>
               <nav aria-label={messages.informationSection} className="breadcrumb-row wow fadeInUp" data-wow-delay="0.4s" data-wow-duration="0.8s">
                 <ol className="breadcrumb">
                   <li className="breadcrumb-item"><Link href={`/${locale}`}>{messages.backHome}</Link></li>
@@ -79,14 +81,14 @@ export default async function InformationPage({ params }: { params: Promise<{ lo
           <div className="container">
             <div className={`row ${styles.infoGrid}`}>
               {channels.map((channel, index) => (
-                <div key={channel} className={`col-xl-3 col-sm-6 m-b30 wow fadeInUp ${styles.infoColumn}`} data-wow-delay={`${0.2 + index * 0.2}s`} data-wow-duration="0.8s">
+              <div key={channel} className={`col-xl-3 col-sm-6 m-b30 wow fadeInUp ${styles.infoColumn}`} data-wow-delay={`${0.2 + index * 0.2}s`} data-wow-duration="0.8s">
                   <article className={`icon-bx-wraper style-2 bg-white box-hover ${index === 2 ? "active" : ""} ${styles.infoCard}`}>
                     <div className="icon-bx bg-secondary">
                       <span className="icon-cell"><i className={`feather ${contactIcons[index]}`} aria-hidden="true" /></span>
                     </div>
                     <div className="icon-content">
                       <h2 className="dz-title fw-semibold">{channel}</h2>
-                      <p>{messages.informationNotPublished}</p>
+                      <p>{contactDetails[index] ?? messages.informationNotPublished}</p>
                     </div>
                   </article>
                 </div>
@@ -156,6 +158,8 @@ export default async function InformationPage({ params }: { params: Promise<{ lo
       </main>
     );
   }
+
+  if (page === "about" && cmsPage) return <main id="main-content" className="page-shell"><article className="information-page"><p className="eyebrow">{messages.informationSection}</p><h1>{cmsPage.title}</h1>{cmsPage.body.split(/\n\s*\n/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}<Link className="button button-primary" href={`/${locale}/shop`}>{messages.backToCollection}</Link></article></main>;
 
   return <main id="main-content" className="page-shell"><article className="information-page"><p className="eyebrow">{messages.informationSection}</p><h1>{messages[pageTitles[page]]}</h1><p role="status">{messages.informationNotPublished}</p><Link className="button button-primary" href={`/${locale}/shop`}>{messages.backToCollection}</Link></article></main>;
 }

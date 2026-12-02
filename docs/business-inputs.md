@@ -1,13 +1,17 @@
-# Informations métier à confirmer
+# Informations métier confirmées et à confirmer
 
 Ne pas inventer les réponses. Renseigner les éléments quand le propriétaire les confirme.
 
 ## Marque et clientèle
 
-- Histoire de l'entreprise et origine du nom : à confirmer.
-- Pays d'enregistrement et identité légale : à confirmer.
+- Nom communiqué par le propriétaire : **Blossom Treasure Cosmetics** ; nom de domaine commercial : **shopeverythingblossom.com**.
+- Sigle/logo souhaité : **BTC**, pour « Blossom Treasure Cosmetics ». Le dessin du logo et ses variantes restent à créer et valider.
+- Activité communiquée : boutique en ligne de produits de soin de la peau et de beauté, basée à Cotonou, Bénin.
+- L'entreprise indique livrer au Bénin et expédier vers le Nigeria, le Ghana, le Togo, la Côte d'Ivoire et d'autres destinations. Les pays effectivement desservis, tarifs, délais et conditions restent à confirmer avant publication d'une politique de livraison.
+- Les commandes sont passées sur `shopeverythingblossom.com`.
+- Pays d'enregistrement et identité légale : à confirmer ; le lieu d'activité à Cotonou ne suffit pas à l'établir.
 - Langue par défaut : anglais. Français : langue supplémentaire disponible. Clientèle cible et autres langues éventuelles : à confirmer.
-- Marchés desservis : à confirmer.
+- Marchés et devises activés dans le checkout : à confirmer, même si les destinations annoncées sont listées ci-dessus.
 - Slogan et direction de logo : propositions à valider.
 
 ## Catalogue
@@ -22,7 +26,7 @@ Ne pas inventer les réponses. Renseigner les éléments quand le propriétaire 
 - Moyens de paiement et éligibilité du marchand : à confirmer.
 - Zones, prestataires, tarifs et délais de livraison : à confirmer.
 - Politique de retour, remboursement et annulation : à confirmer.
-- Contact client et horaires de support : à confirmer.
+- Contact fourni : WhatsApp **+229 01 51 31 39 44** (numéro saisi : `0151313944`) ; e-mail **ebereemmanuel072@gmail.com**. Horaires de support : à confirmer.
 - Conditions de newsletter et politique de confidentialité : à définir.
 - L'offre newsletter approuvée est de 10 % pour le premier achat sur le site ou en boutique ; le propriétaire confirme qu'elle doit aussi s'appliquer en boutique. Durée du code, cumul avec d'autres offres, exclusions et procédure de validation en boutique : à définir avant émission.
 

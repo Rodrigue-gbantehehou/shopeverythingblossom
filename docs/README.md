@@ -33,6 +33,8 @@ Les marchés pays/devise configurables et leurs tarifs par variante sont cadrés
 
 Le nom Blossom Treasure Cosmetics, le sigle BTC, les destinations annoncées et les coordonnées fournies le 2026-12-02 sont consignés dans [`decisions/2026-12-02-identite-et-coordonnees-commerciales.md`](decisions/2026-12-02-identite-et-coordonnees-commerciales.md) et [`business-inputs.md`](business-inputs.md). La publication frontend doit utiliser le CMS/API.
 
+Les pages CMS publiques About et Contact sont exposées par `GET /api/v1/content/pages/{key}` et les contenus anglais/français communiqués ont été publiés dans la base locale avec `app:content:publish-brand-pages`. Le frontend les lit via l'API ; voir [`api-contract.md`](api-contract.md).
+
 Les prix de référence XOF enregistrés pour les neuf variantes catalogue, avec leurs sources et incertitudes, sont dans [`proposals/2026-11-29-prix-catalogue-xof.md`](proposals/2026-11-29-prix-catalogue-xof.md). Le propriétaire a demandé leur enregistrement ; le stock initial reste nul.
 
 La palette rose `#EE9FA8`, cacao et ivoire est définie dans [`decisions/2026-11-29-hero-beaute-africaine-rose.md`](decisions/2026-11-29-hero-beaute-africaine-rose.md), corrigée selon la précision du propriétaire : le hero est une vitrine de vente alimentée par les produits de l'API. Cette décision remplace la palette `skin-3` et le hero ClinicMaster.

@@ -110,6 +110,59 @@ final class ProductVariantManagementService
         });
     }
 
+    /**
+     * Set absolute physical stock targets atomically. Reapplying the same targets is a no-op.
+     *
+     * @param list<array{variantId: string, targetOnHand: int}> $targets
+     */
+    public function synchronizeInventoryTargets(array $targets, string $reference): int
+    {
+        $reference = trim($reference);
+        if ($reference === '' || iconv_strlen($reference, 'UTF-8') > 190) {
+            throw new \InvalidArgumentException('The stock import reference must contain 1 to 190 characters.');
+        }
+
+        return $this->entityManager->wrapInTransaction(function (EntityManagerInterface $entityManager) use ($targets, $reference): int {
+            $changed = 0;
+            foreach ($targets as $target) {
+                $variant = $entityManager->find(ProductVariant::class, $target['variantId'], LockMode::PESSIMISTIC_WRITE);
+                if (!$variant instanceof ProductVariant) {
+                    throw new \RuntimeException(sprintf('Variant %s no longer exists; the import was rolled back.', $target['variantId']));
+                }
+
+                $stock = $variant->getInventory();
+                if ($stock === null) {
+                    $stock = new InventoryStock();
+                    $variant->setInventory($stock);
+                    $entityManager->persist($stock);
+                } else {
+                    $entityManager->lock($stock, LockMode::PESSIMISTIC_WRITE);
+                }
+
+                $delta = $target['targetOnHand'] - $stock->getOnHand();
+                if ($delta === 0) {
+                    continue;
+                }
+                if (abs($delta) > 1_000_000) {
+                    throw new \RuntimeException(sprintf('The adjustment for SKU %s exceeds the 1,000,000 unit movement limit; the import was rolled back.', $variant->getSku()));
+                }
+                if ($target['targetOnHand'] < $stock->getReserved()) {
+                    throw new \RuntimeException(sprintf('Target stock for SKU %s is below its %d reserved units; the import was rolled back.', $variant->getSku(), $stock->getReserved()));
+                }
+
+                $stock->setOnHand($target['targetOnHand']);
+                $movement = new InventoryMovement($variant, $delta, 'correction');
+                $movement->setReference($reference);
+                $entityManager->persist($movement);
+                ++$changed;
+            }
+
+            $entityManager->flush();
+
+            return $changed;
+        });
+    }
+
     private function assertUniqueSku(string $sku): void
     {
         if ($this->variants->findBySku(trim($sku)) !== null) {

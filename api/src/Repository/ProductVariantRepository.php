@@ -51,6 +51,19 @@ final class ProductVariantRepository extends ServiceEntityRepository
         return $this->findOneBy(['sku' => $sku]);
     }
 
+    /** @return list<ProductVariant> */
+    public function findActiveForStockTemplate(): array
+    {
+        return $this->createQueryBuilder('variant')
+            ->innerJoin('variant.product', 'product')->addSelect('product')
+            ->leftJoin('variant.inventory', 'inventory')->addSelect('inventory')
+            ->andWhere('variant.active = true')
+            ->andWhere('product.active = true')
+            ->orderBy('variant.sku', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
     public function findForAdministration(string $id): ?ProductVariant
     {
         return $this->createQueryBuilder('variant')

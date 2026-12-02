@@ -22,6 +22,8 @@ API_BASE_URL=https://api.shopeverythingblossom.com
 
 `NEXT_PUBLIC_*` est compilé dans les bundles navigateur au moment du build. `API_BASE_URL` est aussi utilisé au runtime pour les requêtes effectuées côté serveur. Ne mettre aucun secret dans `NEXT_PUBLIC_*`.
 
+La configuration Next.js refuse maintenant le démarrage/build en production si `NEXT_PUBLIC_API_BASE_URL` est absent, invalide ou pointe vers localhost. Cela évite de publier silencieusement un bundle navigateur qui cible l'ordinateur du visiteur.
+
 ```bash
 npm ci
 npm run build

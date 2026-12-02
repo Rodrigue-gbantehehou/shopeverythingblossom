@@ -4,6 +4,7 @@ import { getMessages } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { PrimaryNavigation } from "@/components/primary-navigation";
 import { CartPanel } from "@/components/cart-panel";
+import styles from "@/components/template-shell.module.css";
 
 export function SiteHeader({ locale }: { locale: Locale }) {
   const messages = getMessages(locale);
@@ -14,7 +15,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
         {messages.skipToContent}
       </a>
       <div className="announcement-bar wow fadeInDown" data-wow-duration="0.8s">{messages.announcement}</div>
-      <header className="site-header template-header">
+      <header className={`site-header template-header ${styles.headerLayout}`}>
         <Link className="wordmark wow fadeInDown" data-wow-delay="0.2s" data-wow-duration="0.8s" href={`/${locale}`} aria-label={messages.homeLabel}>
           <span>EVERYTHING<br />BLOSSOM</span>
         </Link>

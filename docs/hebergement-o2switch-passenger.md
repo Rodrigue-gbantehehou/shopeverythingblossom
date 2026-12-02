@@ -27,6 +27,8 @@ npm ci
 npm run build
 ```
 
+Le script `build` appelle Next.js avec `--webpack`. Certains serveurs O2switch ont une version de glibc trop ancienne pour le binaire natif SWC requis par Turbopack ; le build Webpack fonctionne avec les bindings WASM disponibles sur ces hôtes.
+
 Transférer le code frontend requis et le répertoire généré `frontend/.next/standalone/` après un build réussi, sans transférer les sources `.next` de développement. Les dépendances natives, s'il y en a à l'avenir, doivent être construites dans un environnement compatible avec le Node.js/OS du serveur.
 
 ## Configuration cPanel

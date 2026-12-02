@@ -1,7 +1,10 @@
-DirectoryIndex index.php
-
 <IfModule mod_rewrite.c>
     RewriteEngine On
+
+    # Force HTTPS behind the o2switch reverse proxy.
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https
+    RewriteCond %{HTTPS} !on
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 
     # Let Apache serve existing assets directly and route every application URL
     # through Symfony's front controller.
@@ -9,4 +12,5 @@ DirectoryIndex index.php
     RewriteRule ^ index.php [QSA,L]
 </IfModule>
 
+DirectoryIndex index.php
 Options -Indexes

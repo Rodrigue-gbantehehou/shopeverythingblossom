@@ -24,6 +24,8 @@
 /frontend/coverage/
 /frontend/.env*
 !/frontend/.env.example
+!/frontend/.env.*.example
+/frontend/passenger-dist/
 /frontend/*.tsbuildinfo
 
 # Local database exports and logs

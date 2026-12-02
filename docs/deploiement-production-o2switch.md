@@ -38,7 +38,7 @@ Le sous-domaine API doit servir la racine `api/public`, jamais le dossier parent
 
 Le modèle SikaLuxArt de releases séparées, données persistantes partagées, sauvegarde avant migration, bascule puis redémarrage Passenger est adapté en principe. Pour Blossom, les dossiers persistants doivent au minimum couvrir les variables `.env.local`, les clés JWT, `var/` approprié et les médias `api/public/media`. Vérifier la prise en charge et les permissions des symlinks dans l'offre cPanel avant de retenir une bascule atomique; sinon déployer par répertoire versionné et utiliser la procédure de redémarrage cPanel.
 
-Avant la première mise en ligne, établir des sauvegardes indépendantes vérifiées de la base et des médias, appliquer les migrations sur une base de production vide/sauvegardée, réchauffer le cache Symfony, puis redémarrer Passenger après le transfert du contenu de `frontend/passenger-dist/`. Garder la dernière release connue et son schéma compatible pour pouvoir revenir en arrière.
+Avant la première mise en ligne, établir des sauvegardes indépendantes vérifiées de la base et des médias, appliquer les migrations sur une base de production vide/sauvegardée, réchauffer le cache Symfony, puis redémarrer Passenger après le transfert de la release frontend contenant `server.js` à la racine et `.next/standalone/`. Garder la dernière release connue et son schéma compatible pour pouvoir revenir en arrière.
 
 Les achats, paiements et livraisons réels ne sont pas activés par ce document. Aucun déploiement, achat ou changement DNS n'a été exécuté.
 

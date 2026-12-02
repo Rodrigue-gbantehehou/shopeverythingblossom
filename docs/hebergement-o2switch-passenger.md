@@ -5,8 +5,9 @@ Le frontend utilise Next.js 16 App Router avec rendu serveur. Il doit tourner co
 ## Ce qui est préparé dans le dépôt
 
 - `next.config.ts` active `output: "standalone"`.
-- `npm run build` produit la sortie Next.js, puis `postbuild` prépare `frontend/passenger-dist/` avec `server.js`, les dépendances runtime, `.next/static` et `public`.
-- `frontend/passenger-dist/` est généré et ignoré par Git. Transférer uniquement après un build réussi.
+- `frontend/server.js` est le point d'entrée Passenger suivi par Git. Il charge le serveur Next.js autonome généré dans `.next/standalone/server.js`.
+- `npm run build` produit la sortie Next.js; `postbuild` copie les assets statiques et `public` dans `.next/standalone/`.
+- La racine de l'application cPanel est `frontend/` dans la release transférée; le fichier de démarrage est `server.js`. Ce répertoire doit être hors du document root public.
 - Node.js 24 est la version actuellement utilisée par le projet; choisir une version Node 24 dans cPanel si elle est disponible et compatible avec l'offre.
 
 ## Build de production
@@ -26,19 +27,19 @@ npm ci
 npm run build
 ```
 
-Le dossier à transférer est `frontend/passenger-dist/`. Les dépendances natives, s'il y en a à l'avenir, doivent être construites dans un environnement compatible avec le Node.js/OS du serveur.
+Transférer le code frontend requis et le répertoire généré `frontend/.next/standalone/` après un build réussi, sans transférer les sources `.next` de développement. Les dépendances natives, s'il y en a à l'avenir, doivent être construites dans un environnement compatible avec le Node.js/OS du serveur.
 
 ## Configuration cPanel
 
 1. Créer l'application via **Setup Node.js App** et sélectionner Node.js 24 et le mode production.
-2. Choisir un répertoire d'application privé distinct du document root du domaine, puis transférer le contenu de `passenger-dist/` dans ce répertoire.
-3. Régler le fichier de démarrage sur `server.js`.
+2. Choisir un répertoire de release privé distinct du document root du domaine. Y transférer `server.js` à la racine et le dossier `.next/standalone/` généré; la structure doit donc contenir `server.js` et `.next/standalone/server.js`.
+3. Régler l'Application root sur ce répertoire privé et le fichier de démarrage sur `server.js`.
 4. Associer l'application au domaine frontend. Laisser cPanel gérer le routage Passenger et le fichier `.htaccess` du domaine.
 5. Ajouter `NODE_ENV=production`, `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SITE_URL` et `API_BASE_URL` dans les variables de l'application; les deux variables publiques doivent toutefois déjà avoir été définies au build.
 6. Redémarrer l'application depuis cPanel après chaque transfert d'une nouvelle version.
 7. Vérifier les pages localisées, SSR, les images, les cookies d'authentification et les appels navigateur vers l'API.
 
-Ne pas démarrer l'application avec un port public fixe ni avec un processus détaché. Passenger intercepte l'écoute Node et gère le raccord au domaine. Le fichier `server.js` généré par Next.js doit être le point d'entrée.
+Ne pas démarrer l'application avec un port public fixe ni avec un processus détaché. Passenger intercepte l'écoute Node et gère le raccord au domaine. Le `server.js` racine délègue au serveur standalone généré de Next.js.
 
 ## API et prérequis de mise en ligne
 

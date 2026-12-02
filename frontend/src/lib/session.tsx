@@ -98,6 +98,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             headers: { Accept: "application/json" },
             cache: "no-store",
           });
+          if (csrfResponse.status === 204) {
+            setSessionTokens(null, null);
+            return null;
+          }
           const csrfData = await readEnvelope<{ csrfToken: string }>(csrfResponse);
           currentCsrf = csrfData.csrfToken;
           csrfRef.current = currentCsrf;
@@ -157,6 +161,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           headers: { Accept: "application/json" },
           cache: "no-store",
         });
+        if (csrfResponse.status === 204) return;
         currentCsrf = (await readEnvelope<{ csrfToken: string }>(csrfResponse)).csrfToken;
       }
       await fetch(`${apiBaseUrl()}/api/v1/auth/logout`, {

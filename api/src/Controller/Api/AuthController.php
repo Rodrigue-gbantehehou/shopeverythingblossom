@@ -53,14 +53,22 @@ final class AuthController
         operationId: 'getAuthCsrfToken',
         summary: 'Get a CSRF token for the current refresh-cookie session',
         tags: ['Authentication'],
-        responses: [new OA\Response(response: 200, description: 'CSRF token'), new OA\Response(response: 401, description: 'Refresh session unavailable')],
+        responses: [
+            new OA\Response(response: 200, description: 'CSRF token for an active refresh session'),
+            new OA\Response(response: 204, description: 'No active refresh session; a stale refresh cookie is cleared'),
+        ],
     )]
     public function csrf(Request $request, RefreshTokenService $refreshTokens, ApiResponseFactory $responses): JsonResponse
     {
         $rawToken = $request->cookies->get('refresh_token');
         $csrfToken = is_string($rawToken) ? $refreshTokens->csrfTokenFor($rawToken) : null;
         if ($csrfToken === null) {
-            return $this->unauthorized($responses);
+            $response = new JsonResponse(null, Response::HTTP_NO_CONTENT);
+            if (is_string($rawToken) && $rawToken !== '') {
+                $response->headers->setCookie(Cookie::create('refresh_token', '', 1, '/api/v1/auth', null, true, true, false, Cookie::SAMESITE_LAX));
+            }
+
+            return $this->noStore($response);
         }
 
         return $this->noStore($responses->success(['csrfToken' => $csrfToken]));

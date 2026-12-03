@@ -29,6 +29,7 @@ final class CreateSuperAdminCommand extends Command
         'customers.read', 'media.read', 'media.manage', 'orders.read', 'orders.manage',
         'permissions.read', 'permissions.manage', 'roles.read', 'roles.manage',
         'coupons.read', 'coupons.manage',
+        'commerce_settings.read', 'commerce_settings.manage',
         'users.assign_roles',
     ];
 

@@ -2,7 +2,8 @@ import NextImage from "next/image";
 import Link from "next/link";
 import { ProductCard } from "@/components/product-card";
 import { ProductCarousel } from "@/components/product-carousel";
-import { formatPrice, getProducts, resolveProductImage, type Product } from "@/lib/catalog";
+import { HeroProductStack } from "@/components/hero-product-stack";
+import { getProducts, type Product } from "@/lib/catalog";
 import { getMessages, isLocale, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
@@ -45,25 +46,15 @@ export default async function HomePage({
               {messages.exploreCollection}
             </Link>
           </div>
-          {heroProducts.length > 0 && (
-            <div className={`beauty-hero-products beauty-hero-products-${heroProducts.length}`} aria-label={messages.heroProductLabel}>
-              {heroProducts.map((product, index) => {
-                const cover = product.images.find((image) => image.cover) ?? product.images[0];
-                const imageUrl = cover ? resolveProductImage(cover.path) : null;
-                const prices = Object.values(product.pricesFrom);
-                const productHref = `/${locale}/products/${encodeURIComponent(product.slug)}/${encodeURIComponent(product.id)}`;
-                return (
-                  <Link className={`beauty-hero-product beauty-hero-product-${index + 1}`} href={productHref} key={product.id}>
-                    <span className="beauty-hero-product-image">
-                      {imageUrl ? <NextImage src={imageUrl} alt={cover?.altText ?? product.name ?? ""} fill priority={index === 0} sizes="(max-width: 760px) 42vw, 22vw" unoptimized /> : <span>{messages.productImageUnavailable}</span>}
-                    </span>
-                    <span className="beauty-hero-product-name">{product.name ?? product.slug}</span>
-                    <span className="beauty-hero-product-prices">{prices.length > 0 ? prices.map((price) => <span className="beauty-hero-product-price" key={price.currency}>{prices.length > 1 ? `${price.currency} ` : ""}{formatPrice(price.amountMinor, price.currency, locale)}</span>) : <span className="beauty-hero-product-price">{messages.priceToBeConfirmed}</span>}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
+          <HeroProductStack
+            products={heroProducts}
+            locale={locale}
+            label={messages.heroProductLabel}
+            featuredLabel={messages.featured}
+            previousLabel={messages.previousProducts}
+            nextLabel={messages.nextProducts}
+            priceMissingLabel={messages.priceToBeConfirmed}
+          />
         </div>
       </section>
 

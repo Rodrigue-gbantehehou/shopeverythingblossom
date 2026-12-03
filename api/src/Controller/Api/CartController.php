@@ -10,6 +10,7 @@ use App\Entity\User;
 use App\Exception\CartOperationException;
 use App\Service\ApiResponseFactory;
 use App\Service\CartService;
+use App\Service\CommerceSettingsService;
 use App\Service\SalesMarketManagementService;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -46,6 +47,53 @@ final class CartController
 
         return $this->applyCookie($response, $session['cart'], $session['cookieToken'], $session['clearGuestCookie']);
         } catch (CartOperationException $exception) { return $this->cartError($responses, $exception); }
+    }
+
+    #[Route('/checkout-quote', name: 'checkout_quote', methods: ['GET'])]
+    #[OA\Get(
+        path: '/api/v1/cart/checkout-quote',
+        operationId: 'getCartCheckoutQuote',
+        summary: 'Read a checkout quote from the current cart without creating an order or payment',
+        tags: ['Checkout'],
+        security: [['Bearer' => []], ['GuestCartCookie' => []]],
+        parameters: [new OA\Parameter(name: 'lang', in: 'query', schema: new OA\Schema(type: 'string', enum: ['en', 'fr']))],
+        responses: [new OA\Response(response: 200, description: 'Cart snapshot and unresolved checkout blockers')],
+    )]
+    public function checkoutQuote(Request $request, CartService $carts, CommerceSettingsService $commerce, ApiResponseFactory $responses): JsonResponse
+    {
+        $cartEntity = $carts->findCurrent($this->currentUser(), $this->guestToken($request));
+        $cart = $cartEntity === null ? null : $carts->serializeForApi($cartEntity, (string) $request->attributes->get('_api_locale', 'en'));
+        $items = $cart['items'] ?? [];
+        $itemsValid = $items !== [] && array_filter($items, static fn (array $item): bool => !$item['available']) === [];
+        $blockers = [];
+        if ($cart === null) {
+            $blockers[] = 'cart_not_found';
+        } elseif ($items === []) {
+            $blockers[] = 'cart_empty';
+        }
+        if ($items !== [] && !$itemsValid) {
+            $blockers[] = 'cart_item_unavailable';
+        }
+        if (count($cart['totalsByCurrency'] ?? []) > 1) {
+            $blockers[] = 'cart_multiple_currencies';
+        }
+        $marketId = $cartEntity?->getMarket()?->getId();
+        $shipping = $commerce->shippingQuote($marketId);
+        $blockers = array_merge($blockers, $commerce->checkoutBlockers($marketId));
+
+        $response = $responses->success([
+            'cart' => $cart,
+            'checkout' => [
+                'available' => false,
+                'itemsValid' => $itemsValid,
+                'shipping' => $shipping,
+                'payableTotals' => null,
+                'blockers' => array_values(array_unique($blockers)),
+            ],
+        ]);
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
     }
 
     #[Route('/items', name: 'add_item', methods: ['POST'])]

@@ -3,11 +3,12 @@
 namespace App\Entity;
 
 use App\Entity\Trait\HasUuid;
+use App\Repository\FaqItemRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: FaqItemRepository::class)]
 #[ORM\Table(name: 'faq_item')]
 #[ORM\Index(name: 'idx_faq_item_published_position', columns: ['published', 'position'])]
 class FaqItem

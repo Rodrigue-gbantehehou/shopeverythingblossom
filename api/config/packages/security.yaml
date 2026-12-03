@@ -44,6 +44,9 @@ security:
         - { path: ^/api/v1/health$, roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/products(?:/|$), roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/categories(?:/|$), roles: PUBLIC_ACCESS }
+        - { path: ^/api/v1/faqs$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/v1/content/pages(?:/|$), roles: PUBLIC_ACCESS }
+        - { path: ^/api/v1/markets$, roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/cart(?:/|$), roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/account, roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api/v1/newsletter/subscriptions$, roles: PUBLIC_ACCESS }

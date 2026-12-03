@@ -41,7 +41,7 @@ export function CartScreen({ locale }: { locale: Locale }) {
     if (couponBusy) return;
     setCouponBusy(true); setCouponError("");
     try { await applyCoupon(couponCode.trim()); setCouponCode(""); }
-    catch (reason) { setCouponError(reason instanceof ApiRequestError && reason.code === "coupon_unavailable" ? messages.couponInvalid : reason instanceof ApiRequestError && (reason.code === "coupon_configuration_invalid" || reason.code === "coupon_currency_mismatch") ? messages.couponUnavailable : reason instanceof ApiRequestError && reason.code === "cart_empty" ? messages.couponCartEmpty : messages.requestFailed); }
+    catch (reason) { setCouponError(reason instanceof ApiRequestError && reason.code === "coupon_no_eligible_items" ? messages.storePromoCouponOnlyFullPrice : reason instanceof ApiRequestError && reason.code === "coupon_unavailable" ? messages.couponInvalid : reason instanceof ApiRequestError && (reason.code === "coupon_configuration_invalid" || reason.code === "coupon_currency_mismatch") ? messages.couponUnavailable : reason instanceof ApiRequestError && reason.code === "cart_empty" ? messages.couponCartEmpty : messages.requestFailed); }
     finally { setCouponBusy(false); }
   }
 
@@ -96,7 +96,8 @@ export function CartScreen({ locale }: { locale: Locale }) {
                         <div>
                           <Link className={styles.productName} href={`/${locale}/products/${encodeURIComponent(item.product.slug)}/${encodeURIComponent(item.product.id)}`}>{name}</Link>
                           <p className={styles.variantText}>{Object.values(item.variant.options).filter(Boolean).join(" · ") || item.variant.sku}</p>
-                          <p className={styles.unitPrice}>{formatPrice(item.unitPrice.amountMinor, item.unitPrice.currency, locale)}</p>
+                          <p className={styles.unitPrice}>{item.regularUnitPrice && item.regularUnitPrice.amountMinor > item.unitPrice.amountMinor && <del><span className="visually-hidden">{messages.storePromoOriginalPrice}: </span>{formatPrice(item.regularUnitPrice.amountMinor, item.regularUnitPrice.currency, locale)}</del>} <strong>{formatPrice(item.unitPrice.amountMinor, item.unitPrice.currency, locale)}</strong></p>
+                          {item.backorder && <p className={styles.unavailable}>{messages.backorderNotice}</p>}
                           {!item.available && <p className={styles.unavailable}>{messages.outOfStock}</p>}
                         </div>
                       </div>
@@ -104,7 +105,7 @@ export function CartScreen({ locale }: { locale: Locale }) {
                         <div className={styles.quantityControl} aria-label={messages.quantity}>
                           <button type="button" aria-label={messages.decreaseQuantity} disabled={isChanging || changingVariant !== null || item.quantity <= 1} onClick={() => void changeQuantity(item, item.quantity - 1)}>−</button>
                           <span aria-live="polite">{isChanging ? "…" : item.quantity}</span>
-                          <button type="button" aria-label={messages.increaseQuantity} disabled={isChanging || changingVariant !== null || !item.available || item.quantity >= item.availableQuantity} onClick={() => void changeQuantity(item, item.quantity + 1)}>+</button>
+                          <button type="button" aria-label={messages.increaseQuantity} disabled={isChanging || changingVariant !== null || !item.available || (!item.variant.allowBackorder && item.quantity >= item.availableQuantity)} onClick={() => void changeQuantity(item, item.quantity + 1)}>+</button>
                         </div>
                         <strong className={styles.lineTotal}>{formatPrice(item.lineTotal.amountMinor, item.lineTotal.currency, locale)}</strong>
                         <button className={styles.removeButton} type="button" disabled={changingVariant !== null} onClick={() => void removeLine(item)}>{messages.remove}</button>
@@ -123,11 +124,13 @@ export function CartScreen({ locale }: { locale: Locale }) {
                 {cart.totalsByCurrency.map((total) => (
                   <li key={total.currency}><span>{messages.subtotal} · {total.currency}</span><strong>{formatPrice(total.subtotalMinor, total.currency, locale)}</strong></li>
                 ))}
-                {cart.coupon && cart.totalsByCurrency.map((total) => total.discountMinor > 0 && <li key={`discount-${total.currency}`}><span>{messages.couponDiscount} · {cart.coupon?.code}</span><strong>−{formatPrice(total.discountMinor, total.currency, locale)}</strong></li>)}
+                {cart.totalsByCurrency.map((total) => (total.promotionDiscountMinor ?? 0) > 0 && <li key={`promo-savings-${total.currency}`}><span>{messages.storePromoSavings} · {total.currency}</span><strong>−{formatPrice(total.promotionDiscountMinor ?? 0, total.currency, locale)}</strong></li>)}
+                {cart.coupon && cart.totalsByCurrency.map((total) => (total.couponDiscountMinor ?? 0) > 0 && <li key={`discount-${total.currency}`}><span>{messages.couponDiscount} · {cart.coupon?.code}</span><strong>−{formatPrice(total.couponDiscountMinor ?? 0, total.currency, locale)}</strong></li>)}
                 {cart.totalsByCurrency.map((total) => <li key={`total-${total.currency}`}><span>{messages.orderTotal} · {total.currency}</span><strong>{formatPrice(total.totalMinor, total.currency, locale)}</strong></li>)}
               </ul>
               <form className={styles.couponForm} onSubmit={(event) => void submitCoupon(event)}>
                 <label htmlFor="cart-coupon-code">{messages.couponCode}</label>
+                <p className={styles.couponPolicy}>{messages.storePromoCouponOnlyFullPrice}</p>
                 <div><input id="cart-coupon-code" autoComplete="off" value={couponCode} onChange={(event) => setCouponCode(event.target.value)} disabled={couponBusy || Boolean(cart.coupon)} /><button type="submit" disabled={couponBusy || Boolean(cart.coupon) || !couponCode.trim()}>{couponBusy ? messages.loading : messages.applyCoupon}</button></div>
                 {cart.coupon && <p className={styles.couponApplied}>{messages.couponApplied}: <strong>{cart.coupon.code}</strong> <button type="button" disabled={couponBusy} onClick={() => void clearCoupon()}>{messages.remove}</button></p>}
                 {couponError && <p className={styles.inlineError} role="alert">{couponError}</p>}

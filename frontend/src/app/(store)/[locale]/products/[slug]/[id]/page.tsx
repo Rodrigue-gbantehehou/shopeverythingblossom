@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { getProduct, formatPrice, resolveProductImage, type Product } from "@/lib/catalog";
+import { getProduct, getProductReviews, getProducts, formatPrice, resolveProductImage, type Product, type ProductReview } from "@/lib/catalog";
 import { getMessages, isLocale, type Locale } from "@/lib/i18n";
 import { ProductPurchasePanel } from "@/components/product-purchase-panel";
 import { WishlistToggle } from "@/components/wishlist-toggle";
 import { getSiteUrl } from "@/lib/site-url";
 import { ProductGallery } from "@/components/product-gallery";
 import { cookies } from "next/headers";
+import { ProductCard } from "@/components/product-card";
+import { ProductReviewList } from "@/components/product-review-list";
+import styles from "./product-page.module.css";
 
 function structuredOffer(variant: Product["variants"][number]): Record<string, string> | null {
   try {
@@ -74,6 +77,36 @@ export default async function ProductPage({
     notFound();
   }
 
+  let reviews: ProductReview[] = [];
+  let reviewTotal = 0;
+  try {
+    const response = await getProductReviews(id, locale);
+    reviews = response.data;
+    reviewTotal = response.meta.pagination?.totalItems ?? reviews.length;
+  } catch {
+    // Keep the product page available if the optional reviews endpoint is unavailable.
+  }
+
+  let recommendations: Product[] = [];
+  const marketId = (await cookies()).get("sales_market")?.value ?? null;
+  if (product.categories[0]) {
+    try {
+      const response = await getProducts(locale, 1, 5, marketId, { category: product.categories[0].id });
+      recommendations = response.data.filter((candidate) => candidate.id !== product.id && candidate.images.length > 0);
+    } catch {
+      // Category recommendations are optional; try the brand if available.
+    }
+  }
+  if (recommendations.length < 4 && product.brand) {
+    try {
+      const response = await getProducts(locale, 1, 8, marketId, { brand: product.brand });
+      const combined = [...recommendations, ...response.data.filter((candidate) => candidate.id !== product.id && candidate.images.length > 0)];
+      recommendations = Array.from(new Map(combined.map((candidate) => [candidate.id, candidate])).values()).slice(0, 4);
+    } catch {
+      // Never substitute invented catalogue entries for unavailable recommendations.
+    }
+  }
+
   if (product.slug !== slug) {
     permanentRedirect(`/${locale}/products/${encodeURIComponent(product.slug)}/${encodeURIComponent(product.id)}`);
   }
@@ -81,6 +114,13 @@ export default async function ProductPage({
   const cover = product.images.find((image) => image.cover) ?? product.images[0];
   const imageUrl = cover ? resolveProductImage(cover.path) : null;
   const prices = Object.values(product.pricesFrom);
+  const pricesWithPromo = prices.map((price) => {
+    const lowestVariant = product.variants.filter((variant) => variant.price.currency === price.currency).sort((a, b) => a.price.amountMinor - b.price.amountMinor)[0];
+    const regular = price.regularAmountMinor !== undefined
+      ? { amountMinor: price.regularAmountMinor, currency: price.currency }
+      : lowestVariant?.promotion ? lowestVariant.regularPrice : null;
+    return { price, regular: regular && regular.amountMinor > price.amountMinor ? regular : null };
+  });
   const offers = product.variants.flatMap((variant) => { const offer = structuredOffer(variant); return offer ? [offer] : []; });
   const structuredProduct = {
     "@context": "https://schema.org",
@@ -93,43 +133,70 @@ export default async function ProductPage({
   };
 
   return (
-    <main id="main-content" className="page-shell product-page">
-      <Link className="back-link" href={`/${locale}/shop`}>← {messages.backToCollection}</Link>
-      <article className="product-detail">
+    <main id="main-content" className={`page-shell product-page ${styles.productPage}`}>
+      <nav className={styles.breadcrumbs} aria-label={messages.breadcrumbNavigationLabel}>
+        <ol>
+          <li><Link href={`/${locale}`}>{messages.homeNavigation}</Link></li>
+          <li><Link href={`/${locale}/shop`}>{messages.shop}</Link></li>
+          <li aria-current="page">{product.name ?? product.slug}</li>
+        </ol>
+      </nav>
+      <article className={`product-detail ${styles.productLayout}`}>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredProduct).replace(/</g, "\\u003c") }} />
-        <ProductGallery product={product} locale={locale} />
-        <div className="product-detail-copy">
-          <p className="eyebrow">{product.categories.map((category) => category.name ?? category.slug).join(" · ")}</p>
-          <h1>{product.name ?? product.slug}</h1>
-          <WishlistToggle productId={product.id} locale={locale} />
-          {prices.length > 0 ? (
-            <p className="detail-prices">
-              {prices.map((price) => (
-                <span key={price.currency}>
-                  {prices.length > 1 ? `${price.currency} ` : ""}
-                  {formatPrice(price.amountMinor, price.currency, locale)}
-                </span>
-              ))}
-            </p>
-          ) : <p className="detail-prices">{messages.priceToBeConfirmed}</p>}
-          {product.variants.length > 0 && <p className="stock-status" data-available={product.inStock}>
-            {product.inStock ? messages.inStock : messages.outOfStock}
-          </p>}
-          {product.description && <p className="product-description">{product.description}</p>}
-          <div className="variant-list">
-            {product.variants.map((variant) => (
-              <div className="variant-row" key={variant.id}>
-                <div>
-                  <span className="variant-label">{Object.values(variant.options).filter(Boolean).join(" · ") || variant.sku}</span>
-                  <span className="variant-availability">{variant.available ? messages.inStock : messages.outOfStock}</span>
-                </div>
-                <span>{formatPrice(variant.price.amountMinor, variant.price.currency, locale)}</span>
-              </div>
-            ))}
+        <div className={styles.productVisual}>
+          <ProductGallery product={product} locale={locale} />
+        </div>
+        <div className={`product-detail-copy ${styles.productCopy}`}>
+          {product.brand && <p className={`eyebrow ${styles.productBrandLabel}`}>{product.brand}</p>}
+          <div className={styles.productTitleRow}>
+            <h1>{product.name ?? product.slug}</h1>
+            <WishlistToggle productId={product.id} locale={locale} />
           </div>
+          <div className={styles.productPriceStock}>
+            {prices.length > 0 ? (
+              <p className="detail-prices">
+                {pricesWithPromo.map(({ price, regular }) => (
+                  <span key={price.currency} className={regular ? styles.promoPrice : undefined}>
+                    {pricesWithPromo.length > 1 ? `${price.currency} ` : ""}
+                    {regular && <del><span className="visually-hidden">{messages.storePromoOriginalPrice}: </span>{formatPrice(regular.amountMinor, regular.currency, locale)}</del>}
+                    <strong>{formatPrice(price.amountMinor, price.currency, locale)}</strong>
+                  </span>
+                ))}
+              </p>
+            ) : <p className="detail-prices">{messages.priceToBeConfirmed}</p>}
+            {product.variants.length > 0 && <p className="stock-status" data-available={product.inStock}>
+              {product.inStock ? messages.someVariantsAvailable : product.variants.some((variant) => variant.allowBackorder) ? messages.backorderAvailable : messages.outOfStock}
+            </p>}
+          </div>
+          {product.description && <p className={`product-description ${styles.productDescription}`}>{product.description}</p>}
           <ProductPurchasePanel product={product} locale={locale} />
+          {(product.packageQuantity || product.barcode || product.categories.length > 0) && <section className={styles.productFacts} aria-labelledby="product-facts-title">
+            <h2 id="product-facts-title">{messages.productDetailsLabel}</h2>
+            <dl>
+              {product.packageQuantity && <div><dt>{messages.productQuantityLabel}</dt><dd>{product.packageQuantity}</dd></div>}
+              {product.barcode && <div><dt>{messages.productBarcodeLabel}</dt><dd>{product.barcode}</dd></div>}
+              {product.categories.length > 0 && <div><dt>{messages.productCategoriesLabel}</dt><dd>{product.categories.map((category) => category.name ?? category.slug).join(" · ")}</dd></div>}
+            </dl>
+          </section>}
         </div>
       </article>
+      {recommendations.length > 0 && <section className={styles.recommendations} aria-labelledby="related-products-title">
+        <div className={styles.recommendationsHeading}>
+          <div><p className="eyebrow">{messages.collectionEyebrow}</p><h2 id="related-products-title">{messages.relatedProductsTitle}</h2></div>
+          <Link href={`/${locale}/shop`}>{messages.shop}</Link>
+        </div>
+        <div className={`product-grid ${styles.recommendationsGrid}`}>
+          {recommendations.map((related) => <ProductCard key={related.id} product={related} locale={locale} squareCorners actionsBelowPriceOnMobile />)}
+        </div>
+      </section>}
+      <section className={`product-reviews ${styles.reviews}`} aria-labelledby="product-reviews-title">
+        <div className="section-heading">
+          <p className="eyebrow">{messages.customerFeedback}</p>
+          <h2 id="product-reviews-title">{messages.productReviews}</h2>
+          {reviewTotal > 0 && <p>{messages.reviewCount.replace("{count}", String(reviewTotal))}</p>}
+        </div>
+        {reviews.length === 0 ? <p>{messages.noProductReviews}</p> : <ProductReviewList productId={product.id} initialReviews={reviews} total={reviewTotal} locale={locale} className={styles.reviewList} />}
+      </section>
     </main>
   );
 }

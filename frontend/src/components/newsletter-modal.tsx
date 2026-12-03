@@ -7,22 +7,21 @@ import type { Locale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n";
 import styles from "./newsletter-modal.module.css";
 
-const DISMISSED_KEY = "everything-blossom-newsletter-dismissed";
-
 export function NewsletterModal({ locale }: { locale: Locale }) {
   const messages = getMessages(locale);
   const pathname = usePathname();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const [status, setStatus] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (["/account/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/newsletter/unsubscribe", "/admin"].some((route) => pathname.endsWith(route))) return;
-    if (window.sessionStorage.getItem(DISMISSED_KEY)) return;
+    if (dismissed) return;
     const timeoutId = window.setTimeout(() => setIsOpen(true), 4500);
     return () => window.clearTimeout(timeoutId);
-  }, [pathname]);
+  }, [dismissed, pathname]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -31,8 +30,14 @@ export function NewsletterModal({ locale }: { locale: Locale }) {
     if (!isOpen && dialog.open) dialog.close();
   }, [isOpen]);
 
+  useEffect(() => {
+    const openNewsletter = () => { setDismissed(true); setIsOpen(true); };
+    window.addEventListener("blossom:open-newsletter", openNewsletter);
+    return () => window.removeEventListener("blossom:open-newsletter", openNewsletter);
+  }, []);
+
   function closeModal() {
-    window.sessionStorage.setItem(DISMISSED_KEY, "1");
+    setDismissed(true);
     setIsOpen(false);
   }
 

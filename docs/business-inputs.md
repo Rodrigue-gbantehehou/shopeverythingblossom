@@ -23,9 +23,9 @@ Ne pas inventer les réponses. Renseigner les éléments quand le propriétaire 
 
 ## Vente et opérations
 
-- Moyens de paiement et éligibilité du marchand : à confirmer.
-- Zones, prestataires, tarifs et délais de livraison : à confirmer.
-- Politique de retour, remboursement et annulation : à confirmer.
+- Moyens de paiement choisis par le propriétaire : proposer **Flutterwave et Kkiapay partout**. L'éligibilité du marchand, les devises, les comptes marchands, les identifiants/API secrets et les tests sandbox restent à configurer ; aucun secret ne doit être partagé dans le chat ou commité.
+- Règle de livraison confirmée le 2026-12-02 : tarif identique dans les marchés desservis et livraison après paiement confirmé. Le montant fixe, les pays effectivement ouverts à la commande, les délais annoncés et les modalités d'expédition restent à définir avant d'activer le checkout et de publier une politique.
+- Remboursement confirmé le 2026-12-02 : traitement manuel par un administrateur. Le prestataire, les conditions d'éligibilité/délais, l'annulation avant paiement et la politique de retour restent à confirmer. L'application ne doit jamais prétendre avoir déclenché un remboursement auprès du prestataire quand seule une action manuelle a été enregistrée.
 - Contact fourni : WhatsApp **+229 01 51 31 39 44** (numéro saisi : `0151313944`) ; e-mail **ebereemmanuel072@gmail.com**. Horaires de support : à confirmer.
 - Conditions de newsletter et politique de confidentialité : à définir.
 - L'offre newsletter approuvée est de 10 % pour le premier achat sur le site ou en boutique ; le propriétaire confirme qu'elle doit aussi s'appliquer en boutique. Durée du code, cumul avec d'autres offres, exclusions et procédure de validation en boutique : à définir avant émission.

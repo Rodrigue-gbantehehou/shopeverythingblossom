@@ -143,6 +143,32 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return false;
     }
 
+    /** @return list<string> Active permission codes from active assigned roles. */
+    public function getActivePermissionCodes(): array
+    {
+        if (!$this->active) {
+            return [];
+        }
+
+        $codes = [];
+        foreach ($this->assignedRoles as $role) {
+            if (!$role->isActive()) {
+                continue;
+            }
+
+            foreach ($role->getPermissions() as $permission) {
+                if ($permission->isActive()) {
+                    $codes[] = $permission->getCode();
+                }
+            }
+        }
+
+        $codes = array_values(array_unique($codes));
+        sort($codes, SORT_STRING);
+
+        return $codes;
+    }
+
     public function eraseCredentials(): void
     {
     }

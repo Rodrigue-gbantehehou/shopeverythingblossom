@@ -27,6 +27,10 @@ final class ProductController
             new OA\Parameter(name: 'size', in: 'query', description: 'Page size (maximum 100)', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 100, default: 24)),
             new OA\Parameter(name: 'lang', in: 'query', description: 'Content locale: en or fr; overrides Accept-Language', schema: new OA\Schema(type: 'string', enum: ['en', 'fr'])),
             new OA\Parameter(name: 'market', in: 'query', description: 'Active sales market UUID; without it, the API returns legacy base prices', schema: new OA\Schema(type: 'string', format: 'uuid')),
+            new OA\Parameter(name: 'q', in: 'query', description: 'Search localized product name, brand, slug or barcode (maximum 120 characters)', schema: new OA\Schema(type: 'string', maxLength: 120)),
+            new OA\Parameter(name: 'category', in: 'query', description: 'Filter by active category UUID', schema: new OA\Schema(type: 'string', format: 'uuid')),
+            new OA\Parameter(name: 'brand', in: 'query', description: 'Filter by exact brand name (case-insensitive, maximum 180 characters)', schema: new OA\Schema(type: 'string', maxLength: 180)),
+            new OA\Parameter(name: 'inStock', in: 'query', description: 'Filter by actual available stock; must be true or false', schema: new OA\Schema(type: 'boolean')),
         ],
         responses: [new OA\Response(response: 200, description: 'Products and pagination metadata')],
     )]
@@ -36,7 +40,9 @@ final class ProductController
         $pageSize = min(self::MAX_PAGE_SIZE, max(1, $request->query->getInt('size', 24)));
         $locale = (string) $request->attributes->get('_api_locale', 'en');
         $market = $this->resolveMarket($request, $markets);
-        $result = $catalog->list($page, $pageSize, $locale, $market);
+        $filters = $this->resolveFilters($request);
+        if ($filters instanceof JsonResponse) return $filters;
+        $result = $catalog->list($page, $pageSize, $locale, $market, $filters);
         $totalPages = (int) ceil($result['total'] / $pageSize);
 
         return $responses->success($result['items'], [
@@ -46,6 +52,7 @@ final class ProductController
                 'totalItems' => $result['total'],
                 'totalPages' => $totalPages,
             ],
+            'facets' => ['brands' => $catalog->brands()],
         ]);
     }
 
@@ -85,5 +92,44 @@ final class ProductController
         $market = $markets->getActive(strtolower($id));
         if ($market === null) throw new NotFoundHttpException('Sales market not found.');
         return $market;
+    }
+
+    /** @return array{q?: string, category?: string, brand?: string, inStock?: bool}|JsonResponse */
+    private function resolveFilters(Request $request): array|JsonResponse
+    {
+        $filters = [];
+        $q = $request->query->get('q');
+        if ($q !== null) {
+            if (!is_string($q) || mb_strlen(trim($q)) > 120) return $this->invalidFilter('q');
+            if (trim($q) !== '') $filters['q'] = trim($q);
+        }
+
+        $brand = $request->query->get('brand');
+        if ($brand !== null) {
+            if (!is_string($brand) || mb_strlen(trim($brand)) > 180) return $this->invalidFilter('brand');
+            if (trim($brand) !== '') $filters['brand'] = trim($brand);
+        }
+
+        $category = $request->query->get('category');
+        if ($category !== null && $category !== '') {
+            if (!is_string($category) || !preg_match('/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i', $category)) return $this->invalidFilter('category');
+            $filters['category'] = strtolower($category);
+        }
+
+        $inStock = $request->query->get('inStock');
+        if ($inStock !== null && $inStock !== '') {
+            if (!is_string($inStock) || !in_array(strtolower($inStock), ['true', 'false'], true)) return $this->invalidFilter('inStock');
+            $filters['inStock'] = strtolower($inStock) === 'true';
+        }
+
+        return $filters;
+    }
+
+    private function invalidFilter(string $field): JsonResponse
+    {
+        return new JsonResponse(['data' => null, 'meta' => [], 'errors' => [[
+            'status' => '400', 'code' => 'invalid_filter', 'field' => $field,
+            'message' => sprintf('The %s filter is invalid.', $field),
+        ]]], 400);
     }
 }

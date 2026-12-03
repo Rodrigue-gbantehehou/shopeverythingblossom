@@ -11,6 +11,7 @@ import {
 } from "react";
 import { useSession } from "@/lib/session";
 import { useMarket } from "@/lib/market";
+import type { ProductPromotion } from "@/lib/catalog";
 
 export type CartItem = {
   id: string;
@@ -22,19 +23,22 @@ export type CartItem = {
     dataSource: { name: string; url: string | null; license: string | null; licenseUrl: string | null } | null;
     images: { id: string; path: string; position: number; cover: boolean; altText: string | null; attribution: string | null; sourceUrl: string | null; license: string | null; licenseUrl: string | null }[];
   };
-  variant: { id: string; sku: string; options: Record<string, string | number | boolean | null> };
+  variant: { id: string; sku: string; options: Record<string, string | number | boolean | null>; allowBackorder: boolean };
   quantity: number;
   unitPrice: { amountMinor: number; currency: string };
+  regularUnitPrice?: { amountMinor: number; currency: string };
+  promotion?: ProductPromotion | null;
   lineTotal: { amountMinor: number; currency: string };
   availableQuantity: number;
   available: boolean;
+  backorder: boolean;
 };
 
 export type Cart = {
   id: string;
   items: CartItem[];
   coupon: null | { code: string; discountType: "percent" | "fixed"; discountValue: number; currency: string | null };
-  totalsByCurrency: { currency: string; subtotalMinor: number; discountMinor: number; totalMinor: number }[];
+  totalsByCurrency: { currency: string; subtotalMinor: number; promotionDiscountMinor?: number; couponDiscountMinor?: number; discountMinor: number; totalMinor: number }[];
   expiresAt: string;
 };
 

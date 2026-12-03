@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import type { Locale } from "@/lib/i18n";
@@ -8,19 +8,38 @@ import { getMessages } from "@/lib/i18n";
 import { formatPrice, resolveProductImage, type Product } from "@/lib/catalog";
 import { useWishlist } from "@/lib/wishlist";
 import { useCart } from "@/lib/cart";
+import styles from "./product-card.module.css";
 
 export function ProductCard({ product, locale, actionsBelowPriceOnMobile = false, squareCorners = false }: { product: Product; locale: Locale; actionsBelowPriceOnMobile?: boolean; squareCorners?: boolean }) {
   const messages = getMessages(locale);
-  const cover = product.images.find((image) => image.cover) ?? product.images[0];
-  const imageUrl = cover ? resolveProductImage(cover.path) : null;
+  const images = [...product.images].sort((a, b) => Number(b.cover) - Number(a.cover) || a.position - b.position).flatMap((image) => {
+    const src = resolveProductImage(image.path);
+    return src ? [{ ...image, src }] : [];
+  });
+  const touchStartX = useRef<number | null>(null);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const currentImageIndex = images.length ? activeImageIndex % images.length : 0;
+  const activeImage = images[currentImageIndex];
   const prices = Object.values(product.pricesFrom);
+  const pricesWithPromo = prices.map((price) => {
+    const lowestVariant = product.variants
+      .filter((variant) => variant.price.currency === price.currency)
+      .sort((a, b) => a.price.amountMinor - b.price.amountMinor)[0];
+    const regular = price.regularAmountMinor !== undefined
+      ? { amountMinor: price.regularAmountMinor, currency: price.currency }
+      : lowestVariant?.promotion ? lowestVariant.regularPrice : null;
+    return { price, regular: regular && regular.amountMinor > price.amountMinor ? regular : null, onPromotion: Boolean(lowestVariant?.promotion) || (regular?.amountMinor ?? 0) > price.amountMinor };
+  });
   const productHref = `/${locale}/products/${encodeURIComponent(product.slug)}/${encodeURIComponent(product.id)}`;
   const { contains, toggle, ready } = useWishlist();
   const saved = contains(product.id);
   const { add } = useCart();
-  const availableVariant = product.variants.find((variant) => variant.available);
+  const availableVariant = product.variants.find((variant) => variant.available || variant.allowBackorder);
   const [cartMessage, setCartMessage] = useState("");
   const [adding, setAdding] = useState(false);
+  const showPreviousImage = () => setActiveImageIndex((index) => (index - 1 + images.length) % images.length);
+  const showNextImage = () => setActiveImageIndex((index) => (index + 1) % images.length);
+  const imageCounter = messages.galleryImageCount.replace("{current}", String(currentImageIndex + 1)).replace("{total}", String(images.length));
 
   async function addToCart() {
     if (!availableVariant || adding) return;
@@ -52,23 +71,42 @@ export function ProductCard({ product, locale, actionsBelowPriceOnMobile = false
   );
 
   return (
-    <article className={`shop-card${squareCorners ? " shop-card-square" : ""}`}>
-      <div className="dz-media">
-        {imageUrl ? (
-          <Image src={imageUrl} alt={cover?.altText ?? product.name ?? ""} fill sizes="(max-width: 640px) 46vw, (max-width: 900px) 46vw, 24vw" unoptimized />
-        ) : (
-          <span className="image-pending">{messages.productImageUnavailable}</span>
-        )}
+    <article className={`shop-card ${styles.card}${squareCorners ? " shop-card-square" : ""}`}>
+      <div className={`dz-media ${styles.media}`} role="group" aria-label={`${product.name ?? product.slug} · ${messages.productGalleryLabel}`} onTouchStart={(event) => { touchStartX.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={(event) => {
+        const start = touchStartX.current;
+        const end = event.changedTouches[0]?.clientX;
+        touchStartX.current = null;
+        if (start === null || end === undefined || images.length < 2) return;
+        const distance = end - start;
+        if (Math.abs(distance) > 40) distance > 0 ? showPreviousImage() : showNextImage();
+      }} onTouchCancel={() => { touchStartX.current = null; }}>
+        {!product.inStock && <span className={styles.stockBadge}>{product.variants.some((variant) => variant.allowBackorder) ? messages.backorderAvailable : messages.outOfStock}</span>}
+        {product.variants.some((variant) => variant.promotion) && <span className={styles.saleBadge}>{messages.storePromoBadge}</span>}
+        {activeImage ? <Image key={activeImage.id} src={activeImage.src} alt={activeImage.altText ?? product.name ?? ""} fill sizes="(max-width: 640px) 46vw, (max-width: 900px) 46vw, 24vw" unoptimized /> : <span className="image-pending">{messages.productImageUnavailable}</span>}
+        {images.length > 1 && <>
+          <button type="button" className={`${styles.galleryControl} ${styles.galleryPrevious}`} aria-label={messages.galleryPreviousImage} onTouchStart={(event) => event.stopPropagation()} onClick={showPreviousImage}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+          </button>
+          <button type="button" className={`${styles.galleryControl} ${styles.galleryNext}`} aria-label={messages.galleryNextImage} onTouchStart={(event) => event.stopPropagation()} onClick={showNextImage}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+          </button>
+          <span className={styles.galleryCount} aria-hidden="true">{currentImageIndex + 1} / {images.length}</span>
+          <span className="visually-hidden" aria-live="polite" aria-atomic="true">{imageCounter}</span>
+        </>}
         {renderActions(actionsBelowPriceOnMobile ? "shop-meta shop-meta-mobile-hidden" : "shop-meta")}
         <span className="visually-hidden" aria-live="polite">{cartMessage}</span>
       </div>
-      <div className="dz-content">
+      <div className={`dz-content ${styles.content}`}>
         <div className="inner-content">
-          <h3 className="title"><Link href={productHref}>{product.name ?? product.slug}</Link></h3>
-          {product.categories.length > 0 && <p className="product-card-categories">{product.categories.map((category) => category.name ?? category.slug).join(" · ")}</p>}
-          <div className="price">
-            {prices.length > 0 ? prices.map((price) => (
-              <span key={price.currency}>{prices.length > 1 ? `${price.currency} ` : ""}{formatPrice(price.amountMinor, price.currency, locale)}</span>
+          <h3 className={`title ${styles.title}`}><Link href={productHref}>{product.name ?? product.slug}</Link></h3>
+          {product.categories.length > 0 && <p className={`product-card-categories ${styles.categories}`}>{product.categories.map((category) => category.name ?? category.slug).join(" · ")}</p>}
+          <div className={`price ${styles.price}`}>
+            {pricesWithPromo.length > 0 ? pricesWithPromo.map(({ price, regular, onPromotion }) => (
+              <span className={onPromotion ? styles.promoPrice : undefined} key={price.currency}>
+                {pricesWithPromo.length > 1 ? `${price.currency} ` : ""}
+                {regular && <del><span className="visually-hidden">{messages.storePromoOriginalPrice}: </span>{formatPrice(regular.amountMinor, regular.currency, locale)}</del>}
+                <strong>{formatPrice(price.amountMinor, price.currency, locale)}</strong>
+              </span>
             )) : <span>{messages.priceToBeConfirmed}</span>}
           </div>
         </div>

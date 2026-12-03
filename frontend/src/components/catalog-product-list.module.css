@@ -7,24 +7,28 @@
   align-items: flex-end;
   gap: 0.85rem;
   flex-wrap: wrap;
-  margin-bottom: 1.25rem;
-  padding: 1rem;
-  border: 1px solid rgb(53 41 43 / 16%);
+  margin-bottom: 1rem;
+  padding: 1rem 0;
+  border-top: 1px solid rgb(53 41 43 / 14%);
+  border-bottom: 1px solid rgb(53 41 43 / 14%);
   background: var(--ivory-cream);
 }
 
 .searchField, .selectField { display: grid; min-width: 10rem; gap: 0.38rem; color: var(--cacao); font-size: 0.67rem; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; }
 .searchField { flex: 1 1 15rem; }
 .selectField { flex: 0 1 12rem; }
-.searchField input, .selectField select { width: 100%; min-height: 2.7rem; border: 1px solid rgb(53 41 43 / 28%); border-radius: 0; padding: 0.6rem 0.75rem; background: #fff; color: var(--cacao); font: inherit; font-size: 0.82rem; letter-spacing: normal; text-transform: none; }
+.searchField input, .selectField select { width: 100%; min-height: 2.7rem; border: 1px solid rgb(53 41 43 / 22%); border-radius: 0; padding: 0.6rem 0.75rem; background: #fff; color: var(--cacao); font: inherit; font-size: 0.84rem; letter-spacing: normal; text-transform: none; }
 .searchField input:focus-visible, .selectField select:focus-visible, .availabilityField input:focus-visible, .clearButton:focus-visible { outline: 2px solid var(--cacao); outline-offset: 2px; }
-.availabilityField { display: inline-flex; min-height: 2.7rem; align-items: center; gap: 0.55rem; color: var(--cacao); font-size: 0.76rem; }
-.availabilityField input { width: 1rem; height: 1rem; accent-color: var(--cacao); }
+.availabilityField { display: grid; min-width: 9rem; gap: 0.38rem; color: var(--cacao); font-size: 0.67rem; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; }
+.availabilityField select { width: 100%; min-height: 2.7rem; border: 1px solid rgb(53 41 43 / 22%); border-radius: 0; padding: 0.6rem 0.75rem; background: #fff; color: var(--cacao); font: inherit; font-size: 0.84rem; letter-spacing: normal; text-transform: none; }
+.availabilityField select:focus-visible { outline: 2px solid var(--cacao); outline-offset: 2px; }
 .clearButton { min-height: 2.7rem; border: 1px solid var(--cacao); border-radius: 0; padding: 0.55rem 0.8rem; background: transparent; color: var(--cacao); font: inherit; font-size: 0.68rem; font-weight: 650; cursor: pointer; }
 .clearButton:hover { background: var(--cacao); color: var(--ivory-cream); }
+.desktopApply { min-height: 2.7rem; border: 1px solid var(--cacao); padding: 0.55rem 0.8rem; background: var(--cacao); color: var(--ivory-cream); font: inherit; font-size: 0.68rem; font-weight: 650; cursor: pointer; }
+.desktopApply:focus-visible { outline: 2px solid var(--cacao); outline-offset: 3px; }
 .drawerClose { display: none; }
-.resultsMeta { min-height: 2.7rem; margin-bottom: 1.15rem; padding-bottom: 0.75rem; border-bottom: 1px solid rgb(53 41 43 / 18%); color: var(--bs-body-color); font-size: 0.72rem; font-weight: 600; }
-.productGrid:global(.product-grid) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(1.25rem, 2vw, 2rem) clamp(0.65rem, 1.25vw, 1.2rem); }
+.resultsMeta { display: flex; min-height: 2.7rem; align-items: center; justify-content: space-between; margin-bottom: 1.15rem; padding-block: 0.65rem; border-bottom: 1px solid rgb(53 41 43 / 14%); color: var(--bs-body-color); font-size: var(--font-size-caption, 0.75rem); font-weight: 600; }
+.productGrid:global(.product-grid) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(1.25rem, 2vw, 1.8rem) clamp(0.75rem, 1.5vw, 1.25rem); }
 .emptyResults { margin: 0; padding: 2.5rem 1rem; border: 1px solid rgb(53 41 43 / 16%); color: var(--bs-body-color); text-align: center; }
 
 @media (max-width: 1023px) {
@@ -45,10 +49,11 @@
   .drawerHeader h2 { margin: 0; color: var(--cacao); font-size: 1.15rem; font-weight: 650; }
   .drawerClose { display: grid; width: 2.7rem; height: 2.7rem; flex: 0 0 auto; place-items: center; border: 1px solid rgb(53 41 43 / 20%); background: transparent; color: var(--cacao); }
   .drawerClose svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-  .searchField, .selectField { min-width: 0; }
+  .searchField, .selectField, .availabilityField { min-width: 0; }
   .searchField input, .selectField select { font-size: 16px; }
   .productGrid:global(.product-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem 0.75rem; }
   .clearButton { width: 100%; }
+  .desktopApply { display: none; }
   .drawerFooter { display: block; margin-top: auto; padding-top: 1rem; border-top: 1px solid rgb(53 41 43 / 18%); }
   .drawerFooter button { width: 100%; min-height: 3rem; border: 1px solid var(--cacao); padding: 0.75rem 1rem; background: var(--cacao); color: var(--ivory-cream); font: inherit; font-size: 0.78rem; font-weight: 650; }
 }

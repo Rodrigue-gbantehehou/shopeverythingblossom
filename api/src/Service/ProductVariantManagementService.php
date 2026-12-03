@@ -35,6 +35,7 @@ final class ProductVariantManagementService
 
         $variant = new ProductVariant(trim($input->sku), $input->options, $input->priceMinor, $input->currency);
         $variant->setActive($input->active);
+        $variant->setBackorderAllowed($input->allowBackorder);
         $stock = new InventoryStock();
         $variant->setInventory($stock);
         $product->addVariant($variant);
@@ -61,7 +62,8 @@ final class ProductVariantManagementService
             ->setOptions($input->options)
             ->setPriceMinor($input->priceMinor)
             ->setCurrency($input->currency)
-            ->setActive($input->active);
+            ->setActive($input->active)
+            ->setBackorderAllowed($input->allowBackorder);
         $this->entityManager->flush();
 
         return $this->serialize($variant);
@@ -194,6 +196,7 @@ final class ProductVariantManagementService
             'options' => $variant->getOptions(),
             'price' => ['amountMinor' => $variant->getPriceMinor(), 'currency' => $variant->getCurrency()],
             'active' => $variant->isActive(),
+            'allowBackorder' => $variant->isBackorderAllowed(),
             'inventory' => $stock === null ? null : [
                 'onHand' => $stock->getOnHand(),
                 'reserved' => $stock->getReserved(),

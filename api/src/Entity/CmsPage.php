@@ -7,7 +7,7 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: \App\Repository\CmsPageRepository::class)]
 #[ORM\Table(name: 'cms_page')]
 #[ORM\UniqueConstraint(name: 'uniq_cms_page_key', columns: ['page_key'])]
 class CmsPage

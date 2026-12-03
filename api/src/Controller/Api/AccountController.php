@@ -44,6 +44,25 @@ final class AccountController
         ]));
     }
 
+    #[Route('/permissions', name: 'permissions', methods: ['GET'])]
+    #[OA\Get(
+        path: '/api/v1/account/permissions',
+        operationId: 'getCurrentAccountPermissions',
+        summary: 'List active permission codes assigned to the authenticated account',
+        tags: ['Account'],
+        security: [['Bearer' => []]],
+        responses: [new OA\Response(response: 200, description: 'Active effective permission codes'), new OA\Response(response: 401, description: 'Authentication required')],
+    )]
+    public function permissions(ApiResponseFactory $responses): JsonResponse
+    {
+        $user = $this->currentUser();
+        if ($user === null) {
+            return $this->private($responses->failure([['status' => '401', 'code' => 'authentication_required', 'message' => 'Authentication is required.']], Response::HTTP_UNAUTHORIZED));
+        }
+
+        return $this->private($responses->success(['permissions' => $user->getActivePermissionCodes()]));
+    }
+
     #[Route('/password', name: 'change_password', methods: ['PATCH'])]
     #[OA\Patch(
         path: '/api/v1/account/password',

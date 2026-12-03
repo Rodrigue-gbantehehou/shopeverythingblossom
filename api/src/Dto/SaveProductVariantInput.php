@@ -14,6 +14,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         new OA\Property(property: 'priceMinor', type: 'integer', minimum: 0),
         new OA\Property(property: 'currency', type: 'string', minLength: 3, maxLength: 3, pattern: '^[A-Z]{3}$'),
         new OA\Property(property: 'active', type: 'boolean'),
+        new OA\Property(property: 'allowBackorder', type: 'boolean', default: false),
     ],
 )]
 final readonly class SaveProductVariantInput
@@ -32,6 +33,7 @@ final readonly class SaveProductVariantInput
         #[Assert\Regex(pattern: '/^[A-Z]{3}$/')]
         public string $currency,
         public bool $active,
+        public bool $allowBackorder = false,
     ) {
     }
 }

@@ -3,6 +3,7 @@ import type { Locale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import styles from "./site-footer.module.css";
+import { CookieSettingsTrigger } from "./cookie-settings-trigger";
 
 type FooterLink = { label: string; href: string };
 
@@ -28,6 +29,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
       links: [
         { label: messages.footerShop, href: localized("/shop") },
         { label: messages.footerCategories, href: localized("/categories") },
+        { label: messages.promotionsPage, href: localized("/promotions") },
         { label: messages.wishlistTitle, href: localized("/wishlist") },
       ],
     },
@@ -96,7 +98,10 @@ export function SiteFooter({ locale }: { locale: Locale }) {
         <div className={styles.container}>
           <div className={styles.footerBottomInner}>
             <p>© {new Date().getFullYear()} Everything Blossom. {messages.footerCopyright}</p>
-            <LanguageSwitcher locale={locale} />
+            <div className={styles.footerUtilityActions}>
+              <CookieSettingsTrigger label={messages.cookieSettings} />
+              <LanguageSwitcher locale={locale} />
+            </div>
           </div>
         </div>
       </div>

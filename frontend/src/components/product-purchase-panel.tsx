@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { getMessages, type Locale } from "@/lib/i18n";
-import type { Product } from "@/lib/catalog";
+import { formatPrice, type Product } from "@/lib/catalog";
 import { ApiRequestError } from "@/lib/session";
 import { useCart } from "@/lib/cart";
 
 export function ProductPurchasePanel({ product, locale }: { product: Product; locale: Locale }) {
   const messages = getMessages(locale);
   const { add } = useCart();
-  const firstAvailable = product.variants.find((variant) => variant.available);
+  const firstAvailable = product.variants.find((variant) => variant.available || variant.allowBackorder);
   const [variantId, setVariantId] = useState(firstAvailable?.id ?? product.variants[0]?.id ?? "");
   const [quantity, setQuantity] = useState(1);
   const [message, setMessage] = useState("");
@@ -21,7 +21,7 @@ export function ProductPurchasePanel({ product, locale }: { product: Product; lo
   }
 
   async function handleAdd() {
-    if (!selected || !selected.available || isSubmitting) return;
+    if (!selected || (!selected.available && !selected.allowBackorder) || isSubmitting) return;
     setIsSubmitting(true);
     setMessage("");
     try {
@@ -41,25 +41,36 @@ export function ProductPurchasePanel({ product, locale }: { product: Product; lo
           <span>{messages.chooseVariant}</span>
           <select value={variantId} onChange={(event) => setVariantId(event.target.value)}>
             {product.variants.map((variant) => (
-              <option key={variant.id} value={variant.id} disabled={!variant.available}>
-                {Object.values(variant.options).filter(Boolean).join(" · ") || variant.sku}
+              <option key={variant.id} value={variant.id} disabled={!variant.available && !variant.allowBackorder}>
+                {Object.values(variant.options).filter(Boolean).join(" · ") || variant.sku}{!variant.available && variant.allowBackorder ? ` · ${messages.backorderAvailable}` : ""}
               </option>
             ))}
           </select>
         </label>
       )}
+      {selected && <div className="selected-variant-summary" role="status" aria-live="polite" aria-atomic="true">
+        <span>{messages.selectedOptionPrice}</span>
+        <span className="selected-variant-prices">
+          {selected.promotion && selected.regularPrice && selected.regularPrice.amountMinor > selected.price.amountMinor && <del><span className="visually-hidden">{messages.storePromoOriginalPrice}: </span>{formatPrice(selected.regularPrice.amountMinor, selected.regularPrice.currency, locale)}</del>}
+          <strong>{formatPrice(selected.price.amountMinor, selected.price.currency, locale)}</strong>
+          {selected.promotion && <small>{messages.storePromoDiscountLabel}</small>}
+        </span>
+        <span data-available={selected.available}>{selected.available ? messages.inStock : selected.allowBackorder ? messages.backorderAvailable : messages.outOfStock}</span>
+      </div>}
+      {selected?.promotion && <p className="offer-pending" role="status">{messages.storePromoPeriodEnds.replace("{date}", new Intl.DateTimeFormat(locale === "fr" ? "fr-BJ" : "en-BJ", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Porto-Novo" }).format(new Date(selected.promotion.endsAt)))}</p>}
+      {selected && !selected.available && selected.allowBackorder && <p className="offer-pending" role="status">{messages.backorderNotice}</p>}
       <label className="field-label quantity-field">
         <span>{messages.quantity}</span>
         <input
           type="number"
           min={1}
-          max={selected?.available ? undefined : 1}
+          max={selected?.available || selected?.allowBackorder ? undefined : 1}
           value={quantity}
           onChange={(event) => setQuantity(Math.max(1, Number(event.target.value) || 1))}
         />
       </label>
-      <button className="button button-primary purchase-button" type="button" disabled={!selected?.available || isSubmitting} onClick={handleAdd}>
-        {isSubmitting ? "…" : messages.addToBag}
+      <button className="button button-primary purchase-button" type="button" aria-busy={isSubmitting} disabled={(!selected?.available && !selected?.allowBackorder) || isSubmitting} onClick={handleAdd}>
+        {isSubmitting ? messages.loading : messages.addToBag}
       </button>
       {message && <p className="form-status" role="status">{message}</p>}
     </div>

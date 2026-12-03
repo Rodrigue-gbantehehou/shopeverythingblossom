@@ -13,8 +13,8 @@ use Symfony\Component\Validator\Constraints as Assert;
         new OA\Property(property: 'discountType', type: 'string', enum: ['percent', 'fixed']),
         new OA\Property(property: 'discountValue', type: 'integer', minimum: 1),
         new OA\Property(property: 'currency', type: 'string', nullable: true, minLength: 3, maxLength: 3),
-        new OA\Property(property: 'startsAt', type: 'string', format: 'date-time', nullable: true),
-        new OA\Property(property: 'endsAt', type: 'string', format: 'date-time', nullable: true),
+        new OA\Property(property: 'startsAt', type: 'string', format: 'date-time', nullable: true, example: '2026-12-03T09:00:00+01:00'),
+        new OA\Property(property: 'endsAt', type: 'string', format: 'date-time', nullable: true, example: '2026-12-04T09:00:00+01:00'),
         new OA\Property(property: 'usageLimit', type: 'integer', minimum: 1, nullable: true),
         new OA\Property(property: 'active', type: 'boolean'),
         new OA\Property(property: 'translations', type: 'object', properties: [
@@ -37,8 +37,10 @@ final readonly class SaveCouponInput
         public int $discountValue,
         #[Assert\Regex(pattern: '/^[A-Za-z]{3}$/')]
         public ?string $currency,
-        public ?\DateTimeImmutable $startsAt,
-        public ?\DateTimeImmutable $endsAt,
+        #[Assert\Regex(pattern: '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/')]
+        public ?string $startsAt,
+        #[Assert\Regex(pattern: '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/')]
+        public ?string $endsAt,
         #[Assert\Positive]
         public ?int $usageLimit,
         public bool $active,

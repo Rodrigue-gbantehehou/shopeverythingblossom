@@ -34,6 +34,9 @@ class ProductVariant
     #[ORM\Column(options: ['default' => true])]
     private bool $active = true;
 
+    #[ORM\Column(options: ['default' => false])]
+    private bool $allowBackorder = false;
+
     #[ORM\OneToOne(targetEntity: InventoryStock::class, mappedBy: 'variant', cascade: ['persist', 'remove'], orphanRemoval: true)]
     private ?InventoryStock $inventory = null;
 
@@ -62,6 +65,8 @@ class ProductVariant
     public function setCurrency(string $currency): self { $this->currency = strtoupper($currency); return $this; }
     public function isActive(): bool { return $this->active; }
     public function setActive(bool $active): self { $this->active = $active; return $this; }
+    public function isBackorderAllowed(): bool { return $this->allowBackorder; }
+    public function setBackorderAllowed(bool $allowBackorder): self { $this->allowBackorder = $allowBackorder; return $this; }
     public function getInventory(): ?InventoryStock { return $this->inventory; }
     public function setInventory(InventoryStock $inventory): self { $this->inventory = $inventory; $inventory->setVariant($this); return $this; }
 }

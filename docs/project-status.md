@@ -1,6 +1,6 @@
 # État du projet
 
-Dernière mise à jour : 2026-11-29
+Dernière mise à jour : 2026-12-03
 
 ## État observé
 
@@ -13,9 +13,9 @@ Dernière mise à jour : 2026-11-29
 
 ## Travaux de cadrage
 
-- Direction visuelle demandée le 2026-11-28 : boutique de cosmétiques basée sur le template ClinicMaster déposé dans `docs/xhtml`. Hero, structure Shop/Contact, menu, police Poppins, animations et couleurs d'origine (`skin-3`) sont intégrés aux pages Next.js ; les scripts jQuery et les données commerciales du site source ne sont pas repris.
+- Direction visuelle actuelle (2026-12-02) : transposer à tout le frontend la structure et le langage visuel du projet local Sikaluxart, en conservant la palette Blossom et les règles catalogue/API. La décision ClinicMaster est historique et ne décrit plus le thème courant.
 - Logo recommandé à explorer : mot-symbole éditorial associé à un emblème abstrait original.
-- Palette précédente (Ivoire crème/Cacao/Rose nude) supersédée le 2026-11-28 par la palette `skin-3` du template choisi ; valeurs sources et règles dans `docs/brand-direction.md`.
+- Palette approuvée et conservée : rose `#EE9FA8`, cacao `#35292B`, ivoire `#F8F5F1`, fond doux `#FFF8F7`, texte `#4D3B3F` ; valeurs et rôles dans `docs/brand-direction.md`.
 - Langues approuvées : anglais par défaut, français disponible. Les chaînes UI frontend sont centralisées en anglais et français ; les traductions métier proviennent de l'API.
 - Produits cosmétiques du catalogue à charger depuis l'API ; aucune URL, aucun slug ni identifiant de produit ne doit être codé en dur dans le frontend.
 - Persistance choisie pour l'API : MySQL avec Doctrine ORM. La connexion locale fonctionne et le schéma initial a été appliqué.
@@ -53,13 +53,13 @@ Dernière mise à jour : 2026-11-29
 
 ## Frontend en cours
 
-- Les pages login et register reprennent la composition plein écran de Miksprit : visuel à gauche avec titre/texte en surimpression, panneau de formulaire à droite et contrôles de navigation dans le panneau droit ; sur mobile, visuel au-dessus du formulaire. La palette et les textes bilingues restent propres à Blossom. Le serveur local Miksprit n’a pas été accessible depuis le navigateur de cette session ; la comparaison reste basée sur ses composants et styles lus.
+- Les pages d'accès, compte et panier ont été restylées avec les motifs Sikaluxart adaptés : grille éditoriale, surfaces sobres et palette Blossom. Les parcours/API et leurs textes bilingues restent ceux de Blossom.
 
 - Le sélecteur du header charge les marchés actifs depuis l'API ; la sélection persiste dans un cookie sans dépendre de la langue. Shop, accueil, fiche produit, panier et console admin prennent en charge les marchés et tarifs par variante.
 
 - Le socle `frontend/` est créé avec Next.js App Router, TypeScript et Tailwind CSS ; les dépendances sont présentes dans `node_modules`.
 - La page d'accueil, la boutique et le détail produit consomment les routes publiques de catalogue du backend, avec anglais par défaut et français disponible. Les chemins produit sont générés à partir du slug et de l'UUID fournis par l'API.
-- La skin-3 du template est intégrée, avec les animations WOW/Animate, le hero, le header à deux menus et le footer `style-1` repris dans leur structure et leur style. Shop et Contact reprennent également le template. Les zones Contact et Newsletter restent signalées comme non publiées faute de données et d'API confirmées ; les moyens de paiement et heures d'ouverture d'exemple ne sont pas affichés. Le frontend n'a pas de catalogue local de démonstration.
+- Le thème Sikaluxart est adapté à l'ensemble du frontend : typographies Open Sans/Playfair Display, en-tête à deux niveaux, navigation/mega-menu, hero, catalogue, fiches produit, compte, accès, panier, pages éditoriales et footer. Les données, routes et actions de la boutique restent celles de Blossom/API ; la palette Blossom est conservée. Le carrousel de produits est manuel, sans ticker ni lecture automatique.
 - La page Shop a été refaite sans bannière de campagne : une introduction éditoriale compacte, le fil d’Ariane et les accès Catégories/Liste de souhaits structurent la grille API. Les cartes conservent leur cadre avec des angles droits. Un composant catalogue réutilisable ajoute recherche et filtres catégorie/marque/disponibilité à partir des données API ; sur mobile, le filtre s’ouvre dans un tiroir latéral avec voile et bouton d’application du nombre de résultats. Le filtrage reste limité aux produits de la page API chargée, car la route ne propose pas encore de filtres serveur. Les styles du carrousel d’accueil et de la wishlist restent indépendants.
 - La fiche produit ajoute une variante disponible au panier API ; panier invité/client, compteur partagé, connexion et rotation JWT avec access token en mémoire, ainsi que le CRUD des adresses sont intégrés au code frontend.
 - La gestion admin des coupons (liste, création, édition, période, valeur, devise, compteur/limite et traductions) et leur application/retrait sur le panier sont raccordées. Le serveur vérifie l'état, la période et la limite, puis calcule l'aperçu par devise. L'utilisation n'est comptabilisée qu'au futur checkout; le coupon newsletter n'est pas envoyé avant validation de ses conditions. La migration panier-coupon est appliquée localement.
@@ -68,20 +68,21 @@ Dernière mise à jour : 2026-11-29
 - La fiche produit affiche la galerie d'images disponibles depuis l'API et les pages catalogue normalisent les paramètres de pagination invalides. Navigation courante accessible, mise à jour du panier après validation, états de chargement/erreur/reprise du carnet d'adresses.
 - Un catalogue initial de neuf cosmétiques réels (CeraVe, NIVEA, Garnier, Maybelline et L'Oréal Paris) est importé dans MySQL depuis Open Beauty Facts, avec GTIN, marque, format, noms anglais/français, catégories et photos. L'API expose la provenance et les licences, et publie le manifeste machine-readable sous `/open-data/open-beauty-facts-catalog.json`. Des prix de référence XOF sont enregistrés en variantes ; ils ne sont pas un coût d'approvisionnement calculé. Le stock reste zéro jusqu'à saisie d'un inventaire physique. La commande `app:inventory:sync-stock` génère un CSV à partir des SKU actifs, simule par défaut puis applique les cibles données en une transaction avec journal des mouvements.
 - Les cartes et fiches affichent l'attente de prix et d'offre pour les fiches sans variante. Les crédits du catalogue et des images sont regroupés sur la route `/[locale]/sources`, liée dans le footer, au lieu d'être répétés dans le parcours d'achat.
-- L'icône panier du header ouvre un tiroir latéral reprenant le comportement offcanvas du template ; les commandes clavier et fermeture sont gérées. Le tiroir et la page panier complète montrent les images, options, prix, disponibilité et totaux reçus de l'API. Le contrat panier a été étendu pour renvoyer les images catalogue et leurs textes alternatifs. Les actions de modification et suppression passent par l'API ; checkout reste non opérationnel faute de routes de commande/paiement.
+- L'icône panier du header ouvre un tiroir latéral reprenant le comportement offcanvas du template ; les commandes clavier et fermeture sont gérées. Le tiroir et la page panier complète montrent les images, options, prix, disponibilité et totaux reçus de l'API. La page checkout bilingue prépare les coordonnées, l'adresse de livraison et le récapitulatif. `GET /api/v1/cart/checkout-quote` expose le panier en lecture seule ; saisie adresse/email reste locale, sans création de commande. Les options de paiement restent désactivées jusqu'à la configuration métier et serveur.
 - La dernière section éditoriale d'accueil combine un texte bilingue avec appel vers Shop et la photo fournie par le propriétaire, créditée dans `frontend/public/images/campaign/SOURCES.md`. La légende précise que les contenants photographiés ne sont pas des articles du catalogue. Elle est suivie d'une bande rose compacte, sans titre, avec un texte bilingue et un lien vers Shop. Les cartes de la page Catégories utilisent l'image de catégorie de l'API ou, à défaut, la photo d'un produit associé.
 - La modale newsletter responsive présente l'offre de première commande et enregistre le consentement via `POST /api/v1/newsletter/subscriptions`. Une page bilingue de désinscription traite les liens HMAC révocables par clic explicite. Aucun courriel newsletter ni coupon n'est encore émis : le checkout et les conditions du coupon doivent être définis avant l'activation. Détails dans `docs/decisions/2026-11-29-modale-newsletter-offre-premiere-commande.md`.
 - Les pages de connexion, création de compte, vérification d’adresse, mot de passe oublié et nouveau mot de passe sont bilingues et adaptées aux mobiles. Inscription, renvoi et confirmation utilisent l'API Symfony ; la connexion refuse les comptes non vérifiés. Les e-mails transactionnels s'appuient sur un expéditeur partagé, une mise en page Twig et des variantes HTML/texte brut EN/FR pour la vérification, la récupération et l'expédition. Les jetons de vérification/récupération sont aléatoires, stockés hachés et expirent après une heure. La migration `Version20261202055359` couvre la récupération; les migrations suivantes ajoutent la vérification, la désinscription révocable et la langue de commande, toutes appliquées à la base locale. Les styles d'accès utilisent les rôles de couleurs approuvés.
 - L’espace compte affiche maintenant son historique de commandes et leurs lignes/montants/expéditions depuis les routes JWT; la lecture filtre strictement par propriétaire. Les administrateurs peuvent enregistrer et suivre une expédition, ce qui déclenche un e-mail factuel aux changements vers `shipped` et `delivered`. Les commandes existantes sans locale utilisent l’anglais par défaut.
 - Une photo éditoriale de soin cosmétique sous licence Pexels reste documentée dans `frontend/public/images/campaign/SOURCES.md` pour les emplacements éditoriaux du template ; elle ne représente aucun article et n'est pas affichée sur la page Shop. Les images catalogue viennent de l'API. Une inspection antérieure du navigateur a confirmé l'affichage du hero, de la boutique et des blocs Contact ; le catalogue affichait l'état d'indisponibilité parce que l'API n'était pas joignable pendant cette inspection.
-- Le checkout ne crée toujours ni commande ni paiement : le propriétaire a indiqué le 2026-12-02 que le fournisseur de paiement, les marchés et règles de livraison restent « à définir ». Le coupon 10 % s'applique aussi en boutique, mais sa durée, son cumul, ses exclusions et sa validation au point de vente restent inconnus. Le stock de démonstration reste nul. L’API du profil en lecture seule et le changement authentifié de mot de passe sont disponibles ; prénom/nom et préférences de compte ne sont pas présents dans le modèle. L'accès public invité au suivi, la recherche/filtres avancés, le CMS, contact, l'émission/rédemption newsletter et l'upload média restent à construire.
+- L'administration couvre maintenant le tableau de bord, le catalogue avec médias produit, catégories, variantes, stock, marchés, coupons, commandes/expéditions, clients (activation), accès et rôles, CMS/FAQ/bannières, newsletter, contacts et avis (modération). La navigation est filtrée selon les permissions API. Les avis approuvés sont lus depuis l'API publique sur la fiche produit. Le panneau client affiche ses commandes paginées et ouvre le détail en lecture seule, si `orders.read` est accordée. L'écran newsletter permet les brouillons localisés EN/FR et l'aperçu des nombres d'abonnés admissibles sans révéler d'adresses ; l'envoi de campagne est indisponible.
+- Le checkout ne crée toujours ni commande ni paiement : montant/devise du tarif forfaitaire, pays ouverts, comptes marchands/secrets et vérification serveur des paiements restent nécessaires. Le devis ne réserve pas le stock ; les frais de livraison et le total payable restent indisponibles (`null`). Le remboursement est confirmé comme traitement manuel admin, sans intégration d'exécution prestataire. Les montants du dashboard sont des totaux par devise, pas un revenu comptable. Le stock initial reste à saisir depuis un inventaire physique. Les réglages du site attendent une liste de clés autorisées. Le profil ne contient pas prénom/nom ni préférences.
 - Le manifest, `.env.example` et les dépendances frontend sont présents. Le contrôle TypeScript et le build frontend passent ; aucun test applicatif frontend n'a été exécuté.
 - L'hébergement O2Switch du serveur Next.js SSR doit être confirmé avant de figer l'exploitation.
 
 ## Prochaines étapes
 
 1. Démarrer le backend et vérifier le chargement réel du catalogue depuis l'API dans `npm run dev`.
-2. Construire les APIs manquantes (checkout/commandes, recherche et filtres, contenus publics, etc.) et raccorder les interfaces correspondantes.
+2. Renseigner le tarif/devise de livraison et les marchés autorisés, configurer les comptes marchands de façon sécurisée puis intégrer la vérification serveur avant d'activer le checkout.
 3. Valider visuellement les parcours dans un navigateur après installation des dépendances frontend.
 4. Charger puis associer, si souhaité, des images de couverture dédiées aux catégories depuis l'administration.
 5. Confirmer l'hébergement SSR O2Switch et les détails commerciaux de paiement/livraison avant intégration.
@@ -91,3 +92,34 @@ Dernière mise à jour : 2026-11-29
 Ce statut reflète les inspections et validations effectuées jusqu'au 2026-12-02. `lint:container`, `lint:twig templates/emails`, la syntaxe YAML/PHP, le dump OpenAPI et la validation de synchronisation Doctrine passent. `npm run typecheck` et `npm run build` passent après le raccordement des parcours compte, commandes et désinscription. Aucun e-mail réel ni test applicatif n'a été exécuté.
 
 La hiérarchie des catégories est présente dans le schéma et l'API mais sa décision métier reste à valider dans `docs/decisions/2026-11-26-hierarchie-categories.md`.
+
+## Mise à jour — 2026-12-02
+
+- Le catalogue public prend maintenant les filtres serveur de recherche, catégorie, marque et disponibilité ; sa réponse comprend les facettes de marque. Le frontend conserve ces filtres dans la pagination.
+- Contact enregistre les demandes avec validation, champ honeypot et limitation de débit. La FAQ publique renvoie les entrées publiées et le frontend affiche les contenus CMS publiés pour About, Contact et les pages d'information concernées.
+- Le propriétaire a confirmé Flutterwave et Kkiapay comme deux choix disponibles dans tous les marchés activés, ainsi qu'une règle de livraison uniforme et une remise au transport après confirmation du paiement. Le tarif fixe est à renseigner, les marchés à ouvrir doivent être sélectionnés, et devises, éligibilité marchande, secrets d'environnement et vérification serveur restent nécessaires. Les remboursements seront traités manuellement par un administrateur ; aucun remboursement prestataire n'est automatisé. Les pages de politique et les conditions de l'offre newsletter attendent leurs règles/textes validés.
+- Le propriétaire a confirmé Flutterwave et Kkiapay comme options, le tarif de livraison forfaitaire identique et l'expédition après confirmation du paiement ; les remboursements sont traités manuellement par l'admin. Le montant/devise, les pays ouverts, l'éligibilité des comptes marchands, les secrets et la vérification serveur restent nécessaires avant l'activation du checkout.
+- Le catalogue public accepte les filtres serveur de recherche, catégorie, marque et disponibilité, et la boutique conserve les critères dans la pagination. Contact/FAQ publics sont raccordés. L'API newsletter prend en charge des brouillons de campagne localisés et un aperçu du nombre d'abonnés admissibles sans exposer d'adresses ni envoyer de courriel. La migration `Version20261202124500` est appliquée localement.
+- Vérifications du 2026-12-02 : `npm run typecheck` passe ; `php -l` passe sur les contrôleurs/migrations API concernés ; les routes newsletter, commandes client et disponibilité checkout sont enregistrées et présentes dans le dump OpenAPI ; les migrations `Version20261202124500` et `Version20261202133000` ont été appliquées, et Doctrine confirme que le schéma local correspond aux mappings. Aucun test applicatif ni envoi réel de courriel n'a été exécuté.
+
+## Mise à jour visuelle — 2026-12-02
+
+- L'inspiration Sikaluxart est étendue à la vitrine : méga-menu Catégories bilingue et responsive, catégories parent/enfant et produit mis en avant chargés depuis l'API.
+- Les cartes et panneaux du storefront, compte, panier et administration utilisent des angles droits ; les formes circulaires restent pour les icônes, avatars et compteurs. La page Contact conserve sa mise en page sans bannière et ses coordonnées CMS.
+- `npm run typecheck` et `git diff --check` passent. Aucun test applicatif ni inspection navigateur n'a été effectué.
+
+## Mise à jour navigation — 2026-12-02
+
+- Le propriétaire a demandé de différer le méga-menu jusqu'à une conception responsive aboutie. La navigation présente maintenant un lien « Shop » direct ; les filtres du catalogue restent dans la page boutique. Sur mobile, le nom est centré, le hamburger est à gauche et le panneau descend sous l'en-tête.
+
+## Mise à jour fiche produit — 2026-12-03
+
+- La fiche détail reprend une composition éditoriale inspirée des fiches Sikaluxart, adaptée aux cosmétiques : grande galerie catalogue, marque et titre, prix et disponibilité, zone d'achat, informations produit et crédits. Les variantes, images, prix, textes et identifiants restent issus de l'API. La page reste responsive et utilise des angles droits.
+- Le prix et la disponibilité de la variante choisie se mettent à jour ; un bandeau d'achat reste accessible au bas de l'écran mobile. Les recommandations utilisent les catégories et marques du catalogue API. Les avis approuvés sont chargés par lots depuis l'API. Aucun bloc non documenté de livraison, ingrédients ou promesses n'est inventé.
+- Vérifications : le typage et `git diff --check` sont exécutés pour cette modification ; aucun test applicatif ni contrôle visuel navigateur n'est effectué.
+
+
+## Mise à jour — 2026-12-03
+
+- L’audit des stockages navigateur n’a trouvé aucun SDK d’analyse/publicité tiers dans le code inspecté. Les cookies d’authentification et panier, le marché choisi, les souhaits sauvegardés et le stockage de la fermeture newsletter sont recensés dans `decisions/2026-12-03-audit-cookies-et-traceurs.md`.
+- La fenetre newsletter reste fermee en memoire pendant la navigation courante. Le gestionnaire de preferences cookies EN/FR affiche les categories necessaires, mesure d audience et marketing, memorise le choix dans un cookie de premiere partie six mois et se rouvre depuis le pied de page. Aucun SDK analytique ou publicitaire n est installe ; leurs preferences n activent donc aucun service. Aucun stockage backend n est ajoute. Les injections de production et la qualification juridique par marche restent a verifier.

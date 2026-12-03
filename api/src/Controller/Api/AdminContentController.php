@@ -6,6 +6,7 @@ use App\Entity\CmsPage;
 use App\Entity\CmsPageTranslation;
 use App\Entity\FaqItem;
 use App\Entity\FaqTranslation;
+use App\Repository\CmsPageRepository;
 use App\Service\ApiResponseFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Attributes as OA;
@@ -18,13 +19,24 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[Route('/api/v1/admin', name: 'api_v1_admin_content_')]
 final class AdminContentController
 {
+    private const MAX_PAGE_SIZE = 100;
+
     #[Route('/pages', methods: ['GET'])]
     #[IsGranted('permission.content.read', statusCode: 403)]
-    #[OA\Get(path: '/api/v1/admin/pages', operationId: 'listAdminPages', summary: 'List CMS pages and translations', tags: ['Administration'], security: [['Bearer' => []]], responses: [new OA\Response(response: 200, description: 'CMS pages')])]
-    public function pages(EntityManagerInterface $em, ApiResponseFactory $responses): JsonResponse
+    #[OA\Get(path: '/api/v1/admin/pages', operationId: 'listAdminPages', summary: 'List CMS pages and translations', tags: ['Administration'], security: [['Bearer' => []]], parameters: [new OA\Parameter(name: 'page', in: 'query', schema: new OA\Schema(type: 'integer', minimum: 1, default: 1)), new OA\Parameter(name: 'size', in: 'query', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 100, default: 50))], responses: [new OA\Response(response: 200, description: 'Paginated CMS pages')])]
+    public function pages(Request $request, CmsPageRepository $pages, ApiResponseFactory $responses): JsonResponse
     {
-        $items = $em->getRepository(CmsPage::class)->findBy([], ['key' => 'ASC']);
-        return $this->private($responses->success(array_map(fn (CmsPage $p) => $this->pageData($p), $items)));
+        $page = max(1, $request->query->getInt('page', 1));
+        $size = min(self::MAX_PAGE_SIZE, max(1, $request->query->getInt('size', 50)));
+        $items = $pages->findAdminPage($page, $size);
+        $total = $pages->countAll();
+
+        return $this->private($responses->success(array_map(fn (CmsPage $item) => $this->pageData($item), $items), ['pagination' => [
+            'page' => $page,
+            'size' => $size,
+            'totalItems' => $total,
+            'totalPages' => (int) ceil($total / $size),
+        ]]));
     }
 
     #[Route('/pages', methods: ['POST'])]

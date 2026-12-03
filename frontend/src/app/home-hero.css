@@ -18,35 +18,37 @@
 }
 
 .beauty-hero-copy { position: relative; z-index: 1; max-width: 34rem; }
-.beauty-hero-kicker { margin: 0 0 1.25rem; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; }
-.beauty-hero-copy h1 { max-width: 9ch; margin: 0; font-family: var(--font-body); font-size: clamp(3.25rem, 6vw, 6.1rem); font-weight: 600; letter-spacing: -0.07em; line-height: 0.98; }
+.beauty-hero-kicker { margin: 0 0 1.25rem; color: #35292B; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; }
+.beauty-hero-copy h1 { max-width: 9ch; margin: 0; color: #35292B; font-family: var(--font-editorial); font-size: clamp(3.25rem, 6vw, 6.1rem); font-weight: 500; letter-spacing: -0.045em; line-height: 1.03; }
 .beauty-hero-description { max-width: 27rem; margin: 1.4rem 0 0; font-size: clamp(0.92rem, 1.1vw, 1.02rem); line-height: 1.7; }
-.beauty-hero-cta { display: inline-flex; min-height: 3.35rem; align-items: center; gap: 1.5rem; margin-top: 1.8rem; padding: 0.8rem 1.05rem 0.8rem 1.25rem; border: 1px solid #35292B; border-radius: 0.2rem; background: #35292B; color: #F8F5F1; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; transition: background-color 170ms ease, color 170ms ease, transform 170ms ease; }
+.beauty-hero-cta { display: inline-flex; min-height: 3.35rem; align-items: center; gap: 1.5rem; margin-top: 1.8rem; padding: 0.8rem 1.05rem 0.8rem 1.25rem; border: 1px solid #35292B; border-radius: 0; background: #35292B; color: #F8F5F1; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; transition: background-color 170ms ease, color 170ms ease, transform 170ms ease; }
 .beauty-hero-cta:hover { transform: translateY(-2px); background: #F8F5F1; color: #35292B; }
 
-.beauty-hero-products { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: clamp(0.65rem, 1.8vw, 1.5rem); }
-.beauty-hero-products-1 { grid-template-columns: minmax(13rem, 0.62fr) minmax(0, 1fr); }
-.beauty-hero-products-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.beauty-hero-product { display: grid; min-width: 0; gap: 0.55rem; padding: 0.55rem 0.55rem 1rem; background: #F8F5F1; color: #35292B; box-shadow: 0 1.2rem 3rem rgb(53 41 43 / 10%); transition: transform 220ms ease, box-shadow 220ms ease; }
-.beauty-hero-product-1 { transform: translateY(-1.6rem) rotate(-2deg); }
-.beauty-hero-product-2 { transform: translateY(1.25rem) rotate(1.2deg); }
-.beauty-hero-product-3 { transform: translateY(-0.6rem) rotate(-1deg); }
-.beauty-hero-product:hover { z-index: 1; transform: translateY(-0.35rem) rotate(0); box-shadow: 0 1.5rem 3.5rem rgb(53 41 43 / 18%); }
-.beauty-hero-products-1 .beauty-hero-product-1,
-.beauty-hero-products-2 .beauty-hero-product-1 { transform: translateY(0) rotate(-1.2deg); }
-.beauty-hero-product-image { position: relative; display: block; overflow: hidden; aspect-ratio: 0.78; background: #fff; }
-.beauty-hero-product-image > span { display: grid; height: 100%; place-items: center; padding: 1rem; color: #4D3B3F; font-size: 0.72rem; text-align: center; }
-.beauty-hero-products-1 .beauty-hero-product-image { aspect-ratio: 0.92; }
-.beauty-hero-product-image img { object-fit: contain; padding: 0.6rem; }
-.beauty-hero-product-name { display: -webkit-box; min-height: 2.4em; overflow: hidden; padding-inline: 0.35rem; font-size: clamp(0.74rem, 1vw, 0.9rem); font-weight: 650; line-height: 1.2; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.beauty-hero-product-prices { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; padding-inline: 0.35rem; }
-.beauty-hero-product-price { color: #87464E; font-size: 0.76rem; font-weight: 700; }
+.hero-product-stack { position: relative; width: min(100%, 34rem); min-height: clamp(30rem, 34vw, 34rem); justify-self: center; }
+.hero-product-stack-cards { position: absolute; inset: 0 0 3rem; pointer-events: none; }
+.hero-stack-card { position: absolute; top: 50%; left: 50%; width: min(64%, 19rem); aspect-ratio: .72; overflow: hidden; border: 1px solid rgb(53 41 43 / 22%); background: #F8F5F1; box-shadow: 0 1.2rem 3rem rgb(53 41 43 / 12%); transition: transform 420ms cubic-bezier(.2,.7,.2,1), opacity 300ms ease; }
+.hero-stack-card img { object-fit: contain; padding: 1rem; }
+.hero-stack-card-0 { z-index: 3; opacity: .96; transform: translate(-50%, -50%) rotate(0) scale(1); }
+.hero-stack-card-1 { z-index: 2; opacity: .78; transform: translate(-42%, -46%) rotate(6deg) scale(.92); }
+.hero-stack-card-2 { z-index: 1; opacity: .58; transform: translate(-58%, -52%) rotate(-7deg) scale(.84); }
+.hero-stack-active { position: absolute; z-index: 5; top: calc(50% - 1.5rem); left: 50%; display: grid; width: min(64%, 19rem); grid-template-rows: minmax(0, 1fr) auto; aspect-ratio: .72; overflow: hidden; padding: .55rem .55rem .9rem; background: #F8F5F1; color: #35292B; box-shadow: 0 1.5rem 3rem rgb(53 41 43 / 16%); transform: translate(-50%, -50%); transition: box-shadow 220ms ease; }
+.hero-stack-active:hover { box-shadow: 0 1.8rem 3.5rem rgb(53 41 43 / 22%); }
+.hero-stack-image { position: relative; display: grid; min-height: 0; overflow: hidden; place-items: center; background: #FFFDFC; }
+.hero-stack-image img { object-fit: contain; padding: .9rem; }
+.hero-stack-image > span:not(:has(img)) { display: grid; height: 100%; place-items: center; padding: 1rem; color: #4D3B3F; font-size: .75rem; text-align: center; }
+.hero-stack-copy { display: grid; gap: .32rem; padding: .9rem .65rem 0; }
+.hero-stack-kicker { overflow: hidden; color: #87464E; font-size: .62rem; font-weight: 700; letter-spacing: .12em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.hero-stack-copy strong { display: -webkit-box; min-height: 2.4em; overflow: hidden; font-family: var(--font-editorial); font-size: clamp(.9rem, 1.3vw, 1.1rem); font-weight: 500; line-height: 1.2; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.hero-stack-price { display: flex; flex-wrap: wrap; gap: .25rem .6rem; color: #35292B; font-size: .75rem; font-weight: 700; }
+.hero-stack-controls { position: absolute; z-index: 7; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; gap: .85rem; }
+.hero-stack-controls button { display: grid; width: 2.5rem; height: 2.5rem; place-items: center; border: 1px solid #35292B; border-radius: 50%; background: #F8F5F1; color: #35292B; cursor: pointer; }
+.hero-stack-controls button:hover { background: #35292B; color: #F8F5F1; }
+.hero-stack-controls button svg { width: .9rem; height: .9rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hero-stack-controls span { min-width: 2.6rem; color: #35292B; font-size: .7rem; font-weight: 650; text-align: center; }
 
 @media (prefers-reduced-motion: no-preference) {
   .beauty-hero-copy { animation: home-hero-in 560ms cubic-bezier(.2,.7,.25,1) both; }
-  .beauty-hero-product { animation: home-product-in 650ms cubic-bezier(.2,.7,.25,1) both; }
-  .beauty-hero-product-2 { animation-delay: 90ms; }
-  .beauty-hero-product-3 { animation-delay: 180ms; }
+  .hero-stack-active { animation: home-product-in 650ms cubic-bezier(.2,.7,.25,1) both; }
 }
 
 @keyframes home-hero-in { from { opacity: 0; transform: translateY(1.1rem); } to { opacity: 1; transform: translateY(0); } }
@@ -56,30 +58,22 @@
   .beauty-hero-inner { min-height: auto; grid-template-columns: 1fr; gap: 2.5rem; padding-block: 4rem; }
   .beauty-hero-copy { max-width: 42rem; }
   .beauty-hero-copy h1 { max-width: 12ch; font-size: clamp(3.4rem, 9vw, 5.7rem); }
-  .beauty-hero-products { width: 100%; max-width: none; margin-inline: auto; }
-  .beauty-hero-product-1 { transform: translateY(0.8rem) rotate(-1.3deg); }
-  .beauty-hero-product-2 { transform: translateY(-0.65rem) rotate(1.1deg); }
-  .beauty-hero-product-3 { transform: translateY(0.25rem) rotate(-0.6deg); }
+  .hero-product-stack { width: min(100%, 34rem); min-height: 30rem; }
 }
 
 @media (max-width: 560px) {
   .beauty-hero-inner { gap: 1.7rem; padding-block: 3.1rem 2.8rem; }
   .beauty-hero-copy h1 { font-size: clamp(3rem, 13vw, 4.4rem); }
   .beauty-hero-description { margin-top: 1rem; font-size: 0.9rem; }
-  .beauty-hero-products { gap: 0.5rem; }
-  .beauty-hero-products-1 { grid-template-columns: minmax(0, 1fr); }
-  .beauty-hero-product { gap: 0.4rem; padding: 0.35rem 0.35rem 0.7rem; }
-  .beauty-hero-product-1,
-  .beauty-hero-product-2,
-  .beauty-hero-product-3,
-  .beauty-hero-products-1 .beauty-hero-product-1,
-  .beauty-hero-products-2 .beauty-hero-product-1 { transform: none; }
-  .beauty-hero-product-name { font-size: 0.67rem; }
-  .beauty-hero-product-price { font-size: 0.68rem; }
+  .hero-product-stack { min-height: 29rem; }
+  .hero-stack-card, .hero-stack-active { width: min(68%, 18rem); }
+  .hero-stack-card-1 { transform: translate(-39%, -47%) rotate(5deg) scale(.9); }
+  .hero-stack-card-2 { transform: translate(-61%, -52%) rotate(-6deg) scale(.82); }
+  .hero-stack-controls button { width: 2.25rem; height: 2.25rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .beauty-hero-cta, .beauty-hero-product { transition: none; }
+  .beauty-hero-cta, .hero-stack-active, .hero-stack-card, .hero-stack-controls button { transition: none; }
 }
 
 .treatment-comparisons { width: 100%; padding-block: clamp(1.1rem, 2vw, 1.8rem); background: var(--ivory-cream); }

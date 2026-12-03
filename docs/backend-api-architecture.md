@@ -71,7 +71,7 @@
 - Hacher les mots de passe avec les mécanismes Symfony ; ne jamais stocker de mot de passe en clair.
 - Ne pas journaliser secrets, tokens, données de carte ou données personnelles superflues.
 - Authentification choisie : JWT. Le jeton d'accès expire après 15 minutes et reste en mémoire côté frontend. Le jeton de renouvellement expire après 7 jours, est stocké dans un cookie `HttpOnly`, `Secure`, `SameSite=Lax`, et fait l'objet d'une rotation. Révoquer le jeton de renouvellement lors de la déconnexion et détecter la réutilisation d'un ancien jeton. Ne jamais stocker les tokens sensibles dans `localStorage`. Les opérations utilisant le cookie de renouvellement (notamment renouvellement et déconnexion) exigent un token CSRF dédié.
-- Paiements : ne jamais stocker les données brutes de carte ; valider toute confirmation côté serveur et traiter les webhooks de façon idempotente.
+- Paiements : ne jamais stocker les données brutes de carte. Le retour frontend et toute donnée envoyée par le navigateur sont informatifs et ne peuvent jamais confirmer un paiement. Seul un webhook authentifié par l'adaptateur du prestataire, dont l'événement et la transaction sont vérifiés côté serveur (référence, commande, montant et devise), peut confirmer le paiement. Le traitement est idempotent, protégé contre le rejeu et transactionnel; les événements invalides ou dupliqués ne changent pas l'état de commande.
 - Toutes les ressources exposées par l'API utilisent des UUID. Un identifiant difficile à deviner ne remplace jamais l'autorisation.
 
 ## 8. Opérations, erreurs et observabilité

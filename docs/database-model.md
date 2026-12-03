@@ -40,7 +40,7 @@
 - `campaign_banner`, `campaign_banner_translation` : contenus de bannière.
 - `newsletter_subscriber` : consentement, confirmation, langue et désinscription.
 - `contact_message` : demandes entrantes et état de traitement.
-- `site_setting` : paramètres non secrets ; secrets d'intégration uniquement dans l'environnement/vault.
+- `site_setting` : paramètres commerciaux structurés et versionnés; les credentials fournisseur sont stockés séparément ou chiffrés par application avec une clé maîtresse uniquement côté serveur, et ne sont jamais sérialisés dans les réponses API.
 
 ## État d'implémentation (2026-11-28)
 

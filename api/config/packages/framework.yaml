@@ -24,6 +24,10 @@ framework:
             policy: fixed_window
             limit: 5
             interval: '1 minute'
+        contact_message_ip:
+            policy: fixed_window
+            limit: 5
+            interval: '1 hour'
         newsletter_unsubscribe_ip:
             policy: fixed_window
             limit: 10

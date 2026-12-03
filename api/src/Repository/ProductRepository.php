@@ -3,6 +3,8 @@
 namespace App\Repository;
 
 use App\Entity\Product;
+use App\Entity\ProductVariant;
+use App\Entity\ProductVariantMarketPrice;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -15,11 +17,9 @@ final class ProductRepository extends ServiceEntityRepository
     }
 
     /** @return list<Product> */
-    public function findActivePage(int $page, int $pageSize): array
+    public function findActivePage(int $page, int $pageSize, string $locale = 'en', array $filters = [], ?string $marketId = null): array
     {
-        return $this->createQueryBuilder('product')
-            ->andWhere('product.active = :active')
-            ->setParameter('active', true)
+        return $this->activeFilteredQuery($locale, $filters, $marketId)
             ->orderBy('product.createdAt', 'DESC')
             ->addOrderBy('product.id', 'ASC')
             ->setFirstResult(($page - 1) * $pageSize)
@@ -28,14 +28,69 @@ final class ProductRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    public function countActive(): int
+    public function countActive(array $filters = [], string $locale = 'en', ?string $marketId = null): int
     {
-        return (int) $this->createQueryBuilder('product')
-            ->select('COUNT(product.id)')
-            ->andWhere('product.active = :active')
-            ->setParameter('active', true)
+        return (int) $this->activeFilteredQuery($locale, $filters, $marketId)
+            ->select('COUNT(DISTINCT product.id)')
             ->getQuery()
             ->getSingleScalarResult();
+    }
+
+    /** @return list<string> */
+    public function findActiveBrands(): array
+    {
+        return array_map(static fn (array $row): string => $row['brand'], $this->createQueryBuilder('product')
+            ->select('DISTINCT product.brand AS brand')
+            ->andWhere('product.active = true')
+            ->andWhere('product.brand IS NOT NULL')
+            ->andWhere('product.brand <> :empty')
+            ->setParameter('empty', '')
+            ->orderBy('brand', 'ASC')
+            ->getQuery()->getArrayResult());
+    }
+
+    /** @param array{q?: string, category?: string, brand?: string, inStock?: bool} $filters */
+    private function activeFilteredQuery(string $locale, array $filters, ?string $marketId): \Doctrine\ORM\QueryBuilder
+    {
+        $query = $this->createQueryBuilder('product')
+            ->distinct()
+            ->andWhere('product.active = :active')
+            ->setParameter('active', true);
+
+        if (($filters['q'] ?? '') !== '') {
+            $query->leftJoin('product.translations', 'searchTranslation', 'WITH', 'searchTranslation.locale IN (:searchLocales)')
+                ->andWhere('(LOWER(searchTranslation.name) LIKE :searchTerm OR LOWER(product.brand) LIKE :searchTerm OR LOWER(product.slug) LIKE :searchTerm OR LOWER(product.barcode) LIKE :searchTerm)')
+                ->setParameter('searchLocales', array_values(array_unique([$locale, 'en'])))
+                ->setParameter('searchTerm', '%' . mb_strtolower($filters['q']) . '%');
+        }
+        if (($filters['category'] ?? '') !== '') {
+            $query->innerJoin('product.categories', 'filterCategory')
+                ->andWhere('filterCategory.id = :categoryId')
+                ->setParameter('categoryId', $filters['category']);
+        }
+        if (($filters['brand'] ?? '') !== '') {
+            $query->andWhere('LOWER(product.brand) = :brand')
+                ->setParameter('brand', mb_strtolower($filters['brand']));
+        }
+        if (isset($filters['inStock'])) {
+            $stockQuery = $this->getEntityManager()->createQueryBuilder()
+                ->select('stockVariant.id')
+                ->from(ProductVariant::class, 'stockVariant')
+                ->innerJoin('stockVariant.product', 'stockProduct')
+                ->innerJoin('stockVariant.inventory', 'stock')
+                ->andWhere('stockProduct.id = product.id')
+                ->andWhere('stockVariant.active = true')
+                ->andWhere('stock.onHand > stock.reserved');
+            $expression = sprintf('%s(%s)', $filters['inStock'] ? 'EXISTS' : 'NOT EXISTS', $stockQuery->getDQL());
+            $query->andWhere($expression);
+        }
+        if ($marketId !== null) {
+            $query->innerJoin('product.variants', 'marketVariant', 'WITH', 'marketVariant.active = true')
+                ->innerJoin(ProductVariantMarketPrice::class, 'marketPrice', 'WITH', 'marketPrice.variant = marketVariant AND marketPrice.market = :marketId')
+                ->setParameter('marketId', $marketId);
+        }
+
+        return $query;
     }
 
     public function findActiveById(string $id): ?Product

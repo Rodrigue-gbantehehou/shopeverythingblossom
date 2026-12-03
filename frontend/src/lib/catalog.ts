@@ -17,7 +17,19 @@ export type ProductVariant = {
   sku: string;
   options: Record<string, string | number | boolean | null>;
   price: { amountMinor: number; currency: string };
+  regularPrice?: { amountMinor: number; currency: string };
+  promotion?: ProductPromotion | null;
   available: boolean;
+  allowBackorder: boolean;
+};
+
+export type ProductPromotion = {
+  id: string;
+  discountType: "percent" | "fixed";
+  discountValue: number;
+  currency: string | null;
+  startsAt: string;
+  endsAt: string;
 };
 
 export type Product = {
@@ -30,7 +42,7 @@ export type Product = {
   name: string | null;
   description: string | null;
   contentLocale: Locale | null;
-  pricesFrom: Record<string, { amountMinor: number; currency: string }>;
+  pricesFrom: Record<string, { amountMinor: number; currency: string; regularAmountMinor?: number }>;
   categories: { id: string; slug: string; name: string | null; contentLocale: Locale | null }[];
   inStock: boolean;
   variants: ProductVariant[];
@@ -38,10 +50,21 @@ export type Product = {
   featured: boolean;
 };
 
+export type ProductReview = {
+  id: string;
+  productId: string;
+  rating: number;
+  locale: Locale;
+  title: string | null;
+  content: string;
+  createdAt: string;
+};
+
 type ApiEnvelope<T> = {
   data: T;
   meta: {
     pagination?: PaginationMeta;
+    facets?: { brands?: string[] };
     [key: string]: unknown;
   };
   errors: { code?: string; message?: string }[];
@@ -73,7 +96,7 @@ export function withCategoryImages(categories: Category[], products: Product[]):
 }
 
 function apiBaseUrl(): string {
-  return (process.env.API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
+  return (process.env.NEXT_PUBLIC_API_BASE_URL ?? process.env.API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
 }
 
 async function fetchApi<T>(path: string, locale: Locale): Promise<ApiEnvelope<T>> {
@@ -89,9 +112,16 @@ async function fetchApi<T>(path: string, locale: Locale): Promise<ApiEnvelope<T>
   return (await response.json()) as ApiEnvelope<T>;
 }
 
-export async function getProducts(locale: Locale, page = 1, size = 24, marketId?: string | null) {
-  const market = marketId ? `&market=${encodeURIComponent(marketId)}` : "";
-  return fetchApi<Product[]>(`/api/v1/products?page=${page}&size=${size}&lang=${locale}${market}`, locale);
+export type ProductFilters = { q?: string; category?: string; brand?: string; inStock?: "true" | "false" };
+
+export async function getProducts(locale: Locale, page = 1, size = 24, marketId?: string | null, filters: ProductFilters = {}) {
+  const query = new URLSearchParams({ page: String(page), size: String(size), lang: locale });
+  if (marketId) query.set("market", marketId);
+  if (filters.q) query.set("q", filters.q);
+  if (filters.category) query.set("category", filters.category);
+  if (filters.brand) query.set("brand", filters.brand);
+  if (filters.inStock) query.set("inStock", filters.inStock);
+  return fetchApi<Product[]>(`/api/v1/products?${query.toString()}`, locale);
 }
 
 export async function getCategories(locale: Locale, page = 1, size = 50) {
@@ -109,6 +139,10 @@ export async function getPublishedPage(key: string, locale: Locale): Promise<Cms
 export async function getProduct(id: string, locale: Locale, marketId?: string | null) {
   const market = marketId ? `&market=${encodeURIComponent(marketId)}` : "";
   return fetchApi<Product>(`/api/v1/products/${encodeURIComponent(id)}?lang=${locale}${market}`, locale);
+}
+
+export async function getProductReviews(productId: string, locale: Locale, page = 1, size = 20) {
+  return fetchApi<ProductReview[]>(`/api/v1/products/${encodeURIComponent(productId)}/reviews?page=${page}&size=${Math.min(100, Math.max(1, size))}`, locale);
 }
 
 export function resolveProductImage(path: string): string | null {

@@ -1,12 +1,17 @@
 import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n";
+import type { ProductFilters } from "@/lib/catalog";
 import styles from "./catalog-pagination.module.css";
 
-export function CatalogPagination({ locale, pathname, page, totalPages }: { locale: Locale; pathname: string; page: number; totalPages: number }) {
+export function CatalogPagination({ locale, pathname, page, totalPages, query = {} }: { locale: Locale; pathname: string; page: number; totalPages: number; query?: ProductFilters }) {
   const messages = getMessages(locale);
   if (totalPages < 2) return null;
-  const href = (target: number) => `${pathname}?page=${target}`;
+  const href = (target: number) => {
+    const params = new URLSearchParams({ page: String(target) });
+    for (const [key, value] of Object.entries(query)) if (value) params.set(key, value);
+    return `${pathname}?${params.toString()}`;
+  };
   const endPage = Math.min(totalPages, Math.max(5, page + 2));
   const startPage = Math.max(1, Math.min(page - 2, endPage - 4));
   const visiblePages = Array.from({ length: endPage - startPage + 1 }, (_, index) => startPage + index);

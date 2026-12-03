@@ -4,11 +4,14 @@ namespace App\Service;
 
 use App\Dto\SaveProductInput;
 use App\Entity\Product;
+use App\Entity\ProductImage;
+use App\Entity\ProductImageTranslation;
 use App\Entity\ProductTranslation;
 use App\Exception\CatalogManagementException;
 use App\Repository\CategoryRepository;
 use App\Repository\ProductRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final class ProductManagementService
 {
@@ -16,6 +19,8 @@ final class ProductManagementService
         private readonly EntityManagerInterface $entityManager,
         private readonly ProductRepository $products,
         private readonly CategoryRepository $categories,
+        #[Autowire('%kernel.project_dir%')]
+        private readonly string $projectDir,
     ) {
     }
 
@@ -47,6 +52,7 @@ final class ProductManagementService
         $product = new Product($input->slug);
         $product->setActive($input->active)->setFeatured($input->featured)->replaceCategories($categories);
         $this->applyTranslations($product, $input->translations);
+        $this->replaceManagedImage($product, $input->imagePath, $input->translations, $input->removeImage);
         $this->entityManager->persist($product);
         $this->entityManager->flush();
 
@@ -72,6 +78,7 @@ final class ProductManagementService
             ->setFeatured($input->featured)
             ->replaceCategories($categories);
         $this->applyTranslations($product, $input->translations);
+        $this->replaceManagedImage($product, $input->imagePath, $input->translations, $input->removeImage);
         $this->entityManager->flush();
 
         return $this->serialize($this->products->findForAdministration($product->getId()) ?? $product);
@@ -147,6 +154,40 @@ final class ProductManagementService
         }
     }
 
+    /** @param array<string, array<string, mixed>> $translations */
+    private function replaceManagedImage(Product $product, ?string $imagePath, array $translations, bool $removeImage): void
+    {
+        if ($imagePath === null && !$removeImage) {
+            return;
+        }
+
+        if ($imagePath !== null && (!preg_match('#^/media/[a-f0-9]{32}\.(?:jpg|png|webp)$#', $imagePath) || !is_file($this->projectDir.'/public'.$imagePath))) {
+            throw new CatalogManagementException('invalid_product_image', 'Choose an image uploaded to the media library.', 422, 'imagePath');
+        }
+
+        foreach ($product->getImages()->toArray() as $image) {
+            if (str_starts_with($image->getPath(), '/media/')) {
+                $product->removeImage($image);
+                $this->entityManager->remove($image);
+            } elseif ($imagePath !== null) {
+                $image->setCover(false)->setPosition($image->getPosition() + 1);
+            }
+        }
+
+        if ($imagePath === null) {
+            return;
+        }
+
+        $image = new ProductImage($imagePath, 0, true);
+        foreach ($translations as $locale => $fields) {
+            $name = trim((string) ($fields['name'] ?? ''));
+            if ($name !== '') {
+                $image->addTranslation(new ProductImageTranslation($locale, $name));
+            }
+        }
+        $product->addImage($image);
+    }
+
     /** @return array<string, mixed> */
     private function serialize(Product $product): array
     {
@@ -171,6 +212,7 @@ final class ProductManagementService
             'options' => $variant->getOptions(),
             'price' => ['amountMinor' => $variant->getPriceMinor(), 'currency' => $variant->getCurrency()],
             'active' => $variant->isActive(),
+            'allowBackorder' => $variant->isBackorderAllowed(),
             'inventory' => $variant->getInventory() === null ? null : [
                 'onHand' => $variant->getInventory()->getOnHand(),
                 'reserved' => $variant->getInventory()->getReserved(),
@@ -192,10 +234,31 @@ final class ProductManagementService
             ],
             'active' => $product->isActive(),
             'featured' => $product->isFeatured(),
+            'coverImagePath' => $this->coverImagePath($product),
+            'managedImagePath' => $this->managedImagePath($product),
             'translations' => $translations,
             'categories' => $categories,
             'variants' => $variants,
             'updatedAt' => $product->getUpdatedAt()->format(DATE_ATOM),
         ];
+    }
+
+    private function managedImagePath(Product $product): ?string
+    {
+        foreach ($product->getImages() as $image) {
+            if (str_starts_with($image->getPath(), '/media/')) {
+                return $image->getPath();
+            }
+        }
+
+        return null;
+    }
+
+    private function coverImagePath(Product $product): ?string
+    {
+        $images = $product->getImages()->toArray();
+        usort($images, static fn (ProductImage $left, ProductImage $right): int => ($right->isCover() <=> $left->isCover()) ?: ($left->getPosition() <=> $right->getPosition()));
+
+        return $images === [] ? null : $images[0]->getPath();
     }
 }

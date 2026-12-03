@@ -1,0 +1,10 @@
+# Direction visuelle du frontend inspirée de Sikaluxart
+
+- Date : 2026-12-02
+- Statut : approuvé explicitement par le propriétaire.
+- Choix : transposer intégralement la structure visuelle et les motifs de navigation du frontend local `C:\projets\sikaluxart\frontend` à la vitrine, aux pages de compte et à l'administration de Shop Everything Blossom. Conserver la palette Blossom approuvée et le contenu, les routes et données métier de Blossom.
+- Éléments de conception à reprendre : échelle typographique fluide Playfair Display/Open Sans, grille d'espacement de base 4 px, grande largeur de contenu, en-tête en deux niveaux, navigation à menus dépliants, hero partagé entre message et contenu mis en avant, sections éditoriales aérées, footer en colonnes, panneaux et tableaux admin avec sidebar fixe et topbar, menus mobiles en tiroir, états de focus et adaptation mobile.
+- Palette inchangée : rose `#EE9FA8`, cacao `#35292B`, ivoire `#F8F5F1`, fond doux `#FFF8F7`, texte `#4D3B3F`, appliqués aux rôles définis dans `brand-direction.md`.
+- Adaptations obligatoires : aucun logo, nom, texte, route, exemple, image, prix, artiste ou donnée de Sikaluxart ne doit apparaître dans Blossom. Les données catalogue, catégories, prix, images et destinations produit continuent de venir de l'API Blossom. L'interface reste bilingue EN/FR, accessible, mobile-first et conserve les coins droits déjà approuvés.
+- Le hero reste une vitrine cosmétique alimentée exclusivement par l'API. À la demande du propriétaire le 2026-12-02, sa pile de produits tourne automatiquement toutes les cinq secondes sur mobile et desktop, avec flèches sous les cartes ; la rotation ne s'arrête pas au survol, se suspend pendant le focus clavier et respecte la préférence de réduction des animations. Le rail « La collection » reste manuel, sans défilement automatique. Aucun ticker animé, parallaxe ou scène 3D n'est repris.
+- La logique métier, l'authentification, les permissions, les formulaires et les contrats REST existants ne changent pas du seul fait de cette transposition visuelle.

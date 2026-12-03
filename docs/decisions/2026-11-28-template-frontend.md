@@ -1,8 +1,8 @@
 # Décision — template visuel du frontend
 
 - Date : 2026-11-28
-- Statut : approuvée par le propriétaire
-- Contexte : le propriétaire a ajouté dans `docs/xhtml` le template ClinicMaster SkinCare et a demandé de l'utiliser pour le frontend de la boutique.
+- Statut : remplacée pour la direction visuelle générale par la décision approuvée [`2026-12-02-design-sikaluxart-frontend.md`](2026-12-02-design-sikaluxart-frontend.md)
+- Contexte : le propriétaire a ajouté dans `docs/xhtml` le template ClinicMaster SkinCare et a demandé de l'utiliser pour le frontend de la boutique. Cette décision conserve sa valeur historique pour les composants déjà adaptés ; elle ne pilote plus le design global.
 - Décision historique : copier dans l'application Next.js les pages et éléments nécessaires du template, en particulier le hero, Shop, Contact, menu, polices, animations et sa variante `skin-3`. Le 2026-11-29, le propriétaire a remplacé la palette et demandé de refaire entièrement le hero ; le nouveau périmètre est décrit dans `2026-11-29-hero-beaute-africaine-rose.md`. Les autres éléments du template demeurent la référence lorsqu'ils ne contredisent pas cette décision plus récente.
 
 ## Périmètre d'adaptation

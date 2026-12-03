@@ -15,11 +15,23 @@ Pour toute conception ou implémentation backend, lire également [`backend-api-
 
 Le contrat des routes backend réellement disponibles est résumé dans [`api-contract.md`](api-contract.md) et exposé en OpenAPI depuis l'application.
 
-L'aperçu technique des coupons attachés au panier et les règles encore en attente de validation sont décrits dans [`decisions/2026-12-02-aperçu-coupon-panier.md`](decisions/2026-12-02-aperçu-coupon-panier.md).
+L'aperçu des coupons dans le panier et les questions commerciales encore ouvertes (premier achat, newsletters et rédemption) sont décrits dans [`decisions/2026-12-02-aperçu-coupon-panier.md`](decisions/2026-12-02-aperçu-coupon-panier.md).
+
+Les règles approuvées des promotions produit, des dates au fuseau de Cotonou et du non-cumul avec les coupons sont dans [`decisions/2026-12-03-promotions-et-coupons.md`](decisions/2026-12-03-promotions-et-coupons.md).
 
 L'espace d'administration utilise un cadre distinct de la boutique avec barre latérale; voir [`decisions/2026-12-02-interface-admin-independante.md`](decisions/2026-12-02-interface-admin-independante.md).
 
+Le gestionnaire bilingue de preferences cookies, son stockage de premiere partie et les regles d integration des futurs traceurs sont decrits dans [`decisions/2026-12-03-audit-cookies-et-traceurs.md`](decisions/2026-12-03-audit-cookies-et-traceurs.md). La qualification juridique et l inventaire de la production restent a confirmer.
+
+Le propriétaire a étendu Sikaluxart comme référence visuelle à tout le frontend tout en maintenant la palette Blossom et les règles métier/API ; voir [`decisions/2026-12-02-design-sikaluxart-frontend.md`](decisions/2026-12-02-design-sikaluxart-frontend.md).
+
+La règle approuvée pour les cartes et panneaux à coins droits s'applique au site entier ; voir [`decisions/2026-12-02-cartes-a-coins-droits.md`](decisions/2026-12-02-cartes-a-coins-droits.md).
+
+Les motifs d'interface Sikaluxart adaptés à Blossom sont décrits dans [`decisions/2026-12-02-inspiration-design-sikaluxart.md`](decisions/2026-12-02-inspiration-design-sikaluxart.md). Le méga-menu reste différé ; la navigation utilise un lien direct vers Shop.
+
 Le modèle relationnel complet à implémenter est décrit dans [`database-model.md`](database-model.md).
+
+L'audit des éléments déjà génériques ou encore liés aux cosmétiques, avec la proposition de passage à une boutique multi-rayons, est consigné à titre de proposition dans [`proposals/2026-12-03-audit-boutique-multi-rayons.md`](proposals/2026-12-03-audit-boutique-multi-rayons.md). Il n'approuve ni nouvelles familles ni changement de marque.
 
 Les règles du catalogue et de ses URLs sont cadrées par [`decisions/2026-11-26-catalogue-fictif.md`](decisions/2026-11-26-catalogue-fictif.md) et [`decisions/2026-11-26-catalogue-api.md`](decisions/2026-11-26-catalogue-api.md). Les choix MySQL, JWT, langue API, OpenAPI, stockage des traductions et périmètre complet sont documentés dans [`decisions/2026-11-26-mysql.md`](decisions/2026-11-26-mysql.md), [`decisions/2026-11-26-auth-jwt.md`](decisions/2026-11-26-auth-jwt.md), [`decisions/2026-11-26-langue-api.md`](decisions/2026-11-26-langue-api.md), [`decisions/2026-11-26-openapi.md`](decisions/2026-11-26-openapi.md), [`decisions/2026-11-26-stockage-traductions.md`](decisions/2026-11-26-stockage-traductions.md) et [`decisions/2026-11-26-perimetre-produit-complet.md`](decisions/2026-11-26-perimetre-produit-complet.md). La hiérarchie des catégories et la conservation de 30 jours des paniers restent proposées dans [`decisions/2026-11-26-hierarchie-categories.md`](decisions/2026-11-26-hierarchie-categories.md) et [`decisions/2026-11-26-retention-panier.md`](decisions/2026-11-26-retention-panier.md).
 
@@ -27,11 +39,21 @@ La proposition de limitation des tentatives de connexion est décrite dans [`dec
 
 La modale de newsletter et l'offre de première commande demandées par le propriétaire sont décrites dans [`decisions/2026-11-29-modale-newsletter-offre-premiere-commande.md`](decisions/2026-11-29-modale-newsletter-offre-premiere-commande.md). L'inscription enregistre le consentement et le parcours signé de désinscription est décrit dans [`decisions/2026-12-02-desinscription-newsletter.md`](decisions/2026-12-02-desinscription-newsletter.md). Aucun courriel newsletter ni code de coupon n'est envoyé tant que le checkout et les règles complètes du coupon ne sont pas définis.
 
-Le socle mail backend utilise `api/src/Service/TransactionalEmailSender.php` et la mise en page Twig commune `api/templates/emails/base.html.twig`. Les courriels transactionnels d'inscription, récupération de mot de passe et expédition existent en HTML et texte brut, en anglais et français. La newsletter a un lien signé de désinscription et une page de confirmation, mais son envoi promotionnel et son code coupon restent désactivés jusqu'à la définition des règles coupon et à l'implémentation du checkout. Les routes, limites de débit et migrations sont décrites dans [`api-contract.md`](api-contract.md).
+Le socle mail backend utilise `api/src/Service/TransactionalEmailSender.php` et la mise en page Twig commune `api/templates/emails/base.html.twig`. Les courriels transactionnels d'inscription, récupération de mot de passe et expédition existent en HTML et texte brut, en anglais et français. Les campagnes newsletter peuvent être enregistrées en brouillon et leur audience confirmée/non désinscrite prévisualisée par langue, sans révéler d'adresses. Aucun envoi promotionnel ni code coupon n'est activé tant que les règles coupon, checkout, conditions de confidentialité et délivrabilité ne sont pas définis. Les routes, limites de débit et migrations sont décrites dans [`api-contract.md`](api-contract.md) et la décision [`2026-12-02-brouillons-campagne-newsletter.md`](decisions/2026-12-02-brouillons-campagne-newsletter.md).
+
+Le transport SMTP de production fourni par le propriétaire utilise `avatar.o2switch.net` en SSL/TLS sur le port 465. La configuration sans secrets et les étapes d'activation sont dans [`deploiement-production-o2switch.md`](deploiement-production-o2switch.md) et la décision [`2026-12-02-transport-smtp-o2switch.md`](decisions/2026-12-02-transport-smtp-o2switch.md). Le mot de passe reste à saisir sur le serveur; l'envoi n'a pas été testé.
 
 Les marchés pays/devise configurables et leurs tarifs par variante sont cadrés dans [`decisions/2026-11-29-marches-et-prix-par-pays.md`](decisions/2026-11-29-marches-et-prix-par-pays.md), puis décrits dans le contrat API et le modèle de données.
 
-Le nom Blossom Treasure Cosmetics, le sigle BTC, les destinations annoncées et les coordonnées fournies le 2026-12-02 sont consignés dans [`decisions/2026-12-02-identite-et-coordonnees-commerciales.md`](decisions/2026-12-02-identite-et-coordonnees-commerciales.md) et [`business-inputs.md`](business-inputs.md). La publication frontend doit utiliser le CMS/API.
+Les moyens de paiement choisis et la règle de livraison confirmée, ainsi que leurs paramètres manquants, sont consignés dans [`decisions/2026-12-02-paiements-et-livraison.md`](decisions/2026-12-02-paiements-et-livraison.md).
+
+Les réglages commerciaux administrables par le propriétaire, le registre extensible des connecteurs et les invariants de vérification des paiements sont cadrés par [`decisions/2026-12-03-parametres-commerce-admin.md`](decisions/2026-12-03-parametres-commerce-admin.md).
+
+Le propriétaire configure depuis l'administration les paramètres de livraison, marchés, fournisseurs de paiement et politiques opérationnelles ; l'architecture d'adaptateurs et la protection des secrets sont approuvées dans [`decisions/2026-12-03-configuration-commerce-proprietaire.md`](decisions/2026-12-03-configuration-commerce-proprietaire.md). Le contrat actuel est décrit dans [`api-contract.md`](api-contract.md) ; les fournisseurs transactionnels et le traitement réel des webhooks restent à implémenter, le checkout reste donc fermé.
+
+Les commandes possibles malgré une rupture de stock sont réglées par variante, désactivées par défaut ; le checkout et la création de commande restent bloqués par les paramètres marchands et de livraison manquants. Voir [`decisions/2026-12-03-commandes-sur-reapprovisionnement.md`](decisions/2026-12-03-commandes-sur-reapprovisionnement.md).
+
+Le nom Blossom Treasure Cosmetics, le sigle BTC, les destinations annoncées et les coordonnées fournies le 2026-12-02 sont consignés dans [`decisions/2026-12-02-identite-et-coordonnees-commerciales.md`](decisions/2026-12-02-identite-et-coordonnees-commerciales.md) et [`business-inputs.md`](business-inputs.md). About et Contact sont publiées en anglais/français via le CMS/API.
 
 Les pages CMS publiques About et Contact sont exposées par `GET /api/v1/content/pages/{key}` et les contenus anglais/français communiqués ont été publiés dans la base locale avec `app:content:publish-brand-pages`. Le frontend les lit via l'API ; voir [`api-contract.md`](api-contract.md).
 
@@ -41,7 +63,7 @@ La palette rose `#EE9FA8`, cacao et ivoire est définie dans [`decisions/2026-11
 
 Le stockage local des images d'administration pour le développement, ses formats et ses limites sont définis dans [`decisions/2026-12-02-stockage-media-local.md`](decisions/2026-12-02-stockage-media-local.md).
 
-Le template ClinicMaster fourni dans `docs/xhtml` a été choisi comme référence visuelle du frontend ; son périmètre d'adaptation est décrit dans [`decisions/2026-11-28-template-frontend.md`](decisions/2026-11-28-template-frontend.md).
+ClinicMaster est une référence d'intégration historique pour certains composants ; la décision Sikaluxart du 2026-12-02 étend la référence visuelle à tout le frontend. Voir [`decisions/2026-11-28-template-frontend.md`](decisions/2026-11-28-template-frontend.md) et [`decisions/2026-12-02-design-sikaluxart-frontend.md`](decisions/2026-12-02-design-sikaluxart-frontend.md).
 
 La proposition d'architecture du frontend Next.js et de ses routes localisées est décrite dans [`decisions/2026-11-28-architecture-frontend.md`](decisions/2026-11-28-architecture-frontend.md). L'état précis des parcours intégrés, des pages non publiées et des limites front/API figure dans [`../frontend/README.md`](../frontend/README.md).
 

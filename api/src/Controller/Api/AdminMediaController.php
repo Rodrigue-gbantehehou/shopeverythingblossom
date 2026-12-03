@@ -4,6 +4,7 @@ namespace App\Controller\Api;
 
 use App\Entity\CampaignBanner;
 use App\Entity\Category;
+use App\Entity\ProductImage;
 use App\Service\ApiResponseFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Attributes as OA;
@@ -51,11 +52,11 @@ final class AdminMediaController
 
     #[Route('/{name}', requirements: ['name' => '[a-f0-9]{32}\.(?:jpg|png|webp)'], methods: ['DELETE'])]
     #[IsGranted('permission.media.manage', statusCode: 403)]
-    #[OA\Delete(path: '/api/v1/admin/media/{name}', operationId: 'deleteAdminMedia', summary: 'Delete an uploaded image not referenced by a banner or category', tags: ['Administration'], security: [['Bearer' => []]], parameters: [new OA\Parameter(name: 'name', in: 'path', required: true, schema: new OA\Schema(type: 'string'))], responses: [new OA\Response(response: 204, description: 'Image deleted'), new OA\Response(response: 409, description: 'Image is referenced by a banner or category'), new OA\Response(response: 404, description: 'Image not found')])]
+    #[OA\Delete(path: '/api/v1/admin/media/{name}', operationId: 'deleteAdminMedia', summary: 'Delete an uploaded image not referenced by a product, banner or category', tags: ['Administration'], security: [['Bearer' => []]], parameters: [new OA\Parameter(name: 'name', in: 'path', required: true, schema: new OA\Schema(type: 'string'))], responses: [new OA\Response(response: 204, description: 'Image deleted'), new OA\Response(response: 409, description: 'Image is referenced by a product, banner or category'), new OA\Response(response: 404, description: 'Image not found')])]
     public function delete(string $name, EntityManagerInterface $em, ApiResponseFactory $responses): JsonResponse
     {
         if(!preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/',$name))return $this->error($responses,404,'not_found');
-        if($em->getRepository(CampaignBanner::class)->findOneBy(['imagePath'=>'/media/'.$name])||$em->getRepository(CampaignBanner::class)->findOneBy(['mobileImagePath'=>'/media/'.$name])||$em->getRepository(Category::class)->findOneBy(['imagePath'=>'/media/'.$name]))return $this->error($responses,409,'media_in_use');
+        if($em->getRepository(CampaignBanner::class)->findOneBy(['imagePath'=>'/media/'.$name])||$em->getRepository(CampaignBanner::class)->findOneBy(['mobileImagePath'=>'/media/'.$name])||$em->getRepository(Category::class)->findOneBy(['imagePath'=>'/media/'.$name])||$em->getRepository(ProductImage::class)->findOneBy(['path'=>'/media/'.$name]))return $this->error($responses,409,'media_in_use');
         $path=$this->directory().'/'.$name;if(!is_file($path))return $this->error($responses,404,'not_found');
         unlink($path);return $this->private(new JsonResponse(null,204));
     }

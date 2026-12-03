@@ -16,6 +16,6 @@
 
 ## Portée et limites
 
-- Ces données peuvent servir de source de contenu, mais leur publication dans le storefront devra passer par les ressources CMS/API prévues ; elles ne doivent pas être dupliquées en dur dans les composants frontend.
+- Ces données sont publiées dans les ressources CMS/API About et Contact en anglais/français ; le frontend les lit depuis l'API et ne les duplique pas en dur.
 - L'identité légale, le pays d'enregistrement, les horaires de support, les conditions de livraison et de retour restent à confirmer séparément.
 - Le nom commercial fourni ne valide pas à lui seul une modification des identifiants techniques, des slugs ou des noms de paquet du projet.

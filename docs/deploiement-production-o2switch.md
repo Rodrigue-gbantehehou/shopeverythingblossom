@@ -30,7 +30,8 @@ Un modèle de variables sans secrets est fourni dans [`../api/.env.production.ex
 - `DATABASE_URL` de la base de production;
 - clés RSA JWT privées/publiques hors dépôt et `JWT_PASSPHRASE`;
 - `CORS_ALLOW_ORIGIN='^https://shopeverythingblossom\.com$'`;
-- un `MAILER_DSN` configuré avec le fournisseur validé, l'expéditeur et `APP_FRONTEND_URL=https://shopeverythingblossom.com`.
+- `MAILER_DSN=smtps://<identifiant-URL-encode>:<mot-de-passe-URL-encode>@avatar.o2switch.net:465`, avec l'identifiant complet de la boîte et son mot de passe; `@` dans l'identifiant doit notamment être encodé en `%40`. Garder les identifiants dans cPanel ou `api/.env.local`, jamais dans Git;
+- `MAILER_FROM_ADDRESS` égal à la boîte vérifiée et `MAILER_FROM_NAME="Shop Everything Blossom"`, ainsi que `APP_FRONTEND_URL=https://shopeverythingblossom.com`.
 
 Le sous-domaine API doit servir la racine `api/public`, jamais le dossier parent contenant le code, `.env`, les clés ou `vendor`. Le fichier `api/public/.htaccess` redirige HTTP vers HTTPS puis fait suivre à Symfony les routes qui ne correspondent pas à un fichier statique; vérifier que `mod_rewrite` et `AllowOverride` sont actifs chez l'hébergeur. Forcer également HTTPS sur le domaine de la boutique dans son propre document root : la configuration CORS de l'API n'autorise que l'origine `https://shopeverythingblossom.com`, et les cookies d'authentification sont sécurisés. Confirmer que la version PHP disponible satisfait `api/composer.json` (PHP 8.4+) et que les extensions requises, notamment PDO MySQL, sodium/openssl, fileinfo, intl et mbstring, sont actives. Vérifier la version MySQL réelle au lieu de recopier la version du poste local.
 

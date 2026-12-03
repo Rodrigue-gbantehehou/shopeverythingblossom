@@ -3,9 +3,10 @@
 namespace App\Entity;
 
 use App\Entity\Trait\HasUuid;
+use App\Repository\FaqTranslationRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: FaqTranslationRepository::class)]
 #[ORM\Table(name: 'faq_translation')]
 #[ORM\UniqueConstraint(name: 'uniq_faq_translation_locale', columns: ['faq_item_id', 'locale'])]
 class FaqTranslation

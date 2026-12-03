@@ -1,0 +1,47 @@
+import type { Locale } from "@/lib/i18n";
+
+type ApiEnvelope<T> = { data: T; meta: Record<string, unknown>; errors: { code?: string; message?: string }[] };
+
+export type PublishedCmsPage = {
+  key: string;
+  locale: Locale;
+  title: string;
+  body: string;
+  seoTitle: string | null;
+  seoDescription: string | null;
+};
+
+export type PublishedFaq = {
+  id: string;
+  position: number;
+  question: string;
+  answer: string;
+  contentLocale: Locale;
+};
+
+function apiBaseUrl(): string {
+  return (process.env.API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
+}
+
+async function fetchPublic<T>(path: string, locale: Locale): Promise<T | null> {
+  try {
+    const response = await fetch(`${apiBaseUrl()}${path}`, {
+      headers: { Accept: "application/json", "Accept-Language": locale },
+      cache: "no-store",
+    });
+    if (!response.ok) return null;
+    const envelope = await response.json() as ApiEnvelope<T>;
+    return envelope.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function getPublishedCmsPage(key: string, locale: Locale): Promise<PublishedCmsPage | null> {
+  return fetchPublic<PublishedCmsPage>(`/api/v1/content/pages/${encodeURIComponent(key)}?lang=${locale}`, locale);
+}
+
+export async function getPublishedFaqs(locale: Locale): Promise<PublishedFaq[]> {
+  const result = await fetchPublic<PublishedFaq[]>(`/api/v1/faqs?page=1&size=100&lang=${locale}`, locale);
+  return result ?? [];
+}

@@ -30,6 +30,7 @@ final class CartService
         private readonly ProductVariantRepository $variants,
         private readonly ProductVariantMarketPriceRepository $marketPrices,
         private readonly CouponRepository $coupons,
+        private readonly ProductPromotionPricingService $promotionPricing,
         private readonly ProductTranslationRepository $productTranslations,
         private readonly ProductImageRepository $productImages,
         private readonly ProductImageTranslationRepository $productImageTranslations,
@@ -88,6 +89,25 @@ final class CartService
         return ['cart' => $cart, 'cookieToken' => $newGuestToken, 'clearGuestCookie' => false];
     }
 
+    /** Read the existing cart without creating, merging, touching, or changing its market. */
+    public function findCurrent(?User $user, ?string $guestToken): ?ShoppingCart
+    {
+        $now = new \DateTimeImmutable();
+        if ($user !== null) {
+            $cart = $this->carts->findActiveForUser($user, $now);
+            if ($cart !== null) {
+                return $cart;
+            }
+        }
+
+        if ($guestToken === null || $guestToken === '') {
+            return null;
+        }
+
+        $cart = $this->carts->findByGuestTokenHash(hash('sha256', $guestToken));
+        return $cart !== null && $cart->getExpiresAt() > $now ? $cart : null;
+    }
+
     public function addItem(ShoppingCart $cart, string $variantId, int $quantity): void
     {
         $this->entityManager->wrapInTransaction(function () use ($cart, $variantId, $quantity): void {
@@ -103,7 +123,7 @@ final class CartService
             $available = $variant->getInventory()?->getAvailable() ?? 0;
             $item = $this->findItem($cart, $variantId);
             $nextQuantity = $quantity + ($item?->getQuantity() ?? 0);
-            if ($available < $nextQuantity) {
+            if ($available < $nextQuantity && !$variant->isBackorderAllowed()) {
                 throw new CartOperationException('insufficient_stock', 'The requested quantity is not currently available.', 409);
             }
 
@@ -133,7 +153,7 @@ final class CartService
             }
 
             $available = $variant->getInventory()?->getAvailable() ?? 0;
-            if ($available < $quantity) {
+            if ($available < $quantity && !$variant->isBackorderAllowed()) {
                 throw new CartOperationException('insufficient_stock', 'The requested quantity is not currently available.', 409);
             }
 
@@ -175,20 +195,41 @@ final class CartService
                 throw new CartOperationException('coupon_configuration_invalid', 'This coupon is not configured for cart use.', 422);
             }
 
+            $hasCouponCurrency = false;
             if ($coupon->getDiscountType() === 'fixed') {
-                $hasCouponCurrency = false;
-                foreach ($this->cartItems->findForCart($cart) as $item) {
+                $items = $this->cartItems->findForCart($cart);
+                $activePromotions = $this->promotionPricing->findActive(array_map(static fn (CartItem $item): ProductVariant => $item->getVariant(), $items));
+                foreach ($items as $item) {
                     $variant = $item->getVariant();
                     $marketPrice = $cart->getMarket() === null ? null : $this->marketPrices->findForVariantAndMarket($variant->getId(), $cart->getMarket());
                     $currency = $cart->getMarket()?->getCurrency() ?? $variant->getCurrency();
-                    if ($currency === $coupon->getCurrency() && ($cart->getMarket() === null || $marketPrice !== null)) {
+                    $regularPrice = $marketPrice?->getAmountMinor() ?? $variant->getPriceMinor();
+                    $promotion = $this->promotionPricing->apply($activePromotions[$variant->getId()] ?? null, $regularPrice, $currency)['promotion'];
+                    if ($promotion === null && $currency === $coupon->getCurrency() && ($cart->getMarket() === null || $marketPrice !== null)) {
                         $hasCouponCurrency = true;
                         break;
                     }
                 }
-                if (!$hasCouponCurrency) {
-                    throw new CartOperationException('coupon_currency_mismatch', 'This coupon does not match the cart currency.', 422);
+            }
+
+            $items = $this->cartItems->findForCart($cart);
+            $activePromotions = $this->promotionPricing->findActive(array_map(static fn (CartItem $item): ProductVariant => $item->getVariant(), $items));
+            $hasCouponEligibleLine = false;
+            foreach ($items as $item) {
+                $variant = $item->getVariant();
+                $marketPrice = $cart->getMarket() === null ? null : $this->marketPrices->findForVariantAndMarket($variant->getId(), $cart->getMarket());
+                $currency = $cart->getMarket()?->getCurrency() ?? $variant->getCurrency();
+                $regularPrice = $marketPrice?->getAmountMinor() ?? $variant->getPriceMinor();
+                $promotion = $this->promotionPricing->apply($activePromotions[$variant->getId()] ?? null, $regularPrice, $currency)['promotion'];
+                if ($promotion === null) {
+                    $hasCouponEligibleLine = true;
                 }
+            }
+            if (!$hasCouponEligibleLine) {
+                throw new CartOperationException('coupon_no_eligible_items', 'This coupon cannot be combined with the active product promotions in the cart.', 422);
+            }
+            if ($coupon->getDiscountType() === 'fixed' && !$hasCouponCurrency) {
+                throw new CartOperationException('coupon_currency_mismatch', 'This coupon does not match the currency of any eligible cart item.', 422);
             }
 
             $cart->setCoupon($coupon)->setExpiresAt($this->expirationFromNow());
@@ -229,17 +270,24 @@ final class CartService
         }
         $imageTranslations = $this->productImageTranslations->findForImages(array_values(array_unique($imageIds)), [$locale, 'en']);
         $totalsByCurrency = [];
+        $promotionDiscountsByCurrency = [];
+        $couponEligibleByCurrency = [];
+        $activePromotions = $this->promotionPricing->findActive(array_map(static fn (CartItem $item): ProductVariant => $item->getVariant(), $cartItems));
 
-        $items = array_map(function (CartItem $item) use ($cart, $locale, $translations, $imagesByProduct, $imageTranslations, $marketPricesByVariant, &$totalsByCurrency): array {
+        $items = array_map(function (CartItem $item) use ($cart, $locale, $translations, $imagesByProduct, $imageTranslations, $marketPricesByVariant, $activePromotions, &$totalsByCurrency, &$promotionDiscountsByCurrency, &$couponEligibleByCurrency): array {
             $variant = $item->getVariant();
             $product = $variant->getProduct();
             $productId = $product->getId();
             $translation = $translations[$productId . ':' . $locale] ?? $translations[$productId . ':en'] ?? null;
             $marketPrice = $marketPricesByVariant[$variant->getId()] ?? null;
             $currency = $cart->getMarket()?->getCurrency() ?? $variant->getCurrency();
-            $unitPrice = $cart->getMarket() === null ? $variant->getPriceMinor() : ($marketPrice?->getAmountMinor() ?? 0);
+            $regularUnitPrice = $cart->getMarket() === null ? $variant->getPriceMinor() : ($marketPrice?->getAmountMinor() ?? 0);
+            $priced = $this->promotionPricing->apply($activePromotions[$variant->getId()] ?? null, $regularUnitPrice, $currency);
+            $unitPrice = $priced['amountMinor'];
             $lineTotal = $unitPrice * $item->getQuantity();
             $totalsByCurrency[$currency] = ($totalsByCurrency[$currency] ?? 0) + $lineTotal;
+            $promotionDiscountsByCurrency[$currency] = ($promotionDiscountsByCurrency[$currency] ?? 0) + (($regularUnitPrice - $unitPrice) * $item->getQuantity());
+            if ($priced['promotion'] === null) $couponEligibleByCurrency[$currency] = ($couponEligibleByCurrency[$currency] ?? 0) + $lineTotal;
             $available = $variant->getInventory()?->getAvailable() ?? 0;
 
             return [
@@ -277,12 +325,16 @@ final class CartService
                     'id' => $variant->getId(),
                     'sku' => $variant->getSku(),
                     'options' => $variant->getOptions(),
+                    'allowBackorder' => $variant->isBackorderAllowed(),
                 ],
+                'promotion' => $priced['promotion'],
                 'quantity' => $item->getQuantity(),
+                'regularUnitPrice' => ['amountMinor' => $regularUnitPrice, 'currency' => $currency],
                 'unitPrice' => ['amountMinor' => $unitPrice, 'currency' => $currency],
                 'lineTotal' => ['amountMinor' => $lineTotal, 'currency' => $currency],
                 'availableQuantity' => $available,
-                'available' => $available >= $item->getQuantity() && $variant->isActive() && $product->isActive() && ($cart->getMarket() === null || $marketPrice !== null),
+                'backorder' => $available < $item->getQuantity() && $variant->isBackorderAllowed(),
+                'available' => ($available >= $item->getQuantity() || $variant->isBackorderAllowed()) && $variant->isActive() && $product->isActive() && ($cart->getMarket() === null || $marketPrice !== null),
             ];
         }, $cartItems);
 
@@ -294,17 +346,18 @@ final class CartService
         }
         $couponDiscountByCurrency = [];
         if ($coupon !== null) {
-            foreach ($totalsByCurrency as $currency => $subtotalMinor) {
+            foreach ($couponEligibleByCurrency as $currency => $eligibleSubtotalMinor) {
                 if ($coupon->getDiscountType() === 'percent') {
-                    $couponDiscountByCurrency[$currency] = intdiv($subtotalMinor * $coupon->getDiscountValue(), 100);
+                    $couponDiscountByCurrency[$currency] = intdiv($eligibleSubtotalMinor * $coupon->getDiscountValue(), 100);
                 } elseif ($coupon->getDiscountType() === 'fixed' && $coupon->getCurrency() === $currency) {
-                    $couponDiscountByCurrency[$currency] = min($subtotalMinor, $coupon->getDiscountValue());
+                    $couponDiscountByCurrency[$currency] = min($eligibleSubtotalMinor, $coupon->getDiscountValue());
                 }
             }
         }
         foreach ($totalsByCurrency as $currency => $subtotalMinor) {
-            $discountMinor = $couponDiscountByCurrency[$currency] ?? 0;
-            $totals[] = ['currency' => $currency, 'subtotalMinor' => $subtotalMinor, 'discountMinor' => $discountMinor, 'totalMinor' => $subtotalMinor - $discountMinor];
+            $couponDiscountMinor = $couponDiscountByCurrency[$currency] ?? 0;
+            $promotionDiscountMinor = $promotionDiscountsByCurrency[$currency] ?? 0;
+            $totals[] = ['currency' => $currency, 'subtotalMinor' => $subtotalMinor, 'promotionDiscountMinor' => $promotionDiscountMinor, 'couponDiscountMinor' => $couponDiscountMinor, 'discountMinor' => $promotionDiscountMinor + $couponDiscountMinor, 'totalMinor' => $subtotalMinor - $couponDiscountMinor];
         }
 
         return [
@@ -356,10 +409,10 @@ final class CartService
 
     private function isCouponUsable(\App\Entity\Coupon $coupon): bool
     {
-        $now = new \DateTimeImmutable();
+        $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         return $coupon->isActive()
             && ($coupon->getStartsAt() === null || $coupon->getStartsAt() <= $now)
-            && ($coupon->getEndsAt() === null || $coupon->getEndsAt() >= $now)
+            && ($coupon->getEndsAt() === null || $coupon->getEndsAt() > $now)
             && ($coupon->getUsageLimit() === null || $coupon->getUsageCount() < $coupon->getUsageLimit());
     }
 

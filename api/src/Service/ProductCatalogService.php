@@ -28,13 +28,15 @@ final class ProductCatalogService
         private readonly CategoryRepository $categories,
         private readonly CategoryTranslationRepository $categoryTranslations,
         private readonly ProductVariantMarketPriceRepository $marketPrices,
+        private readonly ProductPromotionPricingService $promotionPricing,
     ) {
     }
 
     /** @return array{items: list<array<string, mixed>>, total: int} */
-    public function list(int $page, int $pageSize, string $locale, ?SalesMarket $market = null): array
+    /** @param array{q?: string, category?: string, brand?: string, inStock?: bool} $filters */
+    public function list(int $page, int $pageSize, string $locale, ?SalesMarket $market = null, array $filters = []): array
     {
-        $products = $this->products->findActivePage($page, $pageSize);
+        $products = $this->products->findActivePage($page, $pageSize, $locale, $filters, $market?->getId());
         $ids = array_map(static fn (Product $product): string => $product->getId(), $products);
         $translations = $this->translations->findForProducts($ids, array_values(array_unique([$locale, 'en'])));
         $variants = $this->groupVariants($this->variants->findActiveForProducts($ids));
@@ -42,6 +44,7 @@ final class ProductCatalogService
         if ($market !== null) {
             $variants = $this->filterVariantsByMarketPrice($variants, $pricesByVariant);
         }
+        $promotionByVariant = $this->promotionPricing->findActive(array_merge([], ...array_values($variants)));
         $images = $this->groupImages($this->images->findForProducts($ids));
         $imageTranslations = $this->imageTranslations->findForImages(
             array_keys($this->flattenImages($images)),
@@ -54,9 +57,15 @@ final class ProductCatalogService
         );
 
         return [
-            'items' => array_map(fn (Product $product): array => $this->serialize($product, $translations, $variants, $images, $imageTranslations, $categories, $categoryTranslations, $locale, $market, $pricesByVariant), $products),
-            'total' => $this->products->countActive(),
+            'items' => array_map(fn (Product $product): array => $this->serialize($product, $translations, $variants, $images, $imageTranslations, $categories, $categoryTranslations, $locale, $market, $pricesByVariant, $promotionByVariant), $products),
+            'total' => $this->products->countActive($filters, $locale, $market?->getId()),
         ];
+    }
+
+    /** @return list<string> */
+    public function brands(): array
+    {
+        return $this->products->findActiveBrands();
     }
 
     /** @return array<string, mixed>|null */
@@ -74,6 +83,7 @@ final class ProductCatalogService
         if ($market !== null) {
             $variants = $this->filterVariantsByMarketPrice($variants, $pricesByVariant);
         }
+        $promotionByVariant = $this->promotionPricing->findActive($variants[$id] ?? []);
         $images = $this->groupImages($this->images->findForProducts([$id]));
         $imageTranslations = $this->imageTranslations->findForImages(
             array_keys($this->flattenImages($images)),
@@ -85,7 +95,7 @@ final class ProductCatalogService
             array_values(array_unique([$locale, 'en'])),
         );
 
-        return $this->serialize($product, $translations, $variants, $images, $imageTranslations, $categories, $categoryTranslations, $locale, $market, $pricesByVariant);
+        return $this->serialize($product, $translations, $variants, $images, $imageTranslations, $categories, $categoryTranslations, $locale, $market, $pricesByVariant, $promotionByVariant);
     }
 
     /** @param array<string, \App\Entity\ProductTranslation> $translations
@@ -96,7 +106,7 @@ final class ProductCatalogService
      * @param array<string, \App\Entity\CategoryTranslation> $categoryTranslations
      * @return array<string, mixed>
      */
-    private function serialize(Product $product, array $translations, array $variants, array $images, array $imageTranslations, array $categories, array $categoryTranslations, string $locale, ?SalesMarket $market = null, array $pricesByVariant = []): array
+    private function serialize(Product $product, array $translations, array $variants, array $images, array $imageTranslations, array $categories, array $categoryTranslations, string $locale, ?SalesMarket $market = null, array $pricesByVariant = [], array $promotionByVariant = []): array
     {
         $productKey = (string) $product->getId();
         $translation = $translations[$productKey . ':' . $locale]
@@ -107,10 +117,11 @@ final class ProductCatalogService
         $pricesFrom = [];
         foreach ($productVariants as $variant) {
             $price = $pricesByVariant[$variant->getId()] ?? null;
-            $amount = $price?->getAmountMinor() ?? $variant->getPriceMinor();
+            $regularAmount = $price?->getAmountMinor() ?? $variant->getPriceMinor();
             $currency = $market?->getCurrency() ?? $variant->getCurrency();
-            if (!isset($pricesFrom[$currency]) || $amount < $pricesFrom[$currency]['amountMinor']) {
-                $pricesFrom[$currency] = ['amountMinor' => $amount, 'currency' => $currency];
+            $priced = $this->promotionPricing->apply($promotionByVariant[$variant->getId()] ?? null, $regularAmount, $currency);
+            if (!isset($pricesFrom[$currency]) || $priced['amountMinor'] < $pricesFrom[$currency]['amountMinor']) {
+                $pricesFrom[$currency] = ['amountMinor' => $priced['amountMinor'], 'regularAmountMinor' => $regularAmount, 'currency' => $currency, 'promotion' => $priced['promotion']];
             }
         }
 
@@ -142,13 +153,20 @@ final class ProductCatalogService
                 ];
             }, $categories[(string) $product->getId()] ?? []),
             'inStock' => $this->hasAvailableStock($productVariants),
-            'variants' => array_map(static fn (ProductVariant $variant): array => [
+            'variants' => array_map(function (ProductVariant $variant) use ($pricesByVariant, $market, $promotionByVariant): array {
+                $regularAmount = ($pricesByVariant[$variant->getId()] ?? null)?->getAmountMinor() ?? $variant->getPriceMinor();
+                $currency = $market?->getCurrency() ?? $variant->getCurrency();
+                $priced = $this->promotionPricing->apply($promotionByVariant[$variant->getId()] ?? null, $regularAmount, $currency);
+                return [
                 'id' => $variant->getId(),
                 'sku' => $variant->getSku(),
                 'options' => $variant->getOptions(),
-                'price' => ['amountMinor' => ($pricesByVariant[$variant->getId()] ?? null)?->getAmountMinor() ?? $variant->getPriceMinor(), 'currency' => $market?->getCurrency() ?? $variant->getCurrency()],
+                'price' => ['amountMinor' => $priced['amountMinor'], 'currency' => $currency],
+                'regularPrice' => ['amountMinor' => $regularAmount, 'currency' => $currency],
+                'promotion' => $priced['promotion'],
                 'available' => ($variant->getInventory()?->getAvailable() ?? 0) > 0,
-            ], $productVariants),
+                'allowBackorder' => $variant->isBackorderAllowed(),
+            ]; }, $productVariants),
             'images' => array_map(function (ProductImage $image) use ($locale, $imageTranslations): array {
                 $imageTranslation = $imageTranslations[$image->getId() . ':' . $locale]
                     ?? $imageTranslations[$image->getId() . ':en']

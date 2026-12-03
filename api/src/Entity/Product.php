@@ -176,5 +176,11 @@ class Product
         return $this;
     }
 
+    public function removeImage(ProductImage $image): self
+    {
+        $this->images->removeElement($image);
+        return $this;
+    }
+
     private function touch(): void { $this->updatedAt = new \DateTimeImmutable(); }
 }

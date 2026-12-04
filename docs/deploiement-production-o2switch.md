@@ -6,7 +6,7 @@
 |---|---|---|
 | Boutique Next.js | `https://shopeverythingblossom.com` | Application Node.js persistante gérée par Setup Node.js App / Passenger |
 | API Symfony | `https://api.shopeverythingblossom.com` | Sous-domaine Apache/PHP pointant vers `api/public` |
-| Base de données | locale au service MySQL O2switch | Identifiants fournis par cPanel, jamais enregistrés dans Git |
+| Base de données | MySQL/MariaDB O2switch | Identifiants fournis par cPanel, jamais enregistrés dans Git |
 
 Le frontend et l'API restent deux applications autonomes. La préparation Passenger est détaillée dans [`hebergement-o2switch-passenger.md`](hebergement-o2switch-passenger.md). Les domaines sont ceux fournis par le propriétaire; aucun DNS ni hébergement n'a été modifié.
 
@@ -33,7 +33,9 @@ Un modèle de variables sans secrets est fourni dans [`../api/.env.production.ex
 - `MAILER_DSN=smtps://<identifiant-URL-encode>:<mot-de-passe-URL-encode>@avatar.o2switch.net:465`, avec l'identifiant complet de la boîte et son mot de passe; `@` dans l'identifiant doit notamment être encodé en `%40`. Garder les identifiants dans cPanel ou `api/.env.local`, jamais dans Git;
 - `MAILER_FROM_ADDRESS` égal à la boîte vérifiée et `MAILER_FROM_NAME="Shop Everything Blossom"`, ainsi que `APP_FRONTEND_URL=https://shopeverythingblossom.com`.
 
-Le sous-domaine API doit servir la racine `api/public`, jamais le dossier parent contenant le code, `.env`, les clés ou `vendor`. Le fichier `api/public/.htaccess` redirige HTTP vers HTTPS puis fait suivre à Symfony les routes qui ne correspondent pas à un fichier statique; vérifier que `mod_rewrite` et `AllowOverride` sont actifs chez l'hébergeur. Forcer également HTTPS sur le domaine de la boutique dans son propre document root : la configuration CORS de l'API n'autorise que l'origine `https://shopeverythingblossom.com`, et les cookies d'authentification sont sécurisés. Confirmer que la version PHP disponible satisfait `api/composer.json` (PHP 8.4+) et que les extensions requises, notamment PDO MySQL, sodium/openssl, fileinfo, intl et mbstring, sont actives. Vérifier la version MySQL réelle au lieu de recopier la version du poste local.
+Pour `DATABASE_URL` en production, ne pas fixer `serverVersion` : DBAL détecte le moteur et sa version depuis la connexion. Le serveur O2switch observé le 2026-12-04 répond `11.4.14-MariaDB`; il ne faut donc pas lui annoncer MySQL 8.4.7.
+
+Le sous-domaine API doit servir la racine `api/public`, jamais le dossier parent contenant le code, `.env`, les clés ou `vendor`. Le fichier `api/public/.htaccess` redirige HTTP vers HTTPS puis fait suivre à Symfony les routes qui ne correspondent pas à un fichier statique; vérifier que `mod_rewrite` et `AllowOverride` sont actifs chez l'hébergeur. Forcer également HTTPS sur le domaine de la boutique dans son propre document root : la configuration CORS de l'API n'autorise que l'origine `https://shopeverythingblossom.com`, et les cookies d'authentification sont sécurisés. Confirmer que la version PHP disponible satisfait `api/composer.json` (PHP 8.4+) et que les extensions requises, notamment PDO MySQL, sodium/openssl, fileinfo, intl et mbstring, sont actives.
 
 ## Déploiements et rollback
 

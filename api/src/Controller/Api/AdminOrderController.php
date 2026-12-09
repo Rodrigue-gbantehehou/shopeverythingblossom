@@ -41,7 +41,10 @@ final class AdminOrderController
     private function data(CustomerOrder $order,bool $includeItems): array
     {
         $result=['id'=>$order->getId(),'orderNumber'=>$order->getOrderNumber(),'customerId'=>$order->getCustomer()?->getId(),'status'=>$order->getStatus(),'currency'=>$order->getCurrency(),'subtotalMinor'=>$order->getSubtotalMinor(),'discountMinor'=>$order->getDiscountMinor(),'shippingMinor'=>$order->getShippingMinor(),'totalMinor'=>$order->getTotalMinor(),'createdAt'=>$order->getCreatedAt()->format(DATE_ATOM)];
-        if($includeItems)$result['items']=array_map(static fn(OrderItem $i)=>['productId'=>$i->getProductId(),'variantId'=>$i->getVariantId(),'productName'=>$i->getProductName(),'variantLabel'=>$i->getVariantLabel(),'sku'=>$i->getSku(),'variantOptions'=>$i->getVariantOptions(),'unitPriceMinor'=>$i->getUnitPriceMinor(),'quantity'=>$i->getQuantity(),'lineTotalMinor'=>$i->getLineTotalMinor(),'currency'=>$i->getCurrency()],$order->getItems()->toArray());
+        if($includeItems) {
+            $result['items']=array_map(static fn(OrderItem $i)=>['productId'=>$i->getProductId(),'variantId'=>$i->getVariantId(),'productName'=>$i->getProductName(),'variantLabel'=>$i->getVariantLabel(),'sku'=>$i->getSku(),'variantOptions'=>$i->getVariantOptions(),'unitPriceMinor'=>$i->getUnitPriceMinor(),'quantity'=>$i->getQuantity(),'lineTotalMinor'=>$i->getLineTotalMinor(),'currency'=>$i->getCurrency()],$order->getItems()->toArray());
+            $result['statusHistory']=array_map(static fn($entry)=>['status'=>$entry->getStatus(),'note'=>$entry->getNote(),'createdAt'=>$entry->getCreatedAt()->format(DATE_ATOM)],$order->getStatusHistory()->toArray());
+        }
         return $result;
     }
 

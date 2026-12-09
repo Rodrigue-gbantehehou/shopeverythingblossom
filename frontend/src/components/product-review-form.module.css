@@ -1,0 +1,35 @@
+.reviewForm {
+  display: grid;
+  gap: .9rem;
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgb(78 5 25 / 14%);
+}
+
+.reviewForm h3 { margin: 0; color: var(--cacao); font-family: var(--font-editorial, Georgia, serif); font-size: 1.35rem; font-weight: 550; }
+.moderationNote,
+.signInPrompt p { margin: 0; color: var(--bs-body-color); font-size: .84rem; line-height: 1.55; }
+.reviewForm form { display: grid; max-width: 40rem; gap: .9rem; }
+.reviewForm label { display: grid; gap: .35rem; color: var(--cacao); font-size: .82rem; font-weight: 600; }
+.reviewForm input,
+.reviewForm select,
+.reviewForm textarea { width: 100%; min-height: 2.8rem; border: 1px solid rgb(78 5 25 / 24%); border-radius: 0; padding: .65rem .75rem; background: var(--ivory-cream); color: var(--cacao); font: inherit; font-size: .9rem; }
+.reviewForm textarea { min-height: 8rem; resize: vertical; }
+.reviewForm input:focus-visible,
+.reviewForm select:focus-visible,
+.reviewForm textarea:focus-visible { outline: 2px solid var(--cacao); outline-offset: 2px; }
+.reviewForm form button { justify-self: start; min-height: 2.8rem; border: 1px solid var(--cacao); padding: .7rem 1rem; background: var(--cacao); color: var(--ivory-cream); font: inherit; font-size: .8rem; font-weight: 650; cursor: pointer; }
+.reviewForm form button:disabled { opacity: .55; cursor: not-allowed; }
+.reviewForm form button:focus-visible,
+.signInPrompt a:focus-visible { outline: 2px solid var(--cacao); outline-offset: 3px; }
+.signInPrompt { display: grid; justify-items: start; gap: .65rem; }
+.signInPrompt div { display: flex; flex-wrap: wrap; gap: 1rem; }
+.signInPrompt a { border-bottom: 1px solid currentColor; color: var(--cacao); font-size: .82rem; font-weight: 650; text-underline-offset: .2rem; }
+.error,
+.success { margin: 0; font-size: .84rem; line-height: 1.5; }
+.error { color: #9b2637; }
+.success { color: #286442; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reviewForm * { scroll-behavior: auto; }
+}

@@ -22,7 +22,7 @@ export function StoreChrome({
   locale: Locale;
 }) {
   const pathname = usePathname();
-  const adminPage = /\/admin\/?$/.test(pathname);
+  const adminPage = /\/admin(?:\/|$)/.test(pathname);
   const compactAuthPage = /\/(?:account\/login|register|forgot-password|reset-password|verify-email)\/?$/.test(pathname);
 
   return (

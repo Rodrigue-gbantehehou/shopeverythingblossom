@@ -1,9 +1,11 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import styles from "./site-footer.module.css";
 import { CookieSettingsTrigger } from "./cookie-settings-trigger";
+import { getCategories, type Category } from "@/lib/catalog";
 
 type FooterLink = { label: string; href: string };
 
@@ -20,9 +22,15 @@ function FooterLinks({ title, links }: { title: string; links: FooterLink[] }) {
   );
 }
 
-export function SiteFooter({ locale }: { locale: Locale }) {
+export async function SiteFooter({ locale }: { locale: Locale }) {
   const messages = getMessages(locale);
   const localized = (path: string) => `/${locale}${path}`;
+  let categories: Category[] = [];
+  try {
+    categories = (await getCategories(locale, 1, 50)).data;
+  } catch {
+    // Keep the rest of the footer available if the catalogue API is offline.
+  }
   const columns = [
     {
       title: messages.footerExplore,
@@ -54,7 +62,6 @@ export function SiteFooter({ locale }: { locale: Locale }) {
       title: messages.footerInformation,
       links: [
         { label: messages.aboutPage, href: localized("/about") },
-        { label: messages.sourcesPage, href: localized("/sources") },
         { label: messages.privacyPage, href: localized("/privacy") },
         { label: messages.termsPage, href: localized("/terms") },
       ],
@@ -67,7 +74,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
         <div className={styles.container}>
           <div className={styles.footerHeadInner}>
             <Link href={localized("")} className={styles.footerWordmark} aria-label={messages.homeLabel}>
-              EVERYTHING<br />BLOSSOM
+              <Image src="/brand/blossom-treasure-cosmetics-20261206.png" alt="" width={689} height={278} />
             </Link>
             <div className={styles.footerActions}>
               <Link href={localized("/contact")} className={styles.outlineButton}>{messages.footerContact}</Link>
@@ -79,6 +86,14 @@ export function SiteFooter({ locale }: { locale: Locale }) {
 
       <div className={styles.footerTop}>
         <div className={styles.container}>
+          {categories.length > 0 && <nav className={styles.departmentLinks} aria-label={messages.footerCategories}>
+            <h2 className={styles.footerTitle}>{messages.footerCategories}</h2>
+            <ul>
+              {categories.map((category) => <li key={category.id}>
+                <Link href={localized(`/shop?category=${encodeURIComponent(category.id)}`)}>{category.name ?? category.slug}</Link>
+              </li>)}
+            </ul>
+          </nav>}
           <div className={styles.footerColumns}>
             <section className={styles.updatesWidget}>
               <h2 className={styles.footerTitle}>{messages.footerUpdatesTitle}</h2>

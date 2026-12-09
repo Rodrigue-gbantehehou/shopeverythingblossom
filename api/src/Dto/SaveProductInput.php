@@ -12,6 +12,9 @@ use Symfony\Component\Validator\Constraints as Assert;
         new OA\Property(property: 'slug', type: 'string', maxLength: 180, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'),
         new OA\Property(property: 'active', type: 'boolean'),
         new OA\Property(property: 'featured', type: 'boolean'),
+        new OA\Property(property: 'brand', type: 'string', maxLength: 180, nullable: true),
+        new OA\Property(property: 'barcode', type: 'string', maxLength: 32, nullable: true),
+        new OA\Property(property: 'packageQuantity', type: 'string', maxLength: 80, nullable: true),
         new OA\Property(property: 'imagePath', type: 'string', nullable: true, maxLength: 255, pattern: '^/media/[a-f0-9]{32}\\.(jpg|png|webp)$', description: 'Optional path of an uploaded image from the managed media library.'),
         new OA\Property(property: 'removeImage', type: 'boolean', description: 'Remove the current managed image when true. Omit or use false to preserve it.'),
         new OA\Property(property: 'categoryIds', type: 'array', maxItems: 100, items: new OA\Items(type: 'string', format: 'uuid')),
@@ -49,6 +52,12 @@ final readonly class SaveProductInput
         public array $translations,
         public ?string $imagePath = null,
         public bool $removeImage = false,
+        #[Assert\Length(max: 180)]
+        public ?string $brand = null,
+        #[Assert\Length(max: 32)]
+        public ?string $barcode = null,
+        #[Assert\Length(max: 80)]
+        public ?string $packageQuantity = null,
     ) {
     }
 }

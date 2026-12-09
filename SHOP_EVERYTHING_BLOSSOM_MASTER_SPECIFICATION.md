@@ -6,9 +6,11 @@
 
 **Project:** SHOP EVERYTHING BLOSSOM  
 **Domain:** shopeverythingblossom.com  
-**Business:** Cosmetics E-commerce  
+**Business:** Single-owner, multi-department e-commerce
 **Development:** Fully local initially  
 **Architecture:** Separate Frontend and Backend API
+
+> **Owner-approved scope update (2026-12-04):** This specification began as a cosmetics-store brief. The owner has since confirmed that this is one shop for their own products across multiple product families, with no third-party sellers. Organize the catalogue into API-managed departments and categories. This later decision supersedes cosmetics-only business assumptions below; it does not change the Blossom identity or palette. See [`docs/decisions/2026-12-04-boutique-multi-rayons-vendeur-unique.md`](docs/decisions/2026-12-04-boutique-multi-rayons-vendeur-unique.md).
 
 ---
 
@@ -198,17 +200,18 @@ Present the three concepts and explain their advantages before recommending one.
 
 ## 5.1 Visual template and current approved color system
 
-On 2026-11-28, the owner selected the ClinicMaster template in `docs/xhtml` as a reference for the required site elements. On 2026-11-29, the owner approved a new African beauty editorial direction, the exact rose `#EE9FA8`, and asked to rebuild the entire hero. This newer direction replaces the template colors and hero; other selected template elements remain references where compatible.
+The owner selected the ClinicMaster template as an integration reference, then replaced its palette with the current burgundy, champagne and blush system in `docs/brand-direction.md` (updated from the latest client-provided logos on 2026-12-06). The hero remains a commercial product display from the API.
 
 Use the approved role-based palette below. Do not mix unrelated colors arbitrarily.
 
 | Template token | HEX |
 | --- | --- |
-| Hero rose | #EE9FA8 |
-| Cocoa text and primary actions | #35292B |
+| Primary burgundy and actions | #82032B |
+| Deep burgundy text | #4E0519 |
+| Champagne gold accent | #D1AC5D |
+| Blush accent | #EE9FA8 |
 | Ivory surfaces | #F8F5F1 |
 | Soft page background | #FFF8F7 |
-| Body text | #4D3B3F |
 
 Use the template's own derived theme values where its styles require them.
 

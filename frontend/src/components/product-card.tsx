@@ -10,8 +10,9 @@ import { useWishlist } from "@/lib/wishlist";
 import { useCart } from "@/lib/cart";
 import styles from "./product-card.module.css";
 
-export function ProductCard({ product, locale, actionsBelowPriceOnMobile = false, squareCorners = false }: { product: Product; locale: Locale; actionsBelowPriceOnMobile?: boolean; squareCorners?: boolean }) {
+export function ProductCard({ product, locale, actionsBelowPriceOnMobile = false, squareCorners = false, eagerImage = false }: { product: Product; locale: Locale; actionsBelowPriceOnMobile?: boolean; squareCorners?: boolean; eagerImage?: boolean }) {
   const messages = getMessages(locale);
+  const isDemoListing = product.dataSource?.name === "DEMO: Open Products Facts";
   const images = [...product.images].sort((a, b) => Number(b.cover) - Number(a.cover) || a.position - b.position).flatMap((image) => {
     const src = resolveProductImage(image.path);
     return src ? [{ ...image, src }] : [];
@@ -64,7 +65,7 @@ export function ProductCard({ product, locale, actionsBelowPriceOnMobile = false
       <button className="shop-action meta-icon dz-wishicon" type="button" disabled={!ready} aria-pressed={saved} aria-label={saved ? messages.removeFromWishlist : messages.addToWishlist} onClick={() => toggle(product.id)}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>
       </button>
-      <button className="shop-action meta-icon dz-carticon" type="button" disabled={!availableVariant || adding} aria-label={availableVariant ? messages.addToBag : messages.outOfStock} onClick={() => void addToCart()}>
+      <button className="shop-action meta-icon dz-carticon" type="button" disabled={!availableVariant || adding} aria-label={availableVariant ? messages.addToBag : isDemoListing ? messages.offerPending : messages.outOfStock} onClick={() => void addToCart()}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h2l2.4 12.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 1.9-1.5L22 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="19" cy="21" r="1"/></svg>
       </button>
     </div>
@@ -80,9 +81,9 @@ export function ProductCard({ product, locale, actionsBelowPriceOnMobile = false
         const distance = end - start;
         if (Math.abs(distance) > 40) distance > 0 ? showPreviousImage() : showNextImage();
       }} onTouchCancel={() => { touchStartX.current = null; }}>
-        {!product.inStock && <span className={styles.stockBadge}>{product.variants.some((variant) => variant.allowBackorder) ? messages.backorderAvailable : messages.outOfStock}</span>}
+        {!isDemoListing && !product.inStock && <span className={styles.stockBadge}>{product.variants.some((variant) => variant.allowBackorder) ? messages.backorderAvailable : messages.outOfStock}</span>}
         {product.variants.some((variant) => variant.promotion) && <span className={styles.saleBadge}>{messages.storePromoBadge}</span>}
-        {activeImage ? <Image key={activeImage.id} src={activeImage.src} alt={activeImage.altText ?? product.name ?? ""} fill sizes="(max-width: 640px) 46vw, (max-width: 900px) 46vw, 24vw" unoptimized /> : <span className="image-pending">{messages.productImageUnavailable}</span>}
+        {activeImage ? <Image key={activeImage.id} src={activeImage.src} alt={activeImage.altText ?? product.name ?? ""} fill sizes="(max-width: 640px) 46vw, (max-width: 900px) 46vw, 18vw" loading={eagerImage ? "eager" : "lazy"} unoptimized /> : <span className="image-pending">{messages.productImageUnavailable}</span>}
         {images.length > 1 && <>
           <button type="button" className={`${styles.galleryControl} ${styles.galleryPrevious}`} aria-label={messages.galleryPreviousImage} onTouchStart={(event) => event.stopPropagation()} onClick={showPreviousImage}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
@@ -99,7 +100,7 @@ export function ProductCard({ product, locale, actionsBelowPriceOnMobile = false
       <div className={`dz-content ${styles.content}`}>
         <div className="inner-content">
           <h3 className={`title ${styles.title}`}><Link href={productHref}>{product.name ?? product.slug}</Link></h3>
-          {product.categories.length > 0 && <p className={`product-card-categories ${styles.categories}`}>{product.categories.map((category) => category.name ?? category.slug).join(" · ")}</p>}
+          {product.categories[0]?.name && <p className={styles.categories}>{product.categories[0].name}</p>}
           <div className={`price ${styles.price}`}>
             {pricesWithPromo.length > 0 ? pricesWithPromo.map(({ price, regular, onPromotion }) => (
               <span className={onPromotion ? styles.promoPrice : undefined} key={price.currency}>

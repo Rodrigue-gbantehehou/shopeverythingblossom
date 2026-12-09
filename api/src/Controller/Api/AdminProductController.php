@@ -56,7 +56,7 @@ final class AdminProductController
         tags: ['Administration'],
         security: [['Bearer' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SaveProductInput')),
-        responses: [new OA\Response(response: 201, description: 'Product created'), new OA\Response(response: 409, description: 'Slug already exists'), new OA\Response(response: 422, description: 'Invalid category or translation')],
+        responses: [new OA\Response(response: 201, description: 'Product created'), new OA\Response(response: 409, description: 'Slug or barcode already exists'), new OA\Response(response: 422, description: 'Invalid category or translation')],
     )]
     public function create(
         #[MapRequestPayload(acceptFormat: 'json', validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)] SaveProductInput $input,
@@ -96,12 +96,12 @@ final class AdminProductController
     #[OA\Put(
         path: '/api/v1/admin/products/{id}',
         operationId: 'updateAdminProduct',
-        summary: 'Replace product slug, state, categories and translations',
+        summary: 'Replace product metadata, state, categories and translations',
         tags: ['Administration'],
         security: [['Bearer' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid'))],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SaveProductInput')),
-        responses: [new OA\Response(response: 200, description: 'Product updated'), new OA\Response(response: 404, description: 'Product not found'), new OA\Response(response: 409, description: 'Slug already exists'), new OA\Response(response: 422, description: 'Invalid category or translation')],
+        responses: [new OA\Response(response: 200, description: 'Product updated'), new OA\Response(response: 404, description: 'Product not found'), new OA\Response(response: 409, description: 'Slug or barcode already exists'), new OA\Response(response: 422, description: 'Invalid category or translation')],
     )]
     public function update(
         string $id,

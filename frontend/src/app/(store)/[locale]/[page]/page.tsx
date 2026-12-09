@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getMessages, isLocale } from "@/lib/i18n";
 import styles from "./page.module.css";
-import { CatalogSources } from "@/components/catalog-sources";
 import { ContactForm } from "@/components/contact-form";
 import { getPublishedCmsPage, getPublishedFaqs } from "@/lib/content";
 
@@ -20,7 +19,6 @@ const pageTitles = {
   "order-tracking": "orderTrackingPage",
   register: "registrationPage",
   "forgot-password": "passwordRecoveryPage",
-  sources: "sourcesPage",
 } as const;
 type InfoPage = keyof typeof pageTitles;
 function isInfoPage(value: string): value is InfoPage { return Object.hasOwn(pageTitles, value); }
@@ -42,8 +40,6 @@ export default async function InformationPage({ params }: { params: Promise<{ lo
     ? await getPublishedCmsPage(page, locale)
     : null;
   const faqs = page === "faq" ? await getPublishedFaqs(locale) : [];
-
-  if (page === "sources") return <CatalogSources locale={locale} />;
 
   if (page === "contact") {
     const contactLines = (cmsPage?.body ?? "").split("\n");

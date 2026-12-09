@@ -1,18 +1,20 @@
 # Préparation de production — O2switch
 
-## Architecture des domaines
+Ce guide prépare un déploiement, sans activer les domaines, DNS, paiement ou envoi d’e-mails. Le déploiement reste à faire par le propriétaire après confirmation de l’offre et des paramètres marchands. Ne jamais envoyer de secrets par chat ni les committer.
 
-| Service | Domaine | Déploiement prévu |
+## Architecture et prérequis à confirmer
+
+| Service | Domaine prévu | Hébergement |
 |---|---|---|
-| Boutique Next.js | `https://shopeverythingblossom.com` | Application Node.js persistante gérée par Setup Node.js App / Passenger |
-| API Symfony | `https://api.shopeverythingblossom.com` | Sous-domaine Apache/PHP pointant vers `api/public` |
-| Base de données | MySQL/MariaDB O2switch | Identifiants fournis par cPanel, jamais enregistrés dans Git |
+| Frontend Next.js SSR | `https://shopeverythingblossom.com` | Node.js 24 via cPanel Setup Node.js App / Passenger |
+| API Symfony | `https://api.shopeverythingblossom.com` | PHP 8.4+ via Apache, document root `api/public` |
+| Base de données | interne à l’hébergement | MySQL ou MariaDB compatible Doctrine, accès privé |
 
-Le frontend et l'API restent deux applications autonomes. La préparation Passenger est détaillée dans [`hebergement-o2switch-passenger.md`](hebergement-o2switch-passenger.md). Les domaines sont ceux fournis par le propriétaire; aucun DNS ni hébergement n'a été modifié.
+Avant de commencer, le propriétaire doit confirmer les quotas et fonctionnalités de l’offre O2switch (Node 24, PHP 8.4+, extensions, accès SSH/terminal, cron, stockage et sauvegardes), les deux domaines et leur DNS/TLS, ainsi que les devises/marchés réellement ouverts. La version DBAL doit être détectée automatiquement : ne pas imposer `serverVersion` dans `DATABASE_URL`.
 
-## Configuration frontend
+## Préparer et transférer le frontend
 
-Avant chaque build destiné à la production :
+Dans `frontend/`, avant chaque build de production, définir les URL publiques finales :
 
 ```text
 NEXT_PUBLIC_API_BASE_URL=https://api.shopeverythingblossom.com
@@ -20,36 +22,66 @@ NEXT_PUBLIC_SITE_URL=https://shopeverythingblossom.com
 API_BASE_URL=https://api.shopeverythingblossom.com
 ```
 
-Les valeurs `NEXT_PUBLIC_*` sont intégrées au build; reconstruire après un changement. La configuration runtime Passenger contient `NODE_ENV=production` et `API_BASE_URL`. Les secrets n'appartiennent jamais au frontend.
+`NEXT_PUBLIC_*` est intégré aux fichiers navigateur à la compilation. Ne jamais y mettre de secret. La configuration Next refuse les URLs de production absentes, invalides ou locales.
 
-## Configuration Symfony
+```bash
+npm ci
+npm run build
+```
 
-Un modèle de variables sans secrets est fourni dans [`../api/.env.production.example`](../api/.env.production.example). Définir les valeurs réelles dans les variables d'environnement cPanel ou un `.env.local` non suivi :
+`build` utilise Next.js avec Webpack et son `postbuild` prépare `.next/standalone/` avec ses assets et `public/`. Transférer le `frontend/server.js` suivi par Git et le répertoire généré `.next/standalone/` dans une release privée hors du document root public. Ne pas transférer `.next` de développement ni `node_modules` local.
 
-- `APP_ENV=prod`, `APP_DEBUG=0`, `APP_SECRET` aléatoire unique;
-- `DATABASE_URL` de la base de production;
-- clés RSA JWT privées/publiques hors dépôt et `JWT_PASSPHRASE`;
-- `CORS_ALLOW_ORIGIN='^https://shopeverythingblossom\.com$'`;
-- `MAILER_DSN=smtps://<identifiant-URL-encode>:<mot-de-passe-URL-encode>@avatar.o2switch.net:465`, avec l'identifiant complet de la boîte et son mot de passe; `@` dans l'identifiant doit notamment être encodé en `%40`. Garder les identifiants dans cPanel ou `api/.env.local`, jamais dans Git;
-- `MAILER_FROM_ADDRESS` égal à la boîte vérifiée et `MAILER_FROM_NAME="Shop Everything Blossom"`, ainsi que `APP_FRONTEND_URL=https://shopeverythingblossom.com`.
+Dans cPanel : créer l’application Node.js en mode production; choisir Node 24 si disponible; renseigner l’Application root privé, le fichier de démarrage `server.js`, le domaine frontend et `NODE_ENV=production`, `API_BASE_URL`. Les deux variables `NEXT_PUBLIC_*` doivent avoir été présentes pendant le build. Laisser Passenger gérer le processus et le port; redémarrer l’application après le transfert et vérifier le journal Passenger.
 
-Pour `DATABASE_URL` en production, ne pas fixer `serverVersion` : DBAL détecte le moteur et sa version depuis la connexion. Le serveur O2switch observé le 2026-12-04 répond `11.4.14-MariaDB`; il ne faut donc pas lui annoncer MySQL 8.4.7.
+## Préparer l’API Symfony
 
-Le sous-domaine API doit servir la racine `api/public`, jamais le dossier parent contenant le code, `.env`, les clés ou `vendor`. Le fichier `api/public/.htaccess` redirige HTTP vers HTTPS puis fait suivre à Symfony les routes qui ne correspondent pas à un fichier statique; vérifier que `mod_rewrite` et `AllowOverride` sont actifs chez l'hébergeur. Forcer également HTTPS sur le domaine de la boutique dans son propre document root : la configuration CORS de l'API n'autorise que l'origine `https://shopeverythingblossom.com`, et les cookies d'authentification sont sécurisés. Confirmer que la version PHP disponible satisfait `api/composer.json` (PHP 8.4+) et que les extensions requises, notamment PDO MySQL, sodium/openssl, fileinfo, intl et mbstring, sont actives.
+Créer une release privée avec le code `api/`, Composer et les dépendances de production. Le sous-domaine doit pointer vers `api/public` uniquement, jamais vers le parent qui contient `.env`, `vendor`, les clés ou le code. Vérifier `mod_rewrite`, `AllowOverride`, HTTPS et que seuls les fichiers statiques publics sont servis directement.
 
-## Déploiements et rollback
+Créer une base et un utilisateur dédiés depuis cPanel; attribuer les droits nécessaires à la base. Installer les dépendances dans la release :
 
-Le modèle SikaLuxArt de releases séparées, données persistantes partagées, sauvegarde avant migration, bascule puis redémarrage Passenger est adapté en principe. Pour Blossom, les dossiers persistants doivent au minimum couvrir les variables `.env.local`, les clés JWT, `var/` approprié et les médias `api/public/media`. Vérifier la prise en charge et les permissions des symlinks dans l'offre cPanel avant de retenir une bascule atomique; sinon déployer par répertoire versionné et utiliser la procédure de redémarrage cPanel.
+```bash
+composer install --no-dev --prefer-dist --no-interaction --classmap-authoritative
+```
 
-Avant la première mise en ligne, établir des sauvegardes indépendantes vérifiées de la base et des médias, appliquer les migrations sur une base de production vide/sauvegardée, réchauffer le cache Symfony, puis redémarrer Passenger après le transfert de la release frontend contenant `server.js` à la racine et `.next/standalone/`. Garder la dernière release connue et son schéma compatible pour pouvoir revenir en arrière.
+Configurer les variables du modèle [`../api/.env.production.example`](../api/.env.production.example) dans l’environnement PHP/cPanel ou dans `api/.env.local` non suivi. Minimum requis : `APP_ENV=prod`, `APP_DEBUG=0`, `APP_SECRET` unique, `DATABASE_URL`, `DEFAULT_URI=https://api.shopeverythingblossom.com`, `APP_FRONTEND_URL=https://shopeverythingblossom.com`, `CORS_ALLOW_ORIGIN='^https://shopeverythingblossom\.com$'`, les clés JWT RSA et `JWT_PASSPHRASE` uniques à la production. Activer les extensions PHP exigées par `api/composer.json`, notamment PDO MySQL, `ctype`, `iconv`, OpenSSL, sodium, intl, mbstring et fileinfo.
 
-Les achats, paiements et livraisons réels ne sont pas activés par ce document. Aucun déploiement, achat ou changement DNS n'a été exécuté.
+La configuration chiffrée des secrets de paiement en administration requiert aussi `COMMERCE_SETTINGS_ENCRYPTION_KEY`, générée depuis exactement 32 octets aléatoires puis encodée en base64. Garder cette clé et toutes les clés privées hors du document root, des logs, du dépôt et des sauvegardes non chiffrées. Prévoir une procédure de sauvegarde/restauration pour ces secrets : la base chiffrée ne sera pas déchiffrable sans la clé correspondante.
 
-## Contrôles bloquants avant ouverture publique
+Le dépôt fournit actuellement l’adaptateur Kkiapay. L’éligibilité du compte, le mode sandbox/production, les clés privée et secrète, le secret de webhook et l’URL de rappel `https://api.shopeverythingblossom.com/api/v1/payment-webhooks/kkiapay` doivent être configurés par le propriétaire et vérifiés avec le prestataire. Ne pas activer Flutterwave : le choix commercial est documenté, mais son adaptateur n’est pas fourni par le modèle de variables actuel. Le checkout doit rester désactivé jusqu’à la configuration et la validation bout en bout du paiement et de la livraison. La boutique convient les modalités et frais de livraison après la commande; aucun tarif ne doit être inventé.
 
-- Confirmer l'offre O2switch, les quotas CPU/mémoire/processus et la disponibilité de Node 24/PHP 8.4/MySQL compatible.
-- Activer HTTPS sur les deux domaines et vérifier les redirections canoniques.
-- Installer les clés JWT, un secret Symfony et des identifiants DB dédiés, tous uniques à la production.
-- Configurer le mailer vérifié, le stockage durable des médias, les sauvegardes automatiques et la rétention des journaux.
-- Exécuter les migrations approuvées, créer l'administrateur, attribuer les permissions et vérifier les parcours navigateur/API.
-- Régénérer tout identifiant mailer qui a été exposé dans l'ancien fichier d'environnement local avant sa réutilisation.
+Pour les courriels, créer/vérifier la boîte choisie et renseigner `MAILER_DSN` SMTP SSL/TLS sur `avatar.o2switch.net:465`, ainsi que `MAILER_FROM_ADDRESS`, `MAILER_FROM_NAME` et `APP_FRONTEND_URL`. Encoder en URL le nom de boîte complet et son mot de passe dans le DSN. Les courriels transactionnels ne sont pas validés en production tant qu’un envoi et les liens HTTPS n’ont pas été contrôlés. Les campagnes newsletter restent des brouillons et ne doivent pas être envoyées sans validation.
+
+## Première installation de la base
+
+1. Avant toute migration, sauvegarder la base et confirmer qu’il s’agit de la bonne base de production. Une base neuve doit rester vide à ce stade.
+2. Avec les variables de production chargées, appliquer les migrations Doctrine versionnées :
+
+   ```bash
+   php bin/console doctrine:migrations:migrate --no-interaction --env=prod
+   php bin/console cache:clear --env=prod
+   ```
+
+3. Créer le premier administrateur avec `php bin/console app:security:bootstrap-admin --env=prod` depuis un terminal interactif sécurisé. Le mot de passe est demandé sans argument de commande. N’accorder que les permissions nécessaires; protéger immédiatement le compte par un mot de passe unique.
+4. Exécuter `php bin/console app:catalog:ensure-departments --env=prod` pour voir l’aperçu des rayons initiaux. Après revue, ajouter `--apply` pour les créer. La commande ne crée pas de stock ni d’assortiment réel.
+5. Charger le catalogue réel, les prix, marchés, inventaire physique, contenus CMS et paramètres commerciaux depuis l’administration, après confirmation des données par le propriétaire. Ne pas publier les brouillons légaux avant relecture et validation.
+
+La commande `app:payments:expire-pending` libère le stock réservé par les paiements non terminés au bout de 30 minutes. Configurer une tâche cron cPanel, par exemple toutes les 5 minutes, vers `php <CHEMIN_RELEASE_API>/bin/console app:payments:expire-pending --env=prod`, avec le bon répertoire de travail et les variables de production. Vérifier le journal de la tâche après activation.
+
+## Médias, journaux et sauvegardes
+
+Les images administrées sont stockées sous `api/public/media/` et servies publiquement. Vérifier que ce chemin est inscriptible par PHP et persistant entre releases, sans permettre l’exécution de fichiers uploadés. Garder ce répertoire séparé du déploiement de code. Mettre en place des sauvegardes automatiques chiffrées et testées de la base, des médias, des clés JWT, de `COMMERCE_SETTINGS_ENCRYPTION_KEY`, des variables d’environnement et des configurations DNS/cPanel. Définir la rétention et les accès; ne pas garder les exports de base dans le webroot.
+
+Avant une migration ou un transfert : créer une sauvegarde fraîche et vérifier qu’elle est récupérable. Conserver la dernière release frontend/API connue et les médias indépendants. Un rollback du code n’annule pas une migration de schéma; documenter les migrations irréversibles et prévoir une restauration cohérente base + fichiers avant chaque déploiement. Vérifier la prise en charge des liens symboliques par l’offre avant toute bascule atomique. La stratégie exacte dépend de l’accès cPanel confirmé.
+
+## Vérifications avant ouverture
+
+- TLS actif sur les deux domaines, redirections HTTPS, CORS limité à l’origine exacte du storefront.
+- `/api/v1/health` et `/api/doc.json` répondent; les logs ne révèlent ni secret ni trace de débogage.
+- Les parcours FR/EN, inscription/vérification/récupération de compte, images et cookies HTTPS sont contrôlés en navigateur.
+- L’administrateur est créé et ses permissions validées; aucun utilisateur initial ou secret par défaut ne reste actif.
+- Les marchés, devises, prix et stocks correspondent aux données réelles; le stock reste indisponible tant qu’il n’a pas été inventorié.
+- Kkiapay est validé en sandbox, webhook authentifié et idempotent vérifié, puis mode réel configuré par le propriétaire. Ne pas faire de paiement de production de validation sans son accord.
+- E-mail de vérification et récupération testé avec boîte autorisée; les politiques CMS et l’offre newsletter sont approuvées avant publication/émission.
+- Sauvegardes et restauration, cron d’expiration, journaux et procédure de retour arrière sont documentés.
+
+Aucun déploiement, changement DNS, achat ou usage de credentials réels n’a été effectué par la rédaction de ce guide.

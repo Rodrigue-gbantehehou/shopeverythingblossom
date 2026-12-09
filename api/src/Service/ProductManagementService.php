@@ -50,7 +50,13 @@ final class ProductManagementService
         $categories = $this->resolveCategories($input->categoryIds);
         $this->validateTranslations($input->translations);
         $product = new Product($input->slug);
-        $product->setActive($input->active)->setFeatured($input->featured)->replaceCategories($categories);
+        $this->assertBarcodeAvailable($input->barcode);
+        $product->setActive($input->active)
+            ->setFeatured($input->featured)
+            ->setBrand($this->nullableTrim($input->brand))
+            ->setBarcode($this->nullableTrim($input->barcode))
+            ->setPackageQuantity($this->nullableTrim($input->packageQuantity))
+            ->replaceCategories($categories);
         $this->applyTranslations($product, $input->translations);
         $this->replaceManagedImage($product, $input->imagePath, $input->translations, $input->removeImage);
         $this->entityManager->persist($product);
@@ -73,9 +79,13 @@ final class ProductManagementService
 
         $categories = $this->resolveCategories($input->categoryIds);
         $this->validateTranslations($input->translations);
+        $this->assertBarcodeAvailable($input->barcode, $product);
         $product->setSlug($input->slug)
             ->setActive($input->active)
             ->setFeatured($input->featured)
+            ->setBrand($this->nullableTrim($input->brand))
+            ->setBarcode($this->nullableTrim($input->barcode))
+            ->setPackageQuantity($this->nullableTrim($input->packageQuantity))
             ->replaceCategories($categories);
         $this->applyTranslations($product, $input->translations);
         $this->replaceManagedImage($product, $input->imagePath, $input->translations, $input->removeImage);
@@ -186,6 +196,25 @@ final class ProductManagementService
             }
         }
         $product->addImage($image);
+    }
+
+    private function assertBarcodeAvailable(?string $barcode, ?Product $currentProduct = null): void
+    {
+        $normalizedBarcode = $this->nullableTrim($barcode);
+        if ($normalizedBarcode === null) {
+            return;
+        }
+
+        $existingProduct = $this->products->findByBarcode($normalizedBarcode);
+        if ($existingProduct !== null && $existingProduct->getId() !== $currentProduct?->getId()) {
+            throw new CatalogManagementException('product_barcode_already_exists', 'This product code already exists.', 409, 'barcode');
+        }
+    }
+
+    private function nullableTrim(?string $value): ?string
+    {
+        $value = trim((string) $value);
+        return $value === '' ? null : $value;
     }
 
     /** @return array<string, mixed> */

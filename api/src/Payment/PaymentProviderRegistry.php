@@ -38,7 +38,7 @@ final class PaymentProviderRegistry
         return $this->providers;
     }
 
-    /** @return list<array{id: string, label: string, fields: list<array{id: string, label: string, secret: bool, required: bool, configuredKey?: string}>, checkoutSupported: bool}> */
+    /** @return list<array{id: string, label: string, fields: list<array{id: string, type: string, label: array{en: string, fr: string}, secret: bool, required: bool, configuredKey?: string, default?: string|bool}>, checkoutSupported: bool}> */
     public function metadata(): array
     {
         return array_values(array_map(static fn (PaymentProviderAdapterInterface $provider): array => [
@@ -46,10 +46,12 @@ final class PaymentProviderRegistry
             'label' => $provider->label(),
             'fields' => array_map(static fn (array $field): array => [
                 'id' => $field['key'],
+                'type' => $field['type'],
                 'label' => $field['label'],
                 'secret' => $field['secret'],
                 'required' => $field['required'],
                 ...(isset($field['configuredKey']) ? ['configuredKey' => $field['configuredKey']] : []),
+                ...(array_key_exists('default', $field) ? ['default' => $field['default']] : []),
             ], $provider->configurationFields()),
             'checkoutSupported' => $provider->supportsVerifiedCheckout(),
         ], $this->providers));

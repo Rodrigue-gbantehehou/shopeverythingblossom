@@ -1,14 +1,31 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { PrimaryNavigation } from "@/components/primary-navigation";
 import { CartPanel } from "@/components/cart-panel";
-import { MarketSelector } from "@/components/market-selector";
+import { AccountLink } from "@/components/account-link";
+import { getCategories, getProducts, type Category, type Product } from "@/lib/catalog";
 import styles from "@/components/template-shell.module.css";
 
-export function SiteHeader({ locale, contactEmail, whatsappHref }: { locale: Locale; contactEmail: string | null; whatsappHref: string | null }) {
+export async function SiteHeader({ locale, contactEmail, whatsappHref }: { locale: Locale; contactEmail: string | null; whatsappHref: string | null }) {
   const messages = getMessages(locale);
+  let categories: Category[] = [];
+  let products: Product[] = [];
+  try {
+    categories = (await getCategories(locale, 1, 100)).data;
+  } catch {
+    // Keep the main navigation usable if the catalogue API is temporarily unavailable.
+  }
+  try {
+    products = (await getProducts(locale, 1, 100)).data;
+  } catch {
+    // The product spotlight is optional; category navigation remains available.
+  }
+  const spotlightProduct = products.find((product) => product.variants.some((variant) => variant.promotion) && product.images.length > 0)
+    ?? products.find((product) => product.featured && product.images.length > 0)
+    ?? null;
 
   return (
     <>
@@ -19,7 +36,7 @@ export function SiteHeader({ locale, contactEmail, whatsappHref }: { locale: Loc
       <header className={`site-header template-header ${styles.headerLayout}`}>
         <div className={styles.headerMain}>
           <Link className="wordmark" href={`/${locale}`} aria-label={messages.homeLabel}>
-            <span>EVERYTHING<br />BLOSSOM</span>
+            <Image className={styles.storeLogo} src="/brand/blossom-treasure-cosmetics-20261206.png" alt="" width={689} height={278} priority />
           </Link>
           <form className={styles.headerSearch} action={`/${locale}/shop`} role="search">
             <label className="visually-hidden" htmlFor="store-header-search">{messages.searchProducts}</label>
@@ -29,16 +46,13 @@ export function SiteHeader({ locale, contactEmail, whatsappHref }: { locale: Loc
             </button>
           </form>
           <div className={`header-actions ${styles.headerActions}`}>
-            <MarketSelector locale={locale} />
-            <Link className={styles.accountAction} href={`/${locale}/account`} aria-label={messages.account}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.4" /><path d="M5.5 20c.5-3.5 3-5.5 6.5-5.5s6 2 6.5 5.5" /></svg>
-            </Link>
+            <AccountLink locale={locale} label={messages.account} className={styles.accountAction} />
             <LanguageSwitcher locale={locale} />
             <CartPanel locale={locale} />
           </div>
         </div>
         <div className={styles.headerNav}>
-          <PrimaryNavigation locale={locale} contactEmail={contactEmail} whatsappHref={whatsappHref} />
+          <PrimaryNavigation locale={locale} contactEmail={contactEmail} whatsappHref={whatsappHref} categories={categories} spotlightProduct={spotlightProduct} />
         </div>
       </header>
     </>

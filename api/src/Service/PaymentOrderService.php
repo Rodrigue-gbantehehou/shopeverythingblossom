@@ -1,0 +1,234 @@
+<?php
+
+namespace App\Service;
+
+use App\Dto\CreatePaymentIntentInput;
+use App\Entity\Address;
+use App\Entity\CartItem;
+use App\Entity\CustomerOrder;
+use App\Entity\OrderAddress;
+use App\Entity\OrderItem;
+use App\Entity\OrderStatusHistory;
+use App\Entity\Payment;
+use App\Entity\ProductVariant;
+use App\Entity\SalesMarket;
+use App\Entity\ShoppingCart;
+use App\Entity\User;
+use App\Exception\PaymentCheckoutException;
+use App\Payment\Dto\PaymentInitiationRequest;
+use App\Payment\PaymentGatewayInterface;
+use App\Payment\PaymentProviderRegistry;
+use App\Repository\AddressRepository;
+use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\EntityManagerInterface;
+
+final class PaymentOrderService
+{
+    public function __construct(
+        private readonly EntityManagerInterface $entityManager,
+        private readonly CartService $carts,
+        private readonly CommerceSettingsService $commerce,
+        private readonly PaymentProviderRegistry $providers,
+        private readonly AddressRepository $addresses,
+        private readonly PaymentReservationService $reservations,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(APP_FRONTEND_URL)%')]
+        private readonly string $frontendUrl,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(APP_SECRET)%')]
+        private readonly string $statusTokenSecret,
+    ) {
+    }
+
+    /** @return array<string, mixed> */
+    public function start(
+        ShoppingCart $cart,
+        CreatePaymentIntentInput $input,
+        ?User $user,
+        string $locale,
+        string $idempotencyKey,
+    ): array {
+        $this->reservations->expireDue();
+
+        return $this->entityManager->wrapInTransaction(function (EntityManagerInterface $entityManager) use ($cart, $input, $user, $locale, $idempotencyKey): array {
+            $lockedCart = $entityManager->find(ShoppingCart::class, $cart->getId(), LockMode::PESSIMISTIC_WRITE);
+            if (!$lockedCart instanceof ShoppingCart || $lockedCart->getExpiresAt() <= new \DateTimeImmutable()) {
+                throw new PaymentCheckoutException('cart_not_found', 'The cart has expired or is unavailable.', 404);
+            }
+
+            $existing = $entityManager->getRepository(Payment::class)->findOneBy(['idempotencyKey' => $idempotencyKey]);
+            if ($existing instanceof Payment) {
+                if ($existing->getProvider() !== $input->provider) throw new PaymentCheckoutException('idempotency_key_conflict', 'This idempotency key was used with another payment provider.', 409);
+                if ($existing->getStatus() !== 'pending' || $existing->getExpiresAt() === null || $existing->getExpiresAt() <= new \DateTimeImmutable()) {
+                    throw new PaymentCheckoutException('payment_attempt_expired', 'This payment attempt is no longer active. Start a new attempt.', 409);
+                }
+                if ($lockedCart->getActiveCheckoutOrderId() !== $existing->getOrder()->getId()) {
+                    throw new PaymentCheckoutException('idempotency_key_conflict', 'This idempotency key belongs to another checkout.', 409);
+                }
+                return $this->widgetPayload($existing, $input->provider);
+            }
+
+            if ($lockedCart->getActiveCheckoutOrderId() !== null) {
+                throw new PaymentCheckoutException('checkout_payment_pending', 'A payment is already pending for this cart.', 409);
+            }
+
+            $items = $lockedCart->getItems()->toArray();
+            if ($items === []) throw new PaymentCheckoutException('cart_empty', 'Add an item before checkout.', 409);
+            $market = $lockedCart->getMarket();
+            if ($market instanceof SalesMarket && !$market->isActive()) throw new PaymentCheckoutException('checkout_market_required', 'Choose an active sales market before checkout.', 409);
+
+            $marketId = $market?->getId();
+            $blockers = $this->commerce->checkoutBlockers($marketId);
+            if ($blockers !== []) throw new PaymentCheckoutException($blockers[0], 'Checkout is not currently available.', 409);
+
+            $currency = $market?->getCurrency() ?? $items[0]->getVariant()->getCurrency();
+            if ($currency !== 'XOF') throw new PaymentCheckoutException('payment_currency_unsupported', 'Kkiapay checkout currently supports XOF only.', 409);
+
+            $gateway = $this->providers->gateway($input->provider);
+            $providerSettings = $this->commerce->adminSettings()['providers'][$input->provider] ?? null;
+            $credentials = $this->commerce->credentialsForProvider($input->provider);
+            if (!$gateway instanceof PaymentGatewayInterface || !is_array($providerSettings) || ($providerSettings['enabled'] ?? false) !== true
+                || !in_array($currency, $gateway->supportedCurrencies(), true)) {
+                throw new PaymentCheckoutException('payment_provider_unavailable', 'The selected payment provider is not configured for this market.', 409);
+            }
+
+            $email = $user?->getEmail() ?? trim((string) $input->email);
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 190) {
+                throw new PaymentCheckoutException('checkout_email_invalid', 'Enter a valid email address.', 422);
+            }
+            $address = $this->resolveAddress($input, $user);
+            if ($market instanceof SalesMarket && strtoupper($address['countryCode']) !== $market->getCountryCode()) {
+                throw new PaymentCheckoutException('checkout_address_market_mismatch', 'The delivery country must match the selected market.', 422);
+            }
+
+            $snapshot = $this->carts->serializeForApi($lockedCart, $locale);
+            if (count($snapshot['totalsByCurrency']) !== 1 || $snapshot['totalsByCurrency'][0]['currency'] !== $currency) {
+                throw new PaymentCheckoutException('cart_multiple_currencies', 'All cart items must use the selected market currency.', 409);
+            }
+            $snapshotItems = [];
+            foreach ($snapshot['items'] as $item) {
+                if (!$item['available']) throw new PaymentCheckoutException('cart_item_unavailable', 'A cart item is no longer available.', 409);
+                $snapshotItems[$item['variant']['id']] = $item;
+            }
+
+            $regularSubtotal = 0;
+            $orderItems = [];
+            foreach ($items as $cartItem) {
+                if (!$cartItem instanceof CartItem) continue;
+                $variantId = $cartItem->getVariant()->getId();
+                $variant = $entityManager->find(ProductVariant::class, $variantId, LockMode::PESSIMISTIC_WRITE);
+                if (!$variant instanceof ProductVariant || !$variant->isActive() || !$variant->getProduct()->isActive()) {
+                    throw new PaymentCheckoutException('cart_item_unavailable', 'A cart item is no longer available.', 409);
+                }
+                $stock = $variant->getInventory();
+                if ($stock !== null) $entityManager->lock($stock, LockMode::PESSIMISTIC_WRITE);
+                $available = $stock?->getAvailable() ?? 0;
+                if ($available < $cartItem->getQuantity() && !$variant->isBackorderAllowed()) {
+                    throw new PaymentCheckoutException('insufficient_stock', 'A cart item no longer has enough stock.', 409);
+                }
+                $row = $snapshotItems[$variantId] ?? null;
+                if (!is_array($row) || $row['unitPrice']['currency'] !== $currency) throw new PaymentCheckoutException('cart_item_unavailable', 'A cart item could not be priced in the checkout currency.', 409);
+                $reservedQuantity = min($available, $cartItem->getQuantity());
+                if ($reservedQuantity > 0 && $stock !== null) $stock->setReserved($stock->getReserved() + $reservedQuantity);
+
+                $regularSubtotal += $row['regularUnitPrice']['amountMinor'] * $cartItem->getQuantity();
+                $orderItem = new OrderItem(
+                    $row['product']['name'] ?? $row['product']['slug'],
+                    $variant->getSku(),
+                    $row['unitPrice']['amountMinor'],
+                    $cartItem->getQuantity(),
+                    $currency,
+                    $variant->getProduct()->getId(),
+                    $variant->getId(),
+                    $variant->getOptions(),
+                );
+                $orderItem->setReservedQuantity($reservedQuantity);
+                $orderItems[] = $orderItem;
+            }
+
+            $cartTotal = $snapshot['totalsByCurrency'][0]['totalMinor'];
+            $discount = max(0, $regularSubtotal - $cartTotal);
+            $shippingMinor = 0;
+            $total = $cartTotal;
+            if ($total < 1) throw new PaymentCheckoutException('payment_amount_invalid', 'The payment total must be positive.', 409);
+
+            $orderNumber = 'EB-'.(new \DateTimeImmutable())->format('ymd').'-'.strtoupper(bin2hex(random_bytes(4)));
+            $order = new CustomerOrder($orderNumber, $email, $currency, $regularSubtotal, $total, $user, $locale);
+            $order->setDiscountMinor($discount)->setShippingMinor($shippingMinor);
+            $historyNote = $locale === 'fr'
+                ? 'En attente de la vérification du paiement. Le client sera contacté pour convenir de la livraison et de son montant ; aucun frais de livraison n’a été encaissé.'
+                : 'Awaiting verified payment. The customer will be contacted to agree on delivery and its cost; no delivery fee was charged.';
+            $order->addStatusHistory(new OrderStatusHistory('pending', $historyNote));
+            foreach ($orderItems as $orderItem) $order->addItem($orderItem);
+            $order->addAddress(new OrderAddress('shipping', $address['recipientName'], $address['phone'], $address['countryCode'], $address['city'], $address['addressLine1'], $address['region'], $address['addressLine2'], $address['postalCode']));
+
+            $payment = new Payment($order, $input->provider, $total, $currency);
+            $payment->setIdempotencyKey($idempotencyKey)->setExpiresAt(new \DateTimeImmutable('+30 minutes'));
+            $lockedCart->setActiveCheckoutOrderId($order->getId());
+            $entityManager->persist($order);
+            $entityManager->persist($payment);
+            $entityManager->flush();
+
+            return $this->widgetPayload($payment, $input->provider);
+        });
+    }
+
+    /** @return array<string, mixed> */
+    private function widgetPayload(Payment $payment, string $provider): array
+    {
+        if ($payment->getProvider() !== $provider) throw new PaymentCheckoutException('payment_provider_unavailable', 'The payment provider does not match the saved payment.', 409);
+        $gateway = $this->providers->gateway($provider);
+        if (!$gateway instanceof PaymentGatewayInterface) throw new PaymentCheckoutException('payment_provider_unavailable', 'The selected provider cannot initiate a payment.', 409);
+        $order = $payment->getOrder();
+        $callback = rtrim($this->frontendUrl, '/').'/'.($order->getLocale()).'/checkout?payment=verification_pending&orderId='.rawurlencode($order->getId()).'&paymentId='.rawurlencode($payment->getId());
+        $statusToken = rtrim(strtr(base64_encode(hash_hmac('sha256', $order->getId().':'.$payment->getId(), $this->statusTokenSecret, true)), '+/', '-_'), '=');
+        $result = $gateway->initiate(new PaymentInitiationRequest(
+            $order->getId(), $order->getOrderNumber(), $payment->getAmountMinor(), $payment->getCurrency(),
+            $order->getEmail(), $callback, $payment->getIdempotencyKey() ?? '',
+        ), $this->commerce->credentialsForProvider($provider));
+
+        return [
+            'orderId' => $order->getId(),
+            'orderNumber' => $order->getOrderNumber(),
+            'paymentId' => $payment->getId(),
+            'statusToken' => $statusToken,
+            'provider' => $provider,
+            'mode' => $result->mode,
+            'redirectUrl' => $result->redirectUrl,
+            'clientPayload' => $result->clientPayload,
+            'expiresAt' => $payment->getExpiresAt()?->format(DATE_ATOM),
+        ];
+    }
+
+    /** @return array{recipientName:string, phone:string, countryCode:string, city:string, addressLine1:string, region:?string, addressLine2:?string, postalCode:?string} */
+    private function resolveAddress(CreatePaymentIntentInput $input, ?User $user): array
+    {
+        if ($input->addressId !== null) {
+            if (!$user instanceof User) throw new PaymentCheckoutException('address_not_found', 'A saved address requires an authenticated account.', 404);
+            $address = $this->addresses->findOwnedById($user, strtolower($input->addressId));
+            if (!$address instanceof Address) throw new PaymentCheckoutException('address_not_found', 'The selected address was not found.', 404);
+            return $this->addressData($address);
+        }
+        if ($input->address === null) throw new PaymentCheckoutException('checkout_address_required', 'A delivery address is required.', 422);
+        $address = $input->address;
+        return [
+            'recipientName' => trim($address->recipientName), 'phone' => trim($address->phone), 'countryCode' => strtoupper(trim($address->countryCode)),
+            'city' => trim($address->city), 'addressLine1' => trim($address->addressLine1), 'region' => $this->nullable($address->region),
+            'addressLine2' => $this->nullable($address->addressLine2), 'postalCode' => $this->nullable($address->postalCode),
+        ];
+    }
+
+    /** @return array{recipientName:string, phone:string, countryCode:string, city:string, addressLine1:string, region:?string, addressLine2:?string, postalCode:?string} */
+    private function addressData(Address $address): array
+    {
+        return [
+            'recipientName' => $address->getRecipientName(), 'phone' => $address->getPhone(), 'countryCode' => $address->getCountryCode(),
+            'city' => $address->getCity(), 'addressLine1' => $address->getAddressLine1(), 'region' => $address->getRegion(),
+            'addressLine2' => $address->getAddressLine2(), 'postalCode' => $address->getPostalCode(),
+        ];
+    }
+
+    private function nullable(?string $value): ?string
+    {
+        $value = $value === null ? null : trim($value);
+        return $value === '' ? null : $value;
+    }
+}

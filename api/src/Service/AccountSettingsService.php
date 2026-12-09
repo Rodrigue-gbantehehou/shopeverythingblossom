@@ -32,4 +32,27 @@ final readonly class AccountSettingsService
 
         return true;
     }
+
+    /** @return 'changed'|'unchanged'|'current_password_invalid'|'email_already_in_use' */
+    public function requestEmailChange(User $user, string $currentPassword, string $newEmail): string
+    {
+        if (!$this->passwordHasher->isPasswordValid($user, $currentPassword)) {
+            return 'current_password_invalid';
+        }
+
+        $normalizedEmail = mb_strtolower(trim($newEmail));
+        if ($normalizedEmail === $user->getEmail()) {
+            return 'unchanged';
+        }
+
+        $existing = $this->entityManager->getRepository(User::class)->findOneBy(['email' => $normalizedEmail]);
+        if ($existing !== null && $existing->getId() !== $user->getId()) {
+            return 'email_already_in_use';
+        }
+
+        $user->setPendingEmail($normalizedEmail)->clearEmailVerification();
+        $this->entityManager->flush();
+
+        return 'changed';
+    }
 }

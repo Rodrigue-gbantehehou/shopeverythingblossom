@@ -29,6 +29,9 @@ class ShoppingCart
     #[ORM\Column(length: 64, nullable: true, unique: true)]
     private ?string $guestTokenHash = null;
 
+    #[ORM\Column(type: 'guid', nullable: true)]
+    private ?string $activeCheckoutOrderId = null;
+
     #[ORM\Column]
     private \DateTimeImmutable $expiresAt;
 
@@ -59,6 +62,8 @@ class ShoppingCart
     public function getCoupon(): ?Coupon { return $this->coupon; }
     public function setCoupon(?Coupon $coupon): self { $this->coupon = $coupon; $this->touch(); return $this; }
     public function getGuestTokenHash(): ?string { return $this->guestTokenHash; }
+    public function getActiveCheckoutOrderId(): ?string { return $this->activeCheckoutOrderId; }
+    public function setActiveCheckoutOrderId(?string $orderId): self { $this->activeCheckoutOrderId = $orderId; $this->touch(); return $this; }
     public function setGuestTokenHash(?string $hash): self { $this->guestTokenHash = $hash; $this->touch(); return $this; }
     public function getExpiresAt(): \DateTimeImmutable { return $this->expiresAt; }
     public function getUpdatedAt(): \DateTimeImmutable { return $this->updatedAt; }
@@ -67,5 +72,6 @@ class ShoppingCart
     public function getItems(): Collection { return $this->items; }
     public function addItem(CartItem $item): self { if (!$this->items->contains($item)) { $this->items->add($item); $item->setCart($this); } return $this; }
     public function removeItem(CartItem $item): self { if ($this->items->removeElement($item)) { $this->touch(); } return $this; }
+    public function clearItems(): self { $this->items->clear(); $this->coupon = null; $this->touch(); return $this; }
     public function touch(): void { $this->updatedAt = new \DateTimeImmutable(); }
 }

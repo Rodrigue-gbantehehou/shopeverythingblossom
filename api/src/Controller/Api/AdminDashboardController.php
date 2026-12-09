@@ -3,8 +3,8 @@
 namespace App\Controller\Api;
 
 use App\Entity\CustomerOrder;
-use App\Entity\InventoryStock;
 use App\Entity\OrderItem;
+use App\Entity\Product;
 use App\Entity\User;
 use App\Service\ApiResponseFactory;
 use Doctrine\ORM\EntityManagerInterface;
@@ -19,7 +19,7 @@ final class AdminDashboardController
 {
     #[Route('', name: 'summary', methods: ['GET'])]
     #[IsGranted('permission.dashboard.read', statusCode: Response::HTTP_FORBIDDEN)]
-    #[OA\Get(path: '/api/v1/admin/dashboard', operationId: 'getAdminDashboard', summary: 'Get aggregate administration metrics', tags: ['Administration'], security: [['Bearer' => []]], responses: [new OA\Response(response: 200, description: 'Order, customer, inventory and sales aggregates')])]
+    #[OA\Get(path: '/api/v1/admin/dashboard', operationId: 'getAdminDashboard', summary: 'Get aggregate administration metrics', tags: ['Administration'], security: [['Bearer' => []]], responses: [new OA\Response(response: 200, description: 'Order and customer aggregates')])]
     public function summary(EntityManagerInterface $em, ApiResponseFactory $responses): JsonResponse
     {
         $orderRepo = $em->getRepository(CustomerOrder::class);
@@ -33,17 +33,16 @@ final class AdminDashboardController
             ->select('i.productId AS productId, i.productName AS productName, SUM(i.quantity) AS quantitySold')
             ->groupBy('i.productId, i.productName')->orderBy('quantitySold', 'DESC')->addOrderBy('i.productName', 'ASC')
             ->setMaxResults(5)->getQuery()->getArrayResult();
-        $zeroAvailable = (int) $em->getRepository(InventoryStock::class)->createQueryBuilder('s')
-            ->select('COUNT(s.id)')->where('s.onHand <= s.reserved')->getQuery()->getSingleScalarResult();
         $customers = (int) $em->getRepository(User::class)->createQueryBuilder('u')
             ->select('COUNT(u.id)')->getQuery()->getSingleScalarResult();
+        $activeProducts = $em->getRepository(Product::class)->countActive();
 
         $response = $responses->success([
             'ordersByStatus' => array_map(static fn (array $row): array => ['status' => $row['status'], 'count' => (int) $row['count']], $ordersByStatus),
             'salesByCurrency' => array_map(static fn (array $row): array => ['currency' => $row['currency'], 'totalMinor' => (int) $row['totalMinor'], 'orderCount' => (int) $row['orderCount']], $salesByCurrency),
             'customerCount' => $customers,
+            'activeProductCount' => $activeProducts,
             'bestSellers' => array_map(static fn (array $row): array => ['productId' => $row['productId'], 'productName' => $row['productName'], 'quantitySold' => (int) $row['quantitySold']], $bestSellers),
-            'zeroAvailableVariantCount' => $zeroAvailable,
         ]);
         $response->headers->set('Cache-Control', 'private, no-store');
 

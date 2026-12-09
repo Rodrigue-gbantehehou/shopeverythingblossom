@@ -42,7 +42,9 @@ export function AuthScreenShell({
 
       <section className={styles.formPanel}>
         <nav className={styles.topBar} aria-label={messages.authEditorialLabel}>
-          <Link className={styles.topBrand} href={`/${locale}`} aria-label={messages.homeLabel}>EVERYTHING BLOSSOM</Link>
+          <Link className={styles.topBrand} href={`/${locale}`} aria-label={messages.homeLabel}>
+            <Image src="/brand/blossom-treasure-cosmetics-20261206.png" alt="" width={689} height={278} />
+          </Link>
           <div className={styles.topActions}>
             <LanguageSwitcher locale={locale} />
             <Link className={styles.homeLink} href={`/${locale}`}>{messages.backHome}</Link>

@@ -56,6 +56,7 @@ final class CartService
                     $userCart = $guestCart;
                     $userCart->setUser($user)->setGuestTokenHash(null);
                 } elseif ($validGuestCart && $userCart !== null) {
+                    $this->assertCheckoutIsNotActive($userCart);
                     $this->mergeGuestCart($guestCart, $userCart);
                     $this->entityManager->remove($guestCart);
                 }
@@ -112,6 +113,7 @@ final class CartService
     {
         $this->entityManager->wrapInTransaction(function () use ($cart, $variantId, $quantity): void {
             $this->entityManager->lock($cart, LockMode::PESSIMISTIC_WRITE);
+            $this->assertCheckoutIsNotActive($cart);
             $variant = $this->variants->findActiveById($variantId);
             if ($variant === null) {
                 throw new CartOperationException('variant_unavailable', 'This product option is not available.', 409);
@@ -142,6 +144,7 @@ final class CartService
     {
         $this->entityManager->wrapInTransaction(function () use ($cart, $variantId, $quantity): void {
             $this->entityManager->lock($cart, LockMode::PESSIMISTIC_WRITE);
+            $this->assertCheckoutIsNotActive($cart);
             $item = $this->findItem($cart, $variantId);
             if ($item === null) {
                 throw new CartOperationException('cart_item_not_found', 'This item is not in the cart.', 404);
@@ -166,6 +169,7 @@ final class CartService
     {
         $this->entityManager->wrapInTransaction(function () use ($cart, $variantId): void {
             $this->entityManager->lock($cart, LockMode::PESSIMISTIC_WRITE);
+            $this->assertCheckoutIsNotActive($cart);
             $item = $this->findItem($cart, $variantId);
             if ($item !== null) {
                 if (count($this->cartItems->findForCart($cart)) <= 1) {
@@ -181,6 +185,7 @@ final class CartService
     {
         $this->entityManager->wrapInTransaction(function () use ($cart, $code): void {
             $this->entityManager->lock($cart, LockMode::PESSIMISTIC_WRITE);
+            $this->assertCheckoutIsNotActive($cart);
             if ($this->cartItems->findForCart($cart) === []) {
                 throw new CartOperationException('cart_empty', 'Add an item before applying a coupon.', 409);
             }
@@ -240,6 +245,7 @@ final class CartService
     {
         $this->entityManager->wrapInTransaction(function () use ($cart): void {
             $this->entityManager->lock($cart, LockMode::PESSIMISTIC_WRITE);
+            $this->assertCheckoutIsNotActive($cart);
             $cart->setCoupon(null)->setExpiresAt($this->expirationFromNow());
         });
     }
@@ -372,12 +378,20 @@ final class CartService
 
     private function applyMarket(ShoppingCart $cart, ?SalesMarket $market): void
     {
+        $this->assertCheckoutIsNotActive($cart);
         $current = $cart->getMarket()?->getId();
         $requested = $market?->getId();
         if ($current !== $requested && $this->cartItems->findForCart($cart) !== []) {
             throw new CartOperationException('cart_market_mismatch', 'Empty the cart before changing its market.', 409);
         }
         $cart->setMarket($market);
+    }
+
+    private function assertCheckoutIsNotActive(ShoppingCart $cart): void
+    {
+        if ($cart->getActiveCheckoutOrderId() !== null) {
+            throw new CartOperationException('checkout_payment_pending', 'The cart is locked while its payment is pending.', 409);
+        }
     }
 
     private function mergeGuestCart(ShoppingCart $guestCart, ShoppingCart $userCart): void

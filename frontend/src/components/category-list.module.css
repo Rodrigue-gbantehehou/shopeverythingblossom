@@ -13,15 +13,15 @@
   min-width: 0;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgb(53 41 43 / 16%);
+  border: 1px solid rgb(78 5 25 / 16%);
   background: var(--ivory-cream);
-  box-shadow: 0 1px 2px rgb(53 41 43 / 5%), 0 8px 22px rgb(53 41 43 / 5%);
+  box-shadow: 0 1px 2px rgb(78 5 25 / 5%), 0 8px 22px rgb(78 5 25 / 5%);
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
 .card:hover {
-  border-color: rgb(53 41 43 / 40%);
-  box-shadow: 0 2px 4px rgb(53 41 43 / 6%), 0 14px 28px rgb(53 41 43 / 8%);
+  border-color: rgb(78 5 25 / 40%);
+  box-shadow: 0 2px 4px rgb(78 5 25 / 6%), 0 14px 28px rgb(78 5 25 / 8%);
   transform: translateY(-2px);
 }
 
@@ -31,9 +31,9 @@
   overflow: hidden;
   aspect-ratio: 1.18;
   place-items: center;
-  border-bottom: 1px solid rgb(53 41 43 / 12%);
+  border-bottom: 1px solid rgb(78 5 25 / 12%);
   padding: clamp(1rem, 2.5vw, 2rem);
-  background: var(--bs-primary-bg-subtle, #fbe6e8);
+  background: var(--bs-primary-bg-subtle, #FFF8F7);
 }
 
 .image { object-fit: contain; }
@@ -41,7 +41,7 @@
 .parent { color: var(--cacao); font-size: var(--font-size-caption, 0.75rem); font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase; }
 .copy h2 { margin: 0; color: var(--cacao); font-family: var(--font-editorial, Georgia, serif); font-size: clamp(1.15rem, 1.6vw, 1.5rem); font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; overflow-wrap: anywhere; }
 .copy p { margin: 0; color: var(--bs-body-color); font-size: var(--font-size-secondary, 0.875rem); line-height: 1.55; }
-.categoryLink { display: flex; min-height: 3.25rem; align-items: center; justify-content: space-between; gap: 1rem; margin-top: auto; padding: 0.8rem 1.1rem; border-top: 1px solid rgb(53 41 43 / 12%); color: var(--cacao); font-size: var(--font-size-secondary, 0.875rem); font-weight: 650; transition: background-color 150ms ease, color 150ms ease; }
+.categoryLink { display: flex; min-height: 3.25rem; align-items: center; justify-content: space-between; gap: 1rem; margin-top: auto; padding: 0.8rem 1.1rem; border-top: 1px solid rgb(78 5 25 / 12%); color: var(--cacao); font-size: var(--font-size-secondary, 0.875rem); font-weight: 650; transition: background-color 150ms ease, color 150ms ease; }
 .categoryLink span { font-size: 1.1rem; line-height: 1; }
 .categoryLink:hover { background: var(--cacao); color: var(--ivory-cream); }
 .categoryLink:focus-visible { position: relative; outline: 2px solid var(--cacao); outline-offset: -3px; }

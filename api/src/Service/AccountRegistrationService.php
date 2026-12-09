@@ -59,6 +59,13 @@ final readonly class AccountRegistrationService
         }
     }
 
+    public function requestPendingEmailVerification(User $user, string $locale): void
+    {
+        if ($user->isActive() && $user->getPendingEmail() !== null) {
+            $this->issueAndSend($user, $locale, $user->getPendingEmail());
+        }
+    }
+
     public function confirm(string $token): bool
     {
         $tokenHash = hash('sha256', $token);
@@ -75,6 +82,17 @@ final readonly class AccountRegistrationService
                 return false;
             }
 
+            $pendingEmail = $user->getPendingEmail();
+            if ($pendingEmail !== null) {
+                $existing = $this->users->findOneBy(['email' => $pendingEmail]);
+                if ($existing !== null && $existing->getId() !== $user->getId()) {
+                    $user->setPendingEmail(null)->clearEmailVerification();
+                    $this->entityManager->flush();
+                    return false;
+                }
+                $user->setEmail($pendingEmail)->setPendingEmail(null);
+            }
+
             $user->setEmailVerifiedAt($now)->clearEmailVerification();
             $this->entityManager->flush();
 
@@ -82,7 +100,7 @@ final readonly class AccountRegistrationService
         });
     }
 
-    private function issueAndSend(User $user, string $locale): void
+    private function issueAndSend(User $user, string $locale, ?string $recipient = null): void
     {
         $token = bin2hex(random_bytes(32));
         $tokenHash = hash('sha256', $token);
@@ -97,7 +115,7 @@ final readonly class AccountRegistrationService
         );
 
         try {
-            $this->emailSender->send($user, $locale, $verificationUrl, $locale === 'fr' ? '1 heure' : '1 hour');
+            $this->emailSender->send($user, $locale, $verificationUrl, $locale === 'fr' ? '1 heure' : '1 hour', $recipient);
         } catch (\Throwable $exception) {
             if ($user->getEmailVerificationTokenHash() !== null && hash_equals($tokenHash, $user->getEmailVerificationTokenHash())) {
                 $user->clearEmailVerification();

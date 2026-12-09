@@ -5,8 +5,8 @@
   gap: clamp(0.7rem, 2vw, 1.4rem);
   margin-top: 3rem;
   padding-top: 1.6rem;
-  border-top: 1px solid #35292B;
-  color: #35292B;
+  border-top: 1px solid #4E0519;
+  color: #4E0519;
   font-size: 0.75rem;
 }
 
@@ -15,9 +15,9 @@
 .pagination [aria-disabled="true"] { cursor: default; text-decoration: none; }
 .pageNumbers { display: flex; align-items: center; gap: 0.35rem; }
 .pageNumbers a,
-.pageNumbers span { display: grid; width: 2.65rem; height: 2.65rem; place-items: center; border: 1px solid #35292B; border-radius: 50%; color: #35292B; text-decoration: none; }
+.pageNumbers span { display: grid; width: 2.65rem; height: 2.65rem; place-items: center; border: 1px solid #4E0519; border-radius: 50%; color: #4E0519; text-decoration: none; }
 .pageNumbers a:hover { background: #F8F5F1; }
-.pageNumbers [aria-current="page"] { border-color: #EE9FA8; background: #EE9FA8; color: #FFF8F7; font-weight: 700; }
+.pageNumbers [aria-current="page"] { border-color: #82032B; background: #82032B; color: #FFF8F7; font-weight: 700; }
 
 @media (max-width: 480px) {
   .pagination { gap: 0.45rem; font-size: 0.68rem; }

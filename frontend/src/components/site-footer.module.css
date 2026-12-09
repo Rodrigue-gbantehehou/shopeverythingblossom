@@ -9,24 +9,31 @@
 .siteFooter a:focus-visible { outline-color: var(--bs-light); }
 .container { width: min(100% - 2.5rem, 82rem); margin-inline: auto; }
 .footerHeadInner { display: flex; min-height: 7rem; align-items: center; justify-content: space-between; gap: 1.5rem; padding-block: 1.7rem 1.35rem; border-bottom: 1px solid var(--c-line); }
-.footerWordmark { display: inline-block; color: var(--cacao); font-family: var(--font-editorial); font-size: 1.05rem; font-weight: 600; letter-spacing: 0.12em; line-height: 1.2; }
+.footerWordmark { display: block; width: clamp(9rem, 22vw, 14rem); flex: 0 0 auto; }
+.footerWordmark img { display: block; width: 100%; height: auto; }
 .footerActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem 1rem; }
 .outlineButton,
 .lightButton { display: inline-flex; min-height: 3rem; align-items: center; justify-content: center; padding: 0.7rem 1.2rem; border: 1px solid var(--cacao); border-radius: 0; color: var(--cacao); font-size: 0.78rem; font-weight: 600; transition: background-color 160ms ease, color 160ms ease; }
 .outlineButton:hover { background: var(--cacao); color: var(--ivory-cream); }
-.lightButton { border-color: var(--bs-primary); background: var(--bs-primary); color: var(--cacao); }
+.lightButton { border-color: var(--bs-primary); background: var(--bs-primary); color: var(--ivory-cream); }
 .lightButton:hover { border-color: var(--cacao); background: var(--cacao); color: var(--ivory-cream); }
 .footerTop { padding: 4.35rem 0 1.8rem; }
 .footerColumns { display: grid; grid-template-columns: minmax(14rem, 0.85fr) minmax(0, 2.8fr); gap: clamp(2rem, 5vw, 5.5rem); }
 .footerTitle { position: relative; margin: 0 0 1.25rem; color: var(--cacao); font-size: 1.15rem; font-weight: 600; line-height: 1.25; }
 .updatesWidget > p { margin: 0 0 1rem; font-size: 0.88rem; line-height: 1.7; }
 .unavailableNote { color: var(--bs-body-color); font-size: 0.78rem !important; }
+.departmentLinks { margin-bottom: 2.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--c-line); }
+.departmentLinks .footerTitle { margin-bottom: .8rem; }
+.departmentLinks ul { display: flex; flex-wrap: wrap; gap: .7rem 1.2rem; margin: 0; padding: 0; list-style: none; }
+.departmentLinks a { display: inline-flex; padding-block: .2rem; color: var(--bs-body-color); font-size: .82rem; line-height: 1.5; }
+.departmentLinks a:hover { color: #82032B; text-decoration: underline; text-underline-offset: .2rem; }
+.departmentLinks a:focus-visible { outline: 2px solid var(--cacao); outline-offset: 3px; }
 .linkColumns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem 1.35rem; }
 .linkGroup { min-width: 0; }
 .linkGroup .footerTitle { margin-bottom: 1rem; font-size: 1rem; }
 .linkGroup ul { display: grid; gap: 0.78rem; margin: 0; padding: 0; list-style: none; }
 .linkGroup li a { display: inline-flex; color: var(--bs-body-color); font-size: 0.8rem; line-height: 1.5; transition: color 150ms ease, transform 150ms ease; }
-.linkGroup li a:hover { color: #87464E; transform: translateX(0.2rem); }
+.linkGroup li a:hover { color: #82032B; transform: translateX(0.2rem); }
 .linkGroup li a span { position: relative; }
 .linkGroup li a span::after { position: absolute; right: 0; bottom: -0.1rem; left: 0; height: 1px; background: currentColor; content: ""; transform: scaleX(0); transform-origin: left; transition: transform 150ms ease; }
 .linkGroup li a:hover span::after { transform: scaleX(1); }
@@ -36,7 +43,7 @@
 .middleIntro p { margin: 0; font-size: 0.78rem; line-height: 1.6; }
 .discoveryCard { display: grid; grid-template-columns: 2.8rem minmax(0, 1fr) 1.25rem; align-items: center; gap: 0.7rem; min-width: 0; padding: 0.7rem 0.65rem; border-radius: 0; color: var(--bs-secondary); transition: background-color 160ms ease; }
 .discoveryCard:hover { background: var(--bs-light); }
-.cardIcon { display: grid; width: 2.7rem; height: 2.7rem; place-items: center; border-radius: 0; background: var(--bs-primary); color: var(--cacao); }
+.cardIcon { display: grid; width: 2.7rem; height: 2.7rem; place-items: center; border-radius: 0; background: var(--bs-primary); color: var(--ivory-cream); }
 .cardIcon svg { width: 1.35rem; height: 1.35rem; }
 .discoveryCard > span:nth-child(2) { display: grid; gap: 0.18rem; min-width: 0; }
 .discoveryCard strong { overflow-wrap: anywhere; font-size: 0.77rem; font-weight: 600; }
@@ -46,7 +53,7 @@
 .footerBottomInner p { margin: 0; font-size: 0.76rem; }
 .footerUtilityActions { display: flex; align-items: center; gap: 1.25rem; }
 .footerUtilityActions button { border: 0; border-bottom: 1px solid currentColor; padding: .25rem 0; background: transparent; color: var(--cacao); font: inherit; font-size: .72rem; text-underline-offset: .2rem; cursor: pointer; }
-.footerUtilityActions button:hover { color: #87464E; }
+.footerUtilityActions button:hover { color: #82032B; }
 .footerUtilityActions button:focus-visible { outline: 2px solid var(--cacao); outline-offset: 3px; }
 .footerBottomInner :global(.language-switcher) { color: var(--cacao); }
 .footerBottomInner :global(.language-switcher a[aria-current="page"]) { text-decoration-color: var(--bs-primary); }

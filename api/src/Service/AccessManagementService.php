@@ -70,6 +70,48 @@ final class AccessManagementService
         ];
     }
 
+    /** @return array{items: list<array<string, mixed>>, total: int} */
+    public function listTeamMembers(int $page, int $size): array
+    {
+        $users = $this->users->findTeamPage($page, $size);
+
+        return [
+            'items' => array_map(static fn (User $user): array => [
+                'id' => $user->getId(),
+                'email' => $user->getEmail(),
+                'active' => $user->isActive(),
+                'roles' => array_map(static fn (Role $role): array => [
+                    'id' => $role->getId(),
+                    'code' => $role->getCode(),
+                    'name' => $role->getName(),
+                    'active' => $role->isActive(),
+                ], $user->getAssignedRoles()->toArray()),
+            ], $users),
+            'total' => $this->users->countTeamMembers(),
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    public function getTeamMember(string $userId): ?array
+    {
+        $user = $this->users->findWithRolesById($userId);
+        if ($user === null || $user->getAssignedRoles()->isEmpty()) {
+            return null;
+        }
+
+        return [
+            'id' => $user->getId(),
+            'email' => $user->getEmail(),
+            'active' => $user->isActive(),
+            'roles' => array_map(static fn (Role $role): array => [
+                'id' => $role->getId(),
+                'code' => $role->getCode(),
+                'name' => $role->getName(),
+                'active' => $role->isActive(),
+            ], $user->getAssignedRoles()->toArray()),
+        ];
+    }
+
     /** @return array<string, mixed>|null */
     public function getRole(string $id): ?array
     {
@@ -142,6 +184,21 @@ final class AccessManagementService
                 'code' => $role->getCode(),
                 'name' => $role->getName(),
             ], $roles),
+        ];
+    }
+
+    /** @return array{id: string, email: string, roles: list<string>}|null */
+    public function findUserRoleAssignmentByEmail(string $email): ?array
+    {
+        $user = $this->users->findWithRolesByEmail($email);
+        if ($user === null) {
+            return null;
+        }
+
+        return [
+            'id' => $user->getId(),
+            'email' => $user->getEmail(),
+            'roles' => array_map(static fn (Role $role): string => $role->getId(), $user->getAssignedRoles()->toArray()),
         ];
     }
 

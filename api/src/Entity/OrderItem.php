@@ -45,6 +45,9 @@ class OrderItem
     #[ORM\Column(length: 3)]
     private string $currency;
 
+    #[ORM\Column(options: ['default' => 0])]
+    private int $reservedQuantity = 0;
+
     /** @param array<string, scalar|null> $variantOptions */
     public function __construct(string $productName, string $sku, int $unitPriceMinor, int $quantity, string $currency, ?string $productId = null, ?string $variantId = null, array $variantOptions = [], ?string $variantLabel = null)
     {
@@ -74,4 +77,6 @@ class OrderItem
     public function getQuantity(): int { return $this->quantity; }
     public function getLineTotalMinor(): int { return $this->lineTotalMinor; }
     public function getCurrency(): string { return $this->currency; }
+    public function getReservedQuantity(): int { return $this->reservedQuantity; }
+    public function setReservedQuantity(int $quantity): self { $this->reservedQuantity = max(0, $quantity); return $this; }
 }

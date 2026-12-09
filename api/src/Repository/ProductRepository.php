@@ -64,9 +64,14 @@ final class ProductRepository extends ServiceEntityRepository
                 ->setParameter('searchTerm', '%' . mb_strtolower($filters['q']) . '%');
         }
         if (($filters['category'] ?? '') !== '') {
-            $query->innerJoin('product.categories', 'filterCategory')
-                ->andWhere('filterCategory.id = :categoryId')
-                ->setParameter('categoryId', $filters['category']);
+            $categoryIds = $this->descendantCategoryIds($filters['category']);
+            if ($categoryIds === []) {
+                $query->andWhere('1 = 0');
+            } else {
+                $query->innerJoin('product.categories', 'filterCategory')
+                    ->andWhere('filterCategory.id IN (:categoryIds)')
+                    ->setParameter('categoryIds', $categoryIds);
+            }
         }
         if (($filters['brand'] ?? '') !== '') {
             $query->andWhere('LOWER(product.brand) = :brand')
@@ -91,6 +96,24 @@ final class ProductRepository extends ServiceEntityRepository
         }
 
         return $query;
+    }
+
+    /** @return list<string> */
+    private function descendantCategoryIds(string $categoryId): array
+    {
+        $rows = $this->getEntityManager()->getConnection()->executeQuery(
+            'WITH RECURSIVE category_tree (id) AS (
+                SELECT id FROM category WHERE id = :categoryId AND active = 1
+                UNION ALL
+                SELECT child.id FROM category child
+                INNER JOIN category_tree parent ON child.parent_id = parent.id
+                WHERE child.active = 1
+            )
+            SELECT id FROM category_tree',
+            ['categoryId' => $categoryId],
+        )->fetchFirstColumn();
+
+        return array_map('strval', $rows);
     }
 
     public function findActiveById(string $id): ?Product
@@ -121,6 +144,11 @@ final class ProductRepository extends ServiceEntityRepository
     public function findBySlug(string $slug): ?Product
     {
         return $this->findOneBy(['slug' => $slug]);
+    }
+
+    public function findByBarcode(string $barcode): ?Product
+    {
+        return $this->findOneBy(['barcode' => $barcode]);
     }
 
     public function findForAdministration(string $id): ?Product

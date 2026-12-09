@@ -19,6 +19,16 @@ final class CommerceSettingsService
         private readonly PaymentProviderRegistry $providers,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:COMMERCE_SETTINGS_ENCRYPTION_KEY)%')]
         private readonly string $encryptionKey,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:KKIAPAY_PUBLIC_KEY)%')]
+        private readonly string $kkiapayPublicKey,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:KKIAPAY_PRIVATE_KEY)%')]
+        private readonly string $kkiapayPrivateKey,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:KKIAPAY_SECRET_KEY)%')]
+        private readonly string $kkiapaySecretKey,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:KKIAPAY_WEBHOOK_SECRET)%')]
+        private readonly string $kkiapayWebhookSecret,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(bool:KKIAPAY_SANDBOX)%')]
+        private readonly bool $kkiapaySandbox,
     ) {
     }
 
@@ -32,13 +42,22 @@ final class CommerceSettingsService
             $entry = is_array($stored['providers'][$provider] ?? null) ? $stored['providers'][$provider] : [];
             $fields = is_array($entry['fields'] ?? null) ? $entry['fields'] : [];
             $encrypted = is_array($credentials[$provider] ?? null) ? $credentials[$provider] : [];
-            $providerSettings = ['enabled' => (bool) ($entry['enabled'] ?? false)];
+            $environmentConfigured = $provider === 'kkiapay'
+                && $this->kkiapayPublicKey !== ''
+                && $this->kkiapayPrivateKey !== ''
+                && $this->kkiapaySecretKey !== ''
+                && $this->kkiapayWebhookSecret !== '';
+            // Supplying the complete server-side credential set is an explicit opt-in to this provider.
+            // Environment credentials opt in only when no explicit admin preference exists.
+            // An owner who disables a provider in the admin must not have it silently re-enabled.
+            $providerSettings = ['enabled' => array_key_exists('enabled', $entry) ? (bool) $entry['enabled'] : $environmentConfigured];
             foreach ($this->providers->get($provider)?->configurationFields() ?? [] as $field) {
                 if ($field['secret']) {
                     $configuredKey = $field['configuredKey'] ?? ($field['key'] . 'Configured');
-                    $providerSettings[$configuredKey] = $this->canDecrypt() && isset($encrypted[$field['key']]);
+                    $providerSettings[$configuredKey] = $this->environmentCredential('kkiapay', $field['key']) !== '' || ($this->canDecrypt() && isset($encrypted[$field['key']]));
                 } else {
-                    $providerSettings[$field['key']] = $fields[$field['key']] ?? '';
+                    $default = $provider === 'kkiapay' ? match ($field['key']) { 'publicKey' => $this->kkiapayPublicKey, 'sandbox' => $this->kkiapaySandbox, default => null } : null;
+                    $providerSettings[$field['key']] = $fields[$field['key']] ?? ($default ?? ($field['default'] ?? ($field['type'] === 'checkbox' ? false : '')));
                 }
             }
             $providers[$provider] = $providerSettings;
@@ -165,9 +184,14 @@ final class CommerceSettingsService
                     if (isset($incoming[$fieldId]) && $incoming[$fieldId] !== '') {
                         $secrets[$fieldId] = $this->encrypt($incoming[$fieldId]);
                     }
-                } elseif (isset($incoming[$fieldId])) {
-                    if (!is_string($incoming[$fieldId]) || mb_strlen($incoming[$fieldId]) > 2000) throw new \InvalidArgumentException(sprintf('Provider field "%s" is invalid.', $fieldId));
-                    $settings['providers'][$provider]['fields'][$fieldId] = trim($incoming[$fieldId]);
+                } elseif (array_key_exists($fieldId, $incoming)) {
+                    if ($field['type'] === 'checkbox') {
+                        if (!is_bool($incoming[$fieldId])) throw new \InvalidArgumentException(sprintf('Provider field "%s" must be a boolean.', $fieldId));
+                        $settings['providers'][$provider]['fields'][$fieldId] = $incoming[$fieldId];
+                    } else {
+                        if (!is_string($incoming[$fieldId]) || mb_strlen($incoming[$fieldId]) > 2000) throw new \InvalidArgumentException(sprintf('Provider field "%s" is invalid.', $fieldId));
+                        $settings['providers'][$provider]['fields'][$fieldId] = trim($incoming[$fieldId]);
+                    }
                 }
             }
             $credentials[$provider] = $secrets;
@@ -191,7 +215,12 @@ final class CommerceSettingsService
             $credentials = $this->credentialsForProvider($provider);
             $requiredConfigured = $adapter !== null && array_filter($adapter->configurationFields(), static fn (array $field): bool => $field['required'] && !isset($credentials[$field['key']])) === [];
             if ($adapter !== null && $requiredConfigured && $adapter->supportsVerifiedCheckout() && $entry['enabled']) {
-                $options[] = ['code' => $provider, 'publicKey' => $entry['publicKey'] ?? ''];
+                $options[] = [
+                    'code' => $provider,
+                    'publicKey' => $credentials['publicKey'] ?? '',
+                    'sandbox' => ($credentials['sandbox'] ?? '0') === '1',
+                    'currencies' => $adapter->supportedCurrencies(),
+                ];
             }
         }
         return $options;
@@ -204,19 +233,27 @@ final class CommerceSettingsService
     public function credentialsForProvider(string $provider): array
     {
         $adapter = $this->providers->get($provider);
-        if ($adapter === null || !$this->canDecrypt()) return [];
+        if ($adapter === null) return [];
         $all = $this->read(self::CREDENTIALS_KEY);
         $stored = is_array($all[$provider] ?? null) ? $all[$provider] : [];
         $plain = [];
         foreach ($adapter->configurationFields() as $field) {
-            if ($field['secret'] && isset($stored[$field['key']])) {
+            $environmentValue = $this->environmentCredential($provider, $field['key']);
+            if ($environmentValue !== '') {
+                $plain[$field['key']] = $environmentValue;
+                continue;
+            }
+            if ($field['secret'] && $this->canDecrypt() && isset($stored[$field['key']])) {
                 $plain[$field['key']] = $this->decrypt((string) $stored[$field['key']]);
             }
         }
         $settings = $this->read(self::SETTINGS_KEY);
         $publicFields = $settings['providers'][$provider]['fields'] ?? [];
         foreach ($adapter->configurationFields() as $field) {
+            if (array_key_exists($field['key'], $plain)) continue;
             if (!$field['secret'] && isset($publicFields[$field['key']])) $plain[$field['key']] = (string) $publicFields[$field['key']];
+            elseif (!$field['secret'] && $provider === 'kkiapay' && $field['key'] === 'publicKey' && $this->kkiapayPublicKey !== '') $plain[$field['key']] = $this->kkiapayPublicKey;
+            elseif (!$field['secret'] && $provider === 'kkiapay' && $field['key'] === 'sandbox') $plain[$field['key']] = $this->kkiapaySandbox ? '1' : '0';
         }
         return $plain;
     }
@@ -225,17 +262,24 @@ final class CommerceSettingsService
     public function checkoutBlockers(?string $marketId = null): array
     {
         $settings = $this->adminSettings();
-        $activeMethods = array_filter($settings['shipping']['methods'], static fn (array $method): bool => ($method['active'] ?? false) === true);
         $blockers = [];
         if ($settings['checkoutEnabled'] !== true) $blockers[] = 'checkout_disabled_by_owner';
-        if ($activeMethods === []) $blockers[] = 'shipping_methods_missing';
-        elseif (array_filter($activeMethods, static fn (array $method): bool => (($method['pricing'] ?? null) === 'flat_rate' && (!isset($method['amountMinor'], $method['currency']) || $method['amountMinor'] < 0)) || !isset($method['marketIds']) || $method['marketIds'] === []) !== []) $blockers[] = 'shipping_configuration_incomplete';
-        elseif ($marketId !== null && count(array_filter($activeMethods, static fn (array $method): bool => in_array(strtolower($marketId), $method['marketIds'], true))) === 0) $blockers[] = 'shipping_method_unavailable_for_market';
-        elseif ($marketId !== null && count(array_filter($activeMethods, static fn (array $method): bool => in_array(strtolower($marketId), $method['marketIds'], true))) > 1) $blockers[] = 'shipping_method_selection_required';
-        elseif ($marketId === null) $blockers[] = 'checkout_market_required';
-        if ($this->publicPaymentOptions() === []) $blockers[] = 'payment_provider_credentials_missing';
-        // Kept closed until a verified provider adapter and idempotent webhook handler are registered.
-        $blockers[] = 'server_side_payment_verification_missing';
+        $options = $this->publicPaymentOptions();
+        if ($options === []) {
+            $kkiapaySettings = $settings['providers']['kkiapay'] ?? [];
+            $kkiapay = $this->providers->gateway('kkiapay');
+            $credentials = $this->credentialsForProvider('kkiapay');
+            $missing = $kkiapay === null ? [] : array_values(array_map(
+                static fn (array $field): string => $field['key'],
+                array_filter($kkiapay->configurationFields(), static fn (array $field): bool => $field['required'] && !isset($credentials[$field['key']]))
+            ));
+            if (($kkiapaySettings['enabled'] ?? false) === true && $missing === ['webhookSecret']) $blockers[] = 'payment_provider_webhook_secret_missing';
+            else $blockers[] = 'payment_provider_credentials_missing';
+        }
+        elseif ($marketId !== null) {
+            $market = $this->markets->find(strtolower($marketId));
+            if ($market instanceof SalesMarket && count(array_filter($options, static fn (array $option): bool => in_array($market->getCurrency(), $option['currencies'], true))) === 0) $blockers[] = 'payment_currency_unsupported';
+        }
         return $blockers;
     }
 
@@ -243,40 +287,29 @@ final class CommerceSettingsService
     public function publicCheckoutSettings(): array
     {
         $settings = $this->adminSettings();
-        $methods = array_values(array_map(static fn (array $method): array => [
-            'code' => $method['code'],
-            'nameEn' => $method['nameEn'],
-            'nameFr' => $method['nameFr'],
-            'marketIds' => $method['marketIds'],
-            'pricing' => $method['pricing'],
-            'currency' => $method['currency'],
-            'amountMinor' => $method['amountMinor'],
-            'deliveryEstimateEn' => $method['deliveryEstimateEn'] ?? null,
-            'deliveryEstimateFr' => $method['deliveryEstimateFr'] ?? null,
-        ], array_filter($settings['shipping']['methods'], static fn (array $method): bool => ($method['active'] ?? false) === true)));
         $options = $this->publicPaymentOptions();
+        $configurationBlockers = $this->checkoutBlockers();
         return [
             'checkoutEnabled' => $settings['checkoutEnabled'],
-            'available' => false,
-            'shipping' => ['methods' => $methods],
-            'paymentMethods' => array_map(static fn (array $item): array => ['code' => $item['code'], 'publicKey' => $item['publicKey']], $options),
+            'available' => $configurationBlockers === [],
+            // Delivery is arranged with the customer after the order; legacy rates are never offered or charged at checkout.
+            'shipping' => ['methods' => []],
+            'paymentMethods' => array_map(static fn (array $item): array => ['code' => $item['code'], 'publicKey' => $item['publicKey'], 'sandbox' => $item['sandbox'], 'currencies' => $item['currencies']], $options),
             'policies' => $settings['policies'],
-            'blockers' => $this->checkoutBlockers(),
+            'blockers' => $configurationBlockers,
         ];
     }
 
     /** @return array{configured: bool, pricing: string, amountMinor: ?int, currency: ?string, methods: list<array<string, mixed>>} */
-    public function shippingQuote(?string $marketId): array
+    public function shippingQuote(): array
     {
-        $market = $marketId === null ? null : $this->markets->find(strtolower($marketId));
-        $methods = $market instanceof SalesMarket ? array_values(array_filter($this->publicCheckoutSettings()['shipping']['methods'], static fn (array $method): bool => in_array($market->getId(), $method['marketIds'], true))) : [];
-        $single = count($methods) === 1 ? $methods[0] : null;
         return [
-            'configured' => $single !== null,
-            'pricing' => $single['pricing'] ?? 'flat_rate',
-            'amountMinor' => $single['amountMinor'] ?? null,
-            'currency' => ($single['pricing'] ?? null) === 'free' ? ($market instanceof SalesMarket ? $market->getCurrency() : null) : ($single['currency'] ?? null),
-            'methods' => $methods,
+            'configured' => false,
+            'pricing' => 'flat_rate',
+            'amountMinor' => null,
+            'currency' => null,
+            'selectedCode' => null,
+            'methods' => [],
         ];
     }
 
@@ -313,6 +346,19 @@ final class CommerceSettingsService
     {
         $key = base64_decode($this->encryptionKey, true);
         return is_string($key) && strlen($key) === 32 && function_exists('openssl_encrypt');
+    }
+
+    private function environmentCredential(string $provider, string $field): string
+    {
+        if ($provider !== 'kkiapay') return '';
+        return match ($field) {
+            'publicKey' => $this->kkiapayPublicKey,
+            'privateKey' => $this->kkiapayPrivateKey,
+            'secretKey' => $this->kkiapaySecretKey,
+            'webhookSecret' => $this->kkiapayWebhookSecret,
+            'sandbox' => $this->kkiapaySandbox ? '1' : '0',
+            default => '',
+        };
     }
 
     private function encrypt(string $plaintext): string

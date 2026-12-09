@@ -1,14 +1,14 @@
 # Choix des moyens de paiement et règle de livraison
 
 - Date : 2026-12-02
-- Statut : choix produit confirmé ; intégration et paramètres opérationnels en attente
+- Statut : choix produit confirmé ; règle de livraison tarifée remplacée le 2026-12-06 par [`2026-12-05-livraison-organisee-apres-commande.md`](2026-12-05-livraison-organisee-apres-commande.md)
 - Motif : cadrer le checkout sans inventer de frais, délais ou accès marchand.
 
 ## Choix confirmé
 
-- Le checkout devra proposer Flutterwave et Kkiapay à tous les marchés activés.
+- Le choix initial Flutterwave et Kkiapay pour tous les marchés est historique ; le statut actuel du fournisseur est décrit dans `docs/project-status.md`.
 - Le propriétaire indique qu'une commande est livrée après confirmation du paiement.
-- Une même règle de livraison doit s'appliquer partout ; le tarif exact et le délai ne sont pas encore fournis.
+- La livraison et son montant sont convenus directement avec le client après la commande ; aucun tarif n'est ajouté au paiement en ligne selon la décision du 2026-12-06.
 
 ## Conséquences
 

@@ -10,11 +10,11 @@ final readonly class AccountVerificationEmailSender
     {
     }
 
-    public function send(User $user, string $locale, string $verificationUrl, string $expiresIn): void
+    public function send(User $user, string $locale, string $verificationUrl, string $expiresIn, ?string $recipient = null): void
     {
         $isFrench = $locale === 'fr';
         $this->emails->send(
-            $user->getEmail(),
+            $recipient ?? $user->getEmail(),
             $isFrench ? 'Confirmez votre adresse e-mail — Everything Blossom' : 'Verify your email — Everything Blossom',
             sprintf('emails/account-verification.%s.html.twig', $isFrench ? 'fr' : 'en'),
             $locale,

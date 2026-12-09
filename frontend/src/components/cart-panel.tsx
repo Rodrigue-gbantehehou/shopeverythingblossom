@@ -164,7 +164,7 @@ export function CartPanel({ locale }: { locale: Locale }) {
                     ))}
                   </div>
                   <div className={styles.drawerActions}>
-                    <Link className={styles.checkoutButton} href={`/${locale}/checkout`}>{messages.checkout}</Link>
+                    <a className={styles.checkoutButton} href={`/${locale}/checkout`}>{messages.checkout}</a>
                     <Link className={styles.viewCartButton} href={`/${locale}/cart`}>{messages.viewCart}</Link>
                     <p>{messages.checkoutUnavailable}</p>
                   </div>

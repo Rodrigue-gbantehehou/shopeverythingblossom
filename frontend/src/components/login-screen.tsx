@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { getMessages, type Locale } from "@/lib/i18n";
 import { ApiRequestError, useSession } from "@/lib/session";
 import { AuthScreenShell } from "@/components/auth-screen-shell";
+import { PasswordVisibilityInput } from "@/components/password-visibility-input";
 import styles from "@/components/auth-screen.module.css";
 
 export function LoginScreen({ locale }: { locale: Locale }) {
@@ -47,10 +48,10 @@ export function LoginScreen({ locale }: { locale: Locale }) {
           {messages.email}
           <input id="login-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         </label>
-        <label className={styles.field} htmlFor="login-password">
-          {messages.password}
-          <input id="login-password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
-        </label>
+        <div className={styles.field}>
+          <label htmlFor="login-password">{messages.password}</label>
+          <PasswordVisibilityInput id="login-password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} showLabel={messages.showPassword} hideLabel={messages.hidePassword} />
+        </div>
         {error && <p className={styles.status} role="alert">{error}</p>}
         <button className={styles.submit} type="submit" disabled={busy || isRestoring}>
           {busy || isRestoring ? messages.loading : messages.signIn}

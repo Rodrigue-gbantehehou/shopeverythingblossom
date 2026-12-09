@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import Script from "next/script";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { formatPrice, resolveProductImage } from "@/lib/catalog";
 import { useCart, type Cart } from "@/lib/cart";
 import { getMessages, type Locale } from "@/lib/i18n";
@@ -15,7 +16,8 @@ type CheckoutQuote = {
   checkout: {
     available: boolean;
     itemsValid: boolean;
-    shipping: { configured: boolean; pricing: string; amountMinor: number | null; currency: string | null };
+    shipping: { configured: boolean; pricing: string; amountMinor: number | null; currency: string | null; selectedCode: string | null; methods: { code: string; nameEn: string; nameFr: string; pricing: "flat_rate" | "free"; amountMinor: number | null; currency: string | null; deliveryEstimateEn?: string | null; deliveryEstimateFr?: string | null }[] };
+    paymentMethods?: { code: string; publicKey: string; sandbox: boolean; currencies: string[] }[];
     payableTotals: { currency: string; amountMinor: number }[] | null;
     blockers: string[];
   };
@@ -35,6 +37,17 @@ type Address = {
 };
 type AddressDraft = Omit<Address, "id" | "defaultShipping">;
 type Profile = { email: string };
+type KkiapayWidgetOptions = { amount: number; key: string; partnerId: string; data: string; email: string; callback: string; position: string; sandbox: boolean };
+type PaymentIntent = { orderId: string; orderNumber: string; paymentId: string; statusToken: string; provider: string; mode: string; clientPayload: KkiapayWidgetOptions };
+type ActivePayment = { orderId: string; paymentId: string; statusToken: string };
+
+declare global {
+  interface Window {
+    openKkiapayWidget?: (options: KkiapayWidgetOptions) => void;
+    addSuccessListener?: (listener: (response: unknown) => void) => void;
+    addFailedListener?: (listener: (response: unknown) => void) => void;
+  }
+}
 
 const emptyAddress: AddressDraft = {
   label: "", recipientName: "", phone: "", countryCode: "", city: "", region: "",
@@ -55,6 +68,14 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
   const [useNewAddress, setUseNewAddress] = useState(false);
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState<AddressDraft>(emptyAddress);
+  const [paymentProvider, setPaymentProvider] = useState("kkiapay");
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+  const [paymentNotice, setPaymentNotice] = useState("");
+  const [paymentVerificationPending, setPaymentVerificationPending] = useState(false);
+  const [kkiapayReady, setKkiapayReady] = useState(false);
+  const [activePayment, setActivePayment] = useState<ActivePayment | null>(null);
+  const idempotencyKey = useRef<string | null>(null);
 
   const loadQuote = useCallback(async () => {
     setQuoteLoading(true);
@@ -68,6 +89,72 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
   }, [locale, request]);
 
   useEffect(() => { void loadQuote(); }, [loadQuote]);
+
+  useEffect(() => {
+    const paymentMethods = quote?.checkout.paymentMethods ?? [];
+    if (!paymentMethods.some((method) => method.code === paymentProvider)) {
+      setPaymentProvider(paymentMethods[0]?.code ?? "");
+    }
+  }, [paymentProvider, quote]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("payment") === "verification_pending") {
+      setPaymentVerificationPending(true);
+      const orderId = url.searchParams.get("orderId");
+      const paymentId = url.searchParams.get("paymentId");
+      if (orderId && paymentId) {
+        try {
+          const stored = sessionStorage.getItem(`blossom-payment:${paymentId}`);
+          const access = stored ? JSON.parse(stored) as ActivePayment : null;
+          if (access?.orderId === orderId && access.paymentId === paymentId && access.statusToken) setActivePayment(access);
+        } catch { /* The order status remains pending if this browser session lost its checkout token. */ }
+      }
+      void loadQuote();
+    }
+  }, [loadQuote]);
+
+  useEffect(() => {
+    if (!activePayment) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    const checkStatus = async () => {
+      try {
+        const status = await request<{ orderNumber: string; orderStatus: string; paymentStatus: string }>(
+          `/api/v1/checkout/payment-status/${encodeURIComponent(activePayment.orderId)}/${encodeURIComponent(activePayment.paymentId)}`,
+          { headers: { "X-Order-Access-Token": activePayment.statusToken } },
+        );
+        if (!active) return;
+        if (status.paymentStatus === "paid") {
+          setPaymentVerificationPending(false);
+          setPaymentNotice(status.orderStatus === "paid_stock_review" ? m.checkoutPaymentStockReview : m.checkoutPaymentConfirmed);
+          sessionStorage.removeItem(`blossom-payment:${activePayment.paymentId}`);
+          window.history.replaceState({}, document.title, window.location.pathname);
+          setActivePayment(null);
+          void refresh().catch(() => undefined);
+          void loadQuote();
+          return;
+        }
+        if (status.paymentStatus === "failed" || status.paymentStatus === "expired") {
+          setPaymentVerificationPending(false);
+          setPaymentError(status.paymentStatus === "failed" ? m.checkoutPaymentFailed : m.checkoutPaymentExpired);
+          sessionStorage.removeItem(`blossom-payment:${activePayment.paymentId}`);
+          window.history.replaceState({}, document.title, window.location.pathname);
+          idempotencyKey.current = null;
+          setActivePayment(null);
+          void refresh().catch(() => undefined);
+          void loadQuote();
+          return;
+        }
+      } catch { /* A transient polling error must not decide payment state. */ }
+      attempts++;
+      if (active && attempts < 60) timer = setTimeout(checkStatus, 2500);
+    };
+    void checkStatus();
+    return () => { active = false; if (timer) clearTimeout(timer); };
+  }, [activePayment, loadQuote, m.checkoutPaymentConfirmed, m.checkoutPaymentExpired, m.checkoutPaymentFailed, m.checkoutPaymentStockReview, refresh, request]);
 
   useEffect(() => {
     if (isRestoring || !isAuthenticated) return;
@@ -90,7 +177,12 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
   }, [isAuthenticated, isRestoring, request]);
 
   const selectedMarket = markets.find((market) => market.id === marketId) ?? null;
+  useEffect(() => {
+    if (selectedMarket && !address.countryCode) setAddress((current) => ({ ...current, countryCode: selectedMarket.countryCode }));
+  }, [address.countryCode, selectedMarket]);
   const quoteCart = quote?.cart ?? null;
+  const blockers = quote?.checkout.blockers ?? [];
+  const visibleBlockers = blockers;
   const singleCurrency = quoteCart?.totalsByCurrency.length === 1;
   const hasUnavailableItem = quoteCart?.items.some((item) => !item.available) ?? false;
   const checkoutReady = quote?.checkout.available === true && Boolean(quoteCart?.items.length) && singleCurrency && !hasUnavailableItem;
@@ -101,7 +193,6 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
     setAddress((current) => ({ ...current, [field]: value }));
   }
 
-  const blockers = quote?.checkout.blockers ?? [];
   const blockerLabel = (code: string) => ({
     cart_not_found: m.checkoutBlockerCart,
     cart_empty: m.checkoutBlockerEmpty,
@@ -110,7 +201,9 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
     shipping_rate_missing: m.checkoutBlockerShipping,
     checkout_market_allowlist_missing: m.checkoutBlockerMarkets,
     payment_provider_credentials_missing: m.checkoutBlockerProvider,
+    payment_provider_webhook_secret_missing: m.checkoutBlockerWebhookSecret,
     server_side_payment_verification_missing: m.checkoutBlockerVerification,
+    payment_currency_unsupported: m.checkoutBlockerPaymentCurrency,
     checkout_disabled_by_owner: m.checkoutBlockerOwnerDisabled,
     shipping_methods_missing: m.checkoutBlockerShipping,
     shipping_configuration_incomplete: m.checkoutBlockerShipping,
@@ -119,8 +212,60 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
     checkout_market_required: m.checkoutBlockerMarkets,
   }[code] ?? code);
 
+  async function startPayment() {
+    if (!checkoutReady || paymentBusy || !paymentProvider) return;
+    if (!kkiapayReady || !window.openKkiapayWidget) {
+      setPaymentError(m.checkoutPaymentLaunchFailed);
+      return;
+    }
+    if (manualAddress && (!address.recipientName.trim() || !address.phone.trim() || !address.addressLine1.trim() || !address.city.trim() || !address.countryCode.trim() || !email.trim())) {
+      setPaymentError(m.checkoutAddressRequired);
+      return;
+    }
+    setPaymentBusy(true);
+    setPaymentError("");
+    setPaymentNotice("");
+    if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID();
+    const payload = {
+      provider: paymentProvider,
+      ...(currentAddress && !useNewAddress ? { addressId: currentAddress.id } : {
+        email,
+        address: {
+          recipientName: address.recipientName,
+          phone: address.phone,
+          countryCode: address.countryCode,
+          city: address.city,
+          addressLine1: address.addressLine1,
+          addressLine2: address.addressLine2 || null,
+          region: address.region || null,
+          postalCode: address.postalCode || null,
+        },
+      }),
+    };
+    try {
+      const intent = await request<PaymentIntent>(`/api/v1/checkout/payment-intent?lang=${encodeURIComponent(locale)}`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey.current },
+        body: JSON.stringify(payload),
+      });
+      if (intent.mode !== "client_widget" || intent.provider !== "kkiapay") throw new Error(m.checkoutPaymentLaunchFailed);
+      const access = { orderId: intent.orderId, paymentId: intent.paymentId, statusToken: intent.statusToken };
+      sessionStorage.setItem(`blossom-payment:${intent.paymentId}`, JSON.stringify(access));
+      setActivePayment(access);
+      setPaymentVerificationPending(true);
+      window.openKkiapayWidget(intent.clientPayload);
+    } catch (reason) {
+      setPaymentError(reason instanceof Error ? reason.message : m.checkoutPaymentLaunchFailed);
+    } finally { setPaymentBusy(false); }
+  }
+
   return (
     <main id="main-content" className={styles.page}>
+      <Script src="https://cdn.kkiapay.me/k.js" strategy="afterInteractive" onReady={() => {
+        setKkiapayReady(typeof window.openKkiapayWidget === "function");
+        window.addSuccessListener?.(() => setPaymentVerificationPending(true));
+        window.addFailedListener?.(() => setPaymentError(m.checkoutPaymentFailed));
+      }} />
       <section className={styles.banner} aria-labelledby="checkout-title">
         <div className={styles.bannerInner}>
           <p className={styles.eyebrow}>{m.checkout}</p>
@@ -171,11 +316,15 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
               <header className={styles.sectionHeading}><span>03</span><div><h2 id="checkout-payment-title">{m.checkoutPaymentMethod}</h2><p>{m.checkoutPaymentNote}</p></div></header>
               <fieldset className={styles.paymentOptions}>
                 <legend className="visually-hidden">{m.checkoutChoosePayment}</legend>
-                {["Flutterwave", "Kkiapay"].map((provider) => <label className={styles.paymentOption} key={provider} aria-disabled="true">
-                  <input type="radio" name="payment-provider" value={provider} disabled />
-                  <span><strong>{provider}</strong><small>{m.checkoutProviderPending}</small></span>
-                  <span className={styles.pendingTag}>{m.checkoutUnavailableShort}</span>
+                {(quote?.checkout.paymentMethods ?? []).map((method) => <label className={styles.paymentOption} key={method.code}>
+                  <input type="radio" name="payment-provider" value={method.code} checked={paymentProvider === method.code} onChange={() => setPaymentProvider(method.code)} />
+                  <span><strong>{method.code === "kkiapay" ? "Kkiapay" : method.code}</strong><small>{method.sandbox ? m.checkoutSandboxMode : m.checkoutPaymentSecureNote}</small></span>
                 </label>)}
+                {!(quote?.checkout.paymentMethods ?? []).length && <p className={styles.fieldHint}>
+                  {blockers.some((code) => code === "payment_provider_credentials_missing" || code === "payment_currency_unsupported")
+                    ? blockerLabel(blockers.find((code) => code === "payment_provider_credentials_missing" || code === "payment_currency_unsupported")!)
+                    : m.checkoutProviderPending}
+                </p>}
               </fieldset>
             </section>
           </div>
@@ -196,19 +345,22 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
                 {quoteCart.totalsByCurrency.map((total) => <div key={total.currency}><dt>{m.subtotal} · {total.currency}</dt><dd>{formatPrice(total.subtotalMinor, total.currency, locale)}</dd></div>)}
                 {quoteCart.totalsByCurrency.map((total) => (total.promotionDiscountMinor ?? 0) > 0 && <div key={`promo-savings-${total.currency}`}><dt>{m.storePromoSavings} · {total.currency}</dt><dd>−{formatPrice(total.promotionDiscountMinor ?? 0, total.currency, locale)}</dd></div>)}
                 {quoteCart.coupon && quoteCart.totalsByCurrency.map((total) => (total.couponDiscountMinor ?? 0) > 0 && <div key={`discount-${total.currency}`}><dt>{m.couponDiscount} · {quoteCart.coupon?.code}</dt><dd>−{formatPrice(total.couponDiscountMinor ?? 0, total.currency, locale)}</dd></div>)}
-                <div><dt>{m.shipping}</dt><dd>{m.checkoutShippingPending}</dd></div>
-                {quoteCart.totalsByCurrency.map((total) => <div className={styles.total} key={`cart-subtotal-${total.currency}`}><dt>{m.checkoutDiscountedCartSubtotal} · {total.currency}</dt><dd>{formatPrice(total.totalMinor, total.currency, locale)}</dd></div>)}
+                <div><dt>{m.shipping}</dt><dd>{m.checkoutShippingManualNote}</dd></div>
+                {quoteCart.totalsByCurrency.map((total) => <div className={styles.total} key={`cart-subtotal-${total.currency}`}><dt>{m.orderTotalLabel} · {total.currency}</dt><dd>{formatPrice(total.totalMinor, total.currency, locale)}</dd></div>)}
               </dl>
               <p className={styles.totalNote}>{quote.checkout.payableTotals === null ? m.checkoutTotalPending : m.checkoutQuotePayableDisclaimer}</p>
             </>}
-            <div className={styles.availability} role={quoteError ? "alert" : "status"}>
+            {paymentError && <p className={styles.error} role="alert">{paymentError}</p>}
+            {paymentNotice && <p className={styles.status} role="status">{paymentNotice}</p>}
+            {paymentVerificationPending && <p className={styles.status} role="status">{m.checkoutPaymentVerificationPending}</p>}
+            {!checkoutReady && <div className={styles.availability} role={quoteError ? "alert" : "status"}>
               <strong>{m.checkoutUnavailable}</strong>
               <p>{quoteError ? m.checkoutQuoteError : m.checkoutAvailabilityNote}</p>
-              {blockers.length > 0 && <ul>{blockers.map((blocker) => <li key={blocker}>{blockerLabel(blocker)}</li>)}</ul>}
+              {visibleBlockers.length > 0 && <ul>{visibleBlockers.map((blocker) => <li key={blocker}>{blockerLabel(blocker)}</li>)}</ul>}
               {quoteError && <button type="button" onClick={() => void loadQuote()}>{m.retry}</button>}
-            </div>
+            </div>}
             {selectedMarket && <p className={styles.marketNote}>{m.checkoutMarket}: {selectedMarket.countryName} · {selectedMarket.currency}</p>}
-            <button className={styles.continueButton} type="button" disabled={!checkoutReady}>{m.checkoutContinueToPayment}</button>
+            <button className={styles.continueButton} type="button" disabled={!checkoutReady || paymentBusy || Boolean(activePayment) || !kkiapayReady} onClick={() => void startPayment()}>{paymentBusy ? m.checkoutPaymentStarting : m.checkoutContinueToPayment}</button>
             <Link className={styles.backLink} href={`/${locale}/cart`}>{m.cartTitle}</Link>
           </aside>
         </div>

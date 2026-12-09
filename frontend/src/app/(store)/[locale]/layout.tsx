@@ -55,7 +55,7 @@ export default async function LocaleLayout({
   const initialMarketId = markets.some((market) => market.id === requestedMarketId) ? requestedMarketId : null;
 
   return (
-    <html lang={locale} data-theme-color="blossom-rose" data-scroll-behavior="smooth">
+    <html lang={locale} data-theme-color="blossom-burgundy-amber" data-scroll-behavior="smooth">
       <body>
         <TemplateMotion />
         <SessionProvider>

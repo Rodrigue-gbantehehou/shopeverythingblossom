@@ -1,8 +1,10 @@
 # Audit et proposition — boutique multi-rayons
 
 - Date : 2026-12-03
-- Statut : proposition à valider par la propriétaire ; aucune nouvelle famille de produits ni décision de marque n'est approuvée par ce document.
+- Statut : audit partiellement mis en œuvre ; le périmètre vendeur unique est approuvé par la décision du 2026-12-04. Les familles, les types de produits et les attributs restent à définir.
 - Motif : la propriétaire rapporte que l'entreprise prévoit de vendre diverses familles de produits, au-delà des cosmétiques et vêtements.
+
+> La comparaison de marques ci-dessous précède la confirmation du propriétaire. Pour le périmètre retenu (un commerce, un stock propriétaire, aucun vendeur tiers et catégories API utilisées comme rayons), suivre la décision approuvée du 2026-12-04.
 
 ## Constat vérifié dans le dépôt
 
@@ -29,7 +31,7 @@
 
 Ne pas renommer l'entreprise, le domaine, le logo, les coordonnées, le contenu CMS ou la palette sans décision de la propriétaire.
 
-## Architecture proposée si le périmètre multi-rayons est confirmé
+## Architecture retenue et propositions techniques restantes
 
 1. Garder une seule API et un catalogue commun, organisé avec des catégories de premier niveau utilisées comme **rayons**, puis des sous-catégories métier. Les noms et la hiérarchie restent administrables et traduits dans l'API. Ne pas semer de rayons ou produits fictifs avant réception de la liste réelle.
 2. Introduire un type de produit administrable — par exemple vêtement, soin, maison ou électronique uniquement si ces rayons sont confirmés — qui détermine les attributs produit disponibles et leurs validations.

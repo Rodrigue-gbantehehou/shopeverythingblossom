@@ -5,6 +5,7 @@ namespace App\Service;
 use App\Entity\CustomerOrder;
 use App\Entity\Payment;
 use App\Entity\PaymentWebhookReceipt;
+use App\Entity\OrderStatusHistory;
 use App\Exception\PaymentWebhookException;
 use App\Payment\Dto\VerifiedPaymentNotification;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -13,7 +14,10 @@ use Doctrine\ORM\EntityManagerInterface;
 /** Applies only provider-verified webhook notifications and makes event replay idempotent. */
 final class PaymentWebhookProcessor
 {
-    public function __construct(private readonly EntityManagerInterface $entityManager)
+    public function __construct(
+        private readonly EntityManagerInterface $entityManager,
+        private readonly PaymentReservationService $reservations,
+    )
     {
     }
 
@@ -50,12 +54,10 @@ final class PaymentWebhookProcessor
                 'providerReference' => $notification->transactionReference,
             ]);
             if ($payments === []) {
-                $unreferenced = $this->entityManager->getRepository(Payment::class)->findBy([
-                    'order' => $order,
-                    'provider' => $provider,
-                    'providerReference' => null,
-                    'status' => 'pending',
-                ]);
+                $unreferenced = array_values(array_filter(
+                    $this->entityManager->getRepository(Payment::class)->findBy(['order' => $order, 'provider' => $provider, 'providerReference' => null]),
+                    static fn (Payment $candidate): bool => in_array($candidate->getStatus(), ['pending', 'expired', 'failed'], true),
+                ));
                 if (count($unreferenced) === 1) {
                     $payments = $unreferenced;
                 }
@@ -71,14 +73,21 @@ final class PaymentWebhookProcessor
                 || strtoupper($payment->getCurrency()) !== strtoupper($order->getCurrency())) {
                 throw new PaymentWebhookException('The verified payment amount or currency does not match the order.');
             }
+            $previousStatus = $payment->getStatus();
             if ($payment->getProviderReference() === null) {
                 $payment->setProviderReference($notification->transactionReference);
             }
 
             if ($notification->status === 'succeeded') {
                 $payment->setStatus('paid');
-            } elseif ($notification->status === 'failed' && $payment->getStatus() === 'pending') {
+                $orderStatus = in_array($previousStatus, ['expired', 'failed'], true) ? 'paid_stock_review' : 'processing';
+                if ($orderStatus === 'paid_stock_review') $this->reservations->settleAfterExpiry($order);
+                else $this->reservations->settle($order);
+                $order->setStatus($orderStatus)->addStatusHistory(new OrderStatusHistory($orderStatus, 'Payment verified by provider webhook.'));
+            } elseif ($notification->status === 'failed' && $previousStatus === 'pending') {
                 $payment->setStatus('failed');
+                $order->setStatus('payment_failed')->addStatusHistory(new OrderStatusHistory('payment_failed', 'Payment attempt failed.'));
+                $this->reservations->release($order);
             }
 
             $this->entityManager->persist(new PaymentWebhookReceipt($provider, $notification->eventId));

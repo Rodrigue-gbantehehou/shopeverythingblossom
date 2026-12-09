@@ -15,6 +15,8 @@ Pour toute conception ou implémentation backend, lire également [`backend-api-
 
 Le contrat des routes backend réellement disponibles est résumé dans [`api-contract.md`](api-contract.md) et exposé en OpenAPI depuis l'application.
 
+La soumission des avis clients, leur modération obligatoire et l'absence de vérification d'achat sont décrites dans [`decisions/2026-12-05-soumission-avis-clients.md`](decisions/2026-12-05-soumission-avis-clients.md) (proposition en attente de validation).
+
 L'aperçu des coupons dans le panier et les questions commerciales encore ouvertes (premier achat, newsletters et rédemption) sont décrits dans [`decisions/2026-12-02-aperçu-coupon-panier.md`](decisions/2026-12-02-aperçu-coupon-panier.md).
 
 Les règles approuvées des promotions produit, des dates au fuseau de Cotonou et du non-cumul avec les coupons sont dans [`decisions/2026-12-03-promotions-et-coupons.md`](decisions/2026-12-03-promotions-et-coupons.md).
@@ -27,19 +29,21 @@ Le propriétaire a étendu Sikaluxart comme référence visuelle à tout le fron
 
 La règle approuvée pour les cartes et panneaux à coins droits s'applique au site entier ; voir [`decisions/2026-12-02-cartes-a-coins-droits.md`](decisions/2026-12-02-cartes-a-coins-droits.md).
 
-Les motifs d'interface Sikaluxart adaptés à Blossom sont décrits dans [`decisions/2026-12-02-inspiration-design-sikaluxart.md`](decisions/2026-12-02-inspiration-design-sikaluxart.md). Le méga-menu reste différé ; la navigation utilise un lien direct vers Shop.
+Les motifs d'interface Sikaluxart adaptés à Blossom sont décrits dans [`decisions/2026-12-02-inspiration-design-sikaluxart.md`](decisions/2026-12-02-inspiration-design-sikaluxart.md). Le méga-menu responsive alimenté par les catégories API est approuvé et décrit dans [`decisions/2026-12-04-mega-menu-responsive.md`](decisions/2026-12-04-mega-menu-responsive.md).
 
 Le modèle relationnel complet à implémenter est décrit dans [`database-model.md`](database-model.md).
 
-L'audit des éléments déjà génériques ou encore liés aux cosmétiques, avec la proposition de passage à une boutique multi-rayons, est consigné à titre de proposition dans [`proposals/2026-12-03-audit-boutique-multi-rayons.md`](proposals/2026-12-03-audit-boutique-multi-rayons.md). Il n'approuve ni nouvelles familles ni changement de marque.
+La boutique multi-rayons à vendeur unique est approuvée ; les rayons sont les catégories racines de l'API, sans vendeurs tiers ni produits fictifs. Les rayons initiaux demandés et les familles détaillées restant à confirmer sont précisés dans [`decisions/2026-12-04-boutique-multi-rayons-vendeur-unique.md`](decisions/2026-12-04-boutique-multi-rayons-vendeur-unique.md). L'audit et ses propositions techniques restent consultables dans [`proposals/2026-12-03-audit-boutique-multi-rayons.md`](proposals/2026-12-03-audit-boutique-multi-rayons.md).
+
+Les fiches externes issues d’Open Products Facts servent uniquement à illustrer la démonstration : elles sont signalées, sans prix ni stock, et ne représentent pas l’assortiment confirmé de la boutique. Voir [`decisions/2026-12-04-catalogue-demo-open-products-facts.md`](decisions/2026-12-04-catalogue-demo-open-products-facts.md).
 
 Les règles du catalogue et de ses URLs sont cadrées par [`decisions/2026-11-26-catalogue-fictif.md`](decisions/2026-11-26-catalogue-fictif.md) et [`decisions/2026-11-26-catalogue-api.md`](decisions/2026-11-26-catalogue-api.md). Les choix MySQL, JWT, langue API, OpenAPI, stockage des traductions et périmètre complet sont documentés dans [`decisions/2026-11-26-mysql.md`](decisions/2026-11-26-mysql.md), [`decisions/2026-11-26-auth-jwt.md`](decisions/2026-11-26-auth-jwt.md), [`decisions/2026-11-26-langue-api.md`](decisions/2026-11-26-langue-api.md), [`decisions/2026-11-26-openapi.md`](decisions/2026-11-26-openapi.md), [`decisions/2026-11-26-stockage-traductions.md`](decisions/2026-11-26-stockage-traductions.md) et [`decisions/2026-11-26-perimetre-produit-complet.md`](decisions/2026-11-26-perimetre-produit-complet.md). La hiérarchie des catégories et la conservation de 30 jours des paniers restent proposées dans [`decisions/2026-11-26-hierarchie-categories.md`](decisions/2026-11-26-hierarchie-categories.md) et [`decisions/2026-11-26-retention-panier.md`](decisions/2026-11-26-retention-panier.md).
 
 La proposition de limitation des tentatives de connexion est décrite dans [`decisions/2026-11-27-limitation-debit.md`](decisions/2026-11-27-limitation-debit.md) ; les seuils restent à confirmer.
 
-La modale de newsletter et l'offre de première commande demandées par le propriétaire sont décrites dans [`decisions/2026-11-29-modale-newsletter-offre-premiere-commande.md`](decisions/2026-11-29-modale-newsletter-offre-premiere-commande.md). L'inscription enregistre le consentement et le parcours signé de désinscription est décrit dans [`decisions/2026-12-02-desinscription-newsletter.md`](decisions/2026-12-02-desinscription-newsletter.md). Aucun courriel newsletter ni code de coupon n'est envoyé tant que le checkout et les règles complètes du coupon ne sont pas définis.
+La modale newsletter et le parcours de désinscription sont décrits dans [`decisions/2026-11-29-modale-newsletter-offre-premiere-commande.md`](decisions/2026-11-29-modale-newsletter-offre-premiere-commande.md) et [`decisions/2026-12-02-desinscription-newsletter.md`](decisions/2026-12-02-desinscription-newsletter.md). Les règles approuvées de l'offre de bienvenue, l'export CSV des abonnés actifs et les prérequis techniques d'émission des codes sont dans [`decisions/2026-12-06-offre-newsletter-bienvenue.md`](decisions/2026-12-06-offre-newsletter-bienvenue.md).
 
-Le socle mail backend utilise `api/src/Service/TransactionalEmailSender.php` et la mise en page Twig commune `api/templates/emails/base.html.twig`. Les courriels transactionnels d'inscription, récupération de mot de passe et expédition existent en HTML et texte brut, en anglais et français. Les campagnes newsletter peuvent être enregistrées en brouillon et leur audience confirmée/non désinscrite prévisualisée par langue, sans révéler d'adresses. Aucun envoi promotionnel ni code coupon n'est activé tant que les règles coupon, checkout, conditions de confidentialité et délivrabilité ne sont pas définis. Les routes, limites de débit et migrations sont décrites dans [`api-contract.md`](api-contract.md) et la décision [`2026-12-02-brouillons-campagne-newsletter.md`](decisions/2026-12-02-brouillons-campagne-newsletter.md).
+Le socle mail backend utilise `api/src/Service/TransactionalEmailSender.php` et la mise en page Twig commune `api/templates/emails/base.html.twig`. Les courriels transactionnels de compte et d'expédition existent en HTML et texte brut, en anglais et français. Les campagnes newsletter restent des brouillons. Les règles du code de bienvenue sont approuvées dans [`decisions/2026-12-06-offre-newsletter-bienvenue.md`](decisions/2026-12-06-offre-newsletter-bienvenue.md), mais l'émission automatique attend encore la liaison coupon/client, la rédemption au paiement, l'activation du checkout et un transport courriel configuré. Aucun envoi promotionnel n'est déclenché.
 
 Le transport SMTP de production fourni par le propriétaire utilise `avatar.o2switch.net` en SSL/TLS sur le port 465. La configuration sans secrets et les étapes d'activation sont dans [`deploiement-production-o2switch.md`](deploiement-production-o2switch.md) et la décision [`2026-12-02-transport-smtp-o2switch.md`](decisions/2026-12-02-transport-smtp-o2switch.md). Le mot de passe reste à saisir sur le serveur; l'envoi n'a pas été testé.
 
@@ -47,9 +51,13 @@ Les marchés pays/devise configurables et leurs tarifs par variante sont cadrés
 
 Les moyens de paiement choisis et la règle de livraison confirmée, ainsi que leurs paramètres manquants, sont consignés dans [`decisions/2026-12-02-paiements-et-livraison.md`](decisions/2026-12-02-paiements-et-livraison.md).
 
+La livraison peut être organisée manuellement après paiement lorsque l'administration n'a pas configuré de méthode ou de tarif ; le marché est facultatif si le panier porte déjà des prix de variantes cohérents. Voir [`decisions/2026-12-05-livraison-organisee-apres-commande.md`](decisions/2026-12-05-livraison-organisee-apres-commande.md).
+
 Les réglages commerciaux administrables par le propriétaire, le registre extensible des connecteurs et les invariants de vérification des paiements sont cadrés par [`decisions/2026-12-03-parametres-commerce-admin.md`](decisions/2026-12-03-parametres-commerce-admin.md).
 
 Le propriétaire configure depuis l'administration les paramètres de livraison, marchés, fournisseurs de paiement et politiques opérationnelles ; l'architecture d'adaptateurs et la protection des secrets sont approuvées dans [`decisions/2026-12-03-configuration-commerce-proprietaire.md`](decisions/2026-12-03-configuration-commerce-proprietaire.md). Le contrat actuel est décrit dans [`api-contract.md`](api-contract.md) ; les fournisseurs transactionnels et le traitement réel des webhooks restent à implémenter, le checkout reste donc fermé.
+
+La commande idempotente de création des rayons initiaux, son mode aperçu et les commandes cPanel de production sont décrits dans [`deploiement-production-o2switch.md`](deploiement-production-o2switch.md). Les filtres d'un rayon couvrent aussi ses sous-catégories.
 
 Les commandes possibles malgré une rupture de stock sont réglées par variante, désactivées par défaut ; le checkout et la création de commande restent bloqués par les paramètres marchands et de livraison manquants. Voir [`decisions/2026-12-03-commandes-sur-reapprovisionnement.md`](decisions/2026-12-03-commandes-sur-reapprovisionnement.md).
 
@@ -59,7 +67,7 @@ Les pages CMS publiques About et Contact sont exposées par `GET /api/v1/content
 
 Les prix de référence XOF enregistrés pour les neuf variantes catalogue, avec leurs sources et incertitudes, sont dans [`proposals/2026-11-29-prix-catalogue-xof.md`](proposals/2026-11-29-prix-catalogue-xof.md). Le propriétaire a demandé leur enregistrement ; le stock initial reste nul.
 
-La palette rose `#EE9FA8`, cacao et ivoire est définie dans [`decisions/2026-11-29-hero-beaute-africaine-rose.md`](decisions/2026-11-29-hero-beaute-africaine-rose.md), corrigée selon la précision du propriétaire : le hero est une vitrine de vente alimentée par les produits de l'API. Cette décision remplace la palette `skin-3` et le hero ClinicMaster.
+La palette mise à jour depuis les derniers logos conserve le bordeaux `#82032B` et le bordeaux sombre `#4E0519`, avec or champagne `#D1AC5D`, rose poudré `#EE9FA8` et surfaces ivoire/douce. Elle actualise la décision [`2026-12-06-palette-logo-champagne-rose.md`](decisions/2026-12-06-palette-logo-champagne-rose.md) et remplace l’accent ambre de la décision précédente. Le hero reste une vitrine de vente alimentée par l'API.
 
 Le stockage local des images d'administration pour le développement, ses formats et ses limites sont définis dans [`decisions/2026-12-02-stockage-media-local.md`](decisions/2026-12-02-stockage-media-local.md).
 

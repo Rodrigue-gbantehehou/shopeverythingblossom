@@ -18,6 +18,9 @@ use Symfony\Component\HttpFoundation\Request;
  */
 interface PaymentGatewayInterface extends PaymentProviderAdapterInterface
 {
+    /** @return list<string> ISO 4217 currencies accepted by the provider adapter. */
+    public function supportedCurrencies(): array;
+
     /** @param array<string, string> $credentials */
     public function initiate(PaymentInitiationRequest $request, array $credentials): PaymentInitiationResult;
 

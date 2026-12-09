@@ -6,6 +6,7 @@ import { getMessages, type Locale } from "@/lib/i18n";
 import { AuthScreenShell } from "@/components/auth-screen-shell";
 import styles from "@/components/auth-screen.module.css";
 import { useSession } from "@/lib/session";
+import { PasswordVisibilityInput } from "@/components/password-visibility-input";
 
 export function RegisterScreen({ locale }: { locale: Locale }) {
   const messages = getMessages(locale);
@@ -57,14 +58,14 @@ export function RegisterScreen({ locale }: { locale: Locale }) {
           {messages.email}
           <input id="register-email" name="email" type="email" autoComplete="email" required disabled={busy || status === "accepted"} />
         </label>
-        <label className={styles.field} htmlFor="register-password">
-          {messages.password}
-          <input id="register-password" name="password" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy || status === "accepted"} />
-        </label>
-        <label className={styles.field} htmlFor="register-password-confirmation">
-          {messages.confirmPassword}
-          <input id="register-password-confirmation" name="passwordConfirmation" type="password" autoComplete="new-password" minLength={8} required value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} disabled={busy || status === "accepted"} />
-        </label>
+        <div className={styles.field}>
+          <label htmlFor="register-password">{messages.password}</label>
+          <PasswordVisibilityInput id="register-password" name="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy || status === "accepted"} showLabel={messages.showPassword} hideLabel={messages.hidePassword} />
+        </div>
+        <div className={styles.field}>
+          <label htmlFor="register-password-confirmation">{messages.confirmPassword}</label>
+          <PasswordVisibilityInput id="register-password-confirmation" name="passwordConfirmation" autoComplete="new-password" minLength={8} required value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} disabled={busy || status === "accepted"} showLabel={messages.showPassword} hideLabel={messages.hidePassword} />
+        </div>
         {status === "accepted" && <p className={styles.status} role="status">{messages.registrationAccepted}</p>}
         {status === "failed" && <p className={styles.status} role="alert">{password !== passwordConfirmation ? messages.passwordsDoNotMatch : messages.registrationFailed}</p>}
         <button className={styles.submit} type="submit" disabled={busy || status === "accepted"}>{busy ? messages.loading : messages.createAccount}</button>

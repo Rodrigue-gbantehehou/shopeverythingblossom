@@ -38,6 +38,9 @@ class Payment
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $expiresAt = null;
+
     public function __construct(CustomerOrder $order, string $provider, int $amountMinor, string $currency, string $status = 'pending')
     {
         $this->initializeUuid();
@@ -58,4 +61,7 @@ class Payment
     public function getAmountMinor(): int { return $this->amountMinor; }
     public function getCurrency(): string { return $this->currency; }
     public function setIdempotencyKey(?string $key): self { $this->idempotencyKey = $key; return $this; }
+    public function getIdempotencyKey(): ?string { return $this->idempotencyKey; }
+    public function getExpiresAt(): ?\DateTimeImmutable { return $this->expiresAt; }
+    public function setExpiresAt(?\DateTimeImmutable $expiresAt): self { $this->expiresAt = $expiresAt; return $this; }
 }

@@ -20,7 +20,7 @@
 
 .whatsappButton svg { width: 1.7rem; height: 1.7rem; }
 .whatsappButton:hover { background: #0d713b; color: #fff; transform: translateY(-2px); }
-.whatsappButton:focus-visible { outline: 3px solid #35292b; outline-offset: 3px; }
+.whatsappButton:focus-visible { outline: 3px solid #4E0519; outline-offset: 3px; }
 .whatsappButton span {
   position: absolute;
   right: calc(100% + .7rem);
@@ -29,9 +29,9 @@
   max-width: min(16rem, calc(100vw - 6rem));
   padding: .65rem .8rem;
   transform: translate(.35rem, -50%);
-  border: 1px solid #35292b;
-  background: #35292b;
-  box-shadow: 0 .35rem 1rem rgb(53 41 43 / 18%);
+  border: 1px solid #4E0519;
+  background: #4E0519;
+  box-shadow: 0 .35rem 1rem rgb(78 5 25 / 18%);
   color: #f8f5f1;
   font-size: .75rem;
   font-weight: 600;
@@ -41,7 +41,7 @@
   visibility: hidden;
   transition: opacity 140ms ease, transform 140ms ease, visibility 140ms ease;
 }
-.whatsappButton span::after { position: absolute; top: 50%; right: -.32rem; width: .55rem; height: .55rem; transform: translateY(-50%) rotate(45deg); border-top: 1px solid #35292b; border-right: 1px solid #35292b; background: #35292b; content: ""; }
+.whatsappButton span::after { position: absolute; top: 50%; right: -.32rem; width: .55rem; height: .55rem; transform: translateY(-50%) rotate(45deg); border-top: 1px solid #4E0519; border-right: 1px solid #4E0519; background: #4E0519; content: ""; }
 .whatsappButton:hover span, .whatsappButton:focus-visible span { transform: translate(0, -50%); opacity: 1; visibility: visible; }
 
 @media (max-width: 480px) {

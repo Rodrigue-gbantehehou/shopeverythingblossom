@@ -86,8 +86,19 @@ export type Category = {
 export function withCategoryImages(categories: Category[], products: Product[]): Category[] {
   return categories.map((category) => {
     if (category.imagePath) return category;
+    const relatedCategoryIds = new Set([category.id]);
+    let foundChild = true;
+    while (foundChild) {
+      foundChild = false;
+      for (const candidate of categories) {
+        if (candidate.parentId && relatedCategoryIds.has(candidate.parentId) && !relatedCategoryIds.has(candidate.id)) {
+          relatedCategoryIds.add(candidate.id);
+          foundChild = true;
+        }
+      }
+    }
     const relatedProduct = products.find((product) =>
-      product.categories.some((productCategory) => productCategory.id === category.id)
+      product.categories.some((productCategory) => relatedCategoryIds.has(productCategory.id))
       && product.images.length > 0,
     );
     const cover = relatedProduct?.images.find((image) => image.cover) ?? relatedProduct?.images[0];

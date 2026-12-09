@@ -2,20 +2,82 @@
 
 namespace App\Controller\Api;
 
+use App\Dto\SubmitProductReviewInput;
 use App\Entity\Product;
 use App\Entity\ProductReview;
+use App\Entity\User;
 use App\Service\ApiResponseFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Attributes as OA;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
 
 #[Route('/api/v1/products/{productId}/reviews', name: 'api_v1_product_reviews_')]
 final class ProductReviewController
 {
     private const MAX_PAGE_SIZE = 100;
+
+    public function __construct(private readonly Security $security)
+    {
+    }
+
+    #[Route('', name: 'submit', requirements: ['productId' => '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'], methods: ['POST'])]
+    #[OA\Post(
+        path: '/api/v1/products/{productId}/reviews',
+        operationId: 'submitProductReview',
+        summary: 'Submit an authenticated customer review for moderation',
+        description: 'New reviews remain pending until approved by an administrator. Submission does not verify a purchase.',
+        tags: ['Catalogue'],
+        security: [['Bearer' => []]],
+        parameters: [new OA\Parameter(name: 'productId', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')), new OA\Parameter(name: 'lang', in: 'query', schema: new OA\Schema(type: 'string', enum: ['en', 'fr'], default: 'en'))],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SubmitProductReviewInput')),
+        responses: [new OA\Response(response: 201, description: 'Review submitted for moderation'), new OA\Response(response: 401, description: 'Authentication required'), new OA\Response(response: 404, description: 'Active product not found'), new OA\Response(response: 422, description: 'Invalid review content or language')],
+    )]
+    public function submit(
+        string $productId,
+        #[MapRequestPayload(acceptFormat: 'json', validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)] SubmitProductReviewInput $input,
+        Request $request,
+        EntityManagerInterface $em,
+        ApiResponseFactory $responses,
+    ): JsonResponse {
+        $user = $this->security->getUser();
+        if (!$user instanceof User) {
+            return $this->private($responses->failure([['status' => '401', 'code' => 'authentication_required', 'message' => 'Authentication is required.']], Response::HTTP_UNAUTHORIZED));
+        }
+
+        $locale = (string) $request->query->get('lang', 'en');
+        if (!in_array($locale, ['en', 'fr'], true)) {
+            return $this->private($responses->failure([['status' => '422', 'code' => 'invalid_locale', 'field' => 'lang', 'message' => 'The review language must be en or fr.']], Response::HTTP_UNPROCESSABLE_ENTITY));
+        }
+
+        $product = $em->getRepository(Product::class)->find(strtolower($productId));
+        if (!$product instanceof Product || !$product->isActive()) {
+            return $this->private($responses->failure([['status' => '404', 'code' => 'not_found', 'message' => 'Product not found.']], Response::HTTP_NOT_FOUND));
+        }
+
+        $title = $input->title === null ? null : trim($input->title);
+        $review = new ProductReview($product, $input->rating, $locale, trim($input->content), $user, $title === '' ? null : $title);
+        $em->persist($review);
+        $em->flush();
+
+        $response = $responses->success([
+            'id' => $review->getId(),
+            'productId' => $product->getId(),
+            'rating' => $review->getRating(),
+            'locale' => $review->getLocale(),
+            'title' => $review->getTitle(),
+            'content' => $review->getContent(),
+            'status' => $review->getStatus(),
+            'createdAt' => $review->getCreatedAt()->format(DATE_ATOM),
+        ], status: Response::HTTP_CREATED);
+        $response->headers->set('Content-Language', $locale);
+
+        return $this->private($response);
+    }
 
     #[Route('', name: 'list_approved', requirements: ['productId' => '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'], methods: ['GET'])]
     #[OA\Get(
@@ -72,6 +134,12 @@ final class ProductReviewController
         ]]);
         $response->headers->set('Cache-Control', 'public, max-age=60, s-maxage=60');
 
+        return $response;
+    }
+
+    private function private(JsonResponse $response): JsonResponse
+    {
+        $response->headers->set('Cache-Control', 'private, no-store');
         return $response;
     }
 }

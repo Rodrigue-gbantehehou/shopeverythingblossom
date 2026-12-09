@@ -1,6 +1,6 @@
-# Direction de marque — proposition de travail
+# Direction de marque
 
-**Statut : le propriétaire a choisi le fond rose exact `#EE9FA8` et a précisé que le site doit vendre des produits cosmétiques. Le hero doit être une vitrine commerciale alimentée par l'API, pas une présentation éditoriale de la beauté africaine.**
+**Statut : palette bordeaux, champagne et rose poudré mise à jour le 2026-12-06 à partir des nouveaux logos fournis par le client. Le hero reste une vitrine commerciale alimentée par l’API.**
 
 ## Langues du site
 
@@ -18,7 +18,7 @@ EVERYTHING BLOSSOM est une boutique de cosmétiques à l'apparence moderne et ac
 
 - Campagnes : visuels de produits cosmétiques. Dans le hero et les fiches, les produits, leurs noms, photos, tarifs et liens viennent de l'API.
 - Catalogue : photographies fidèles aux produits réellement vendus, cartes simples et informations lisibles.
-- Interface : rose de fond `#EE9FA8`, texte et actions cacao `#35292B`, surfaces ivoire `#F8F5F1` et fond doux `#FFF8F7`. Appliquer les couleurs par rôles, sans teintes ajoutées au hasard.
+- Interface : bordeaux `#82032B` pour le fond du hero, les actions principales et les liens actifs, avec le texte du hero en ivoire `#F8F5F1` ; bordeaux sombre `#4E0519` pour les titres et le texte sur fond clair ; or champagne `#D1AC5D` et rose poudré `#EE9FA8` pour les accents ponctuels ; ivoire `#F8F5F1` et fond doux `#FFF8F7` pour les surfaces. Le champagne et le rose ne servent pas de fonds à du petit texte blanc. Appliquer les couleurs par rôles et vérifier le contraste de chaque paire.
 - Mouvement : apparition ponctuelle des tuiles produits et transitions courtes sur les actions, sans boucle ni parallaxe ; respecter `prefers-reduced-motion`.
 - À proscrire : fleurs, imagerie qui déforme les produits, effets 3D lourds, animation au détriment de la navigation.
 
@@ -30,19 +30,22 @@ EVERYTHING BLOSSOM est une boutique de cosmétiques à l'apparence moderne et ac
 
 Les pistes de logo restent à comparer et valider par le propriétaire. Ne pas utiliser de fleurs ou motifs floraux.
 
-## Palette de marque approuvée le 2026-11-29
+## Palette de marque approuvée le 2026-12-06
 
-Le propriétaire a choisi le rose `#EE9FA8` de son image de référence. Le template reste une référence structurelle pour les parties non remplacées, mais ses couleurs `skin-3` ne s'appliquent plus.
+Cette palette remplace la palette rose/cacao du 2026-11-29 et actualise la palette bordeaux/ambre approuvée plus tôt le 2026-12-06. Les derniers logos fournis sont les références de marque.
+
+Le client a demandé une nouvelle évolution : conserver les bordeaux, remplacer l'ambre par l'or champagne du dégradé du monogramme et réintroduire le rose poudré des anses. Le template reste une référence structurelle, mais ses couleurs `skin-3` ne s'appliquent pas.
 
 | Token | Valeur source |
 |---|---|
 | Rôle | Valeur |
 |---|---|
-| Fond du hero / rose principal | `#EE9FA8` |
-| Cacao, texte et action principale | `#35292B` |
+| Actions principales et liens actifs | `#82032B` |
+| Titres et texte principal | `#4E0519` |
+| Accent or champagne | `#D1AC5D` (teinte moyenne du dégradé du logo) |
+| Accent rose poudré | `#EE9FA8` |
 | Ivoire des surfaces | `#F8F5F1` |
 | Fond général doux | `#FFF8F7` |
-| Texte courant | `#4D3B3F` |
 
 Poppins demeure la typographie globale actuelle ; le hero utilise sa police éditoriale existante jusqu'à validation d'une nouvelle identité typographique.
 

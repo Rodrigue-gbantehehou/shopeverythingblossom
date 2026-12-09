@@ -17,7 +17,7 @@ export function NewsletterModal({ locale }: { locale: Locale }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (["/account/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/newsletter/unsubscribe", "/admin"].some((route) => pathname.endsWith(route))) return;
+    if (pathname.includes("/admin/") || pathname.endsWith("/admin") || ["/account/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/newsletter/unsubscribe"].some((route) => pathname.endsWith(route))) return;
     if (dismissed) return;
     const timeoutId = window.setTimeout(() => setIsOpen(true), 4500);
     return () => window.clearTimeout(timeoutId);

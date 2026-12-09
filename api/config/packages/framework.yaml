@@ -20,6 +20,10 @@ framework:
             policy: fixed_window
             limit: 10
             interval: '15 minutes'
+        account_profile_email_ip:
+            policy: fixed_window
+            limit: 5
+            interval: '1 hour'
         newsletter_subscription:
             policy: fixed_window
             limit: 5

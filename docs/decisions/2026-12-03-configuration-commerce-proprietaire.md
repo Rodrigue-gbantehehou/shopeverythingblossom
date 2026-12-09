@@ -15,6 +15,10 @@
 - Les remboursements restent exécutés manuellement par un administrateur. L'application peut enregistrer leur suivi, mais ne déclare pas qu'un prestataire a remboursé sans preuve de son API.
 - Les permissions `commerce_settings.read/manage` sont ajoutées par migration et attribuées au rôle intégré `super_admin`; l'administrateur peut les attribuer aux autres rôles selon sa politique d'accès.
 
+## Règle de livraison mise à jour
+
+La saisie de méthodes et tarifs de livraison n'est plus une responsabilité de l'administration : la livraison et son montant sont convenus avec le client après sa commande, selon la décision [`2026-12-05-livraison-organisee-apres-commande.md`](2026-12-05-livraison-organisee-apres-commande.md). Les autres réglages commerciaux, notamment l'accès au checkout et les identifiants du prestataire, restent administrables.
+
 ## Limites
 
 Cette décision autorise la configuration par l'administration; elle ne valide aucun montant, marché, délai, texte de politique, compte marchand ou secret réel. Le propriétaire les renseignera dans l'interface. Le checkout reste fermé tant qu'un adaptateur configuré et vérifié ainsi que les règles nécessaires ne sont pas prêts.

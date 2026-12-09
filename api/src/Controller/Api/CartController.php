@@ -78,16 +78,30 @@ final class CartController
             $blockers[] = 'cart_multiple_currencies';
         }
         $marketId = $cartEntity?->getMarket()?->getId();
-        $shipping = $commerce->shippingQuote($marketId);
+        $shipping = $commerce->shippingQuote();
         $blockers = array_merge($blockers, $commerce->checkoutBlockers($marketId));
+        $paymentMethods = $commerce->publicPaymentOptions();
+        if (count($cart['totalsByCurrency'] ?? []) === 1) {
+            $currency = $cart['totalsByCurrency'][0]['currency'];
+            if ($paymentMethods !== [] && count(array_filter($paymentMethods, static fn (array $method): bool => in_array($currency, $method['currencies'], true))) === 0) {
+                $blockers[] = 'payment_currency_unsupported';
+            }
+        }
+
+        $payableTotals = null;
+        if ($cart !== null && count($cart['totalsByCurrency'] ?? []) === 1) {
+            $total = $cart['totalsByCurrency'][0];
+            $payableTotals = [['currency' => $total['currency'], 'amountMinor' => $total['totalMinor']]];
+        }
 
         $response = $responses->success([
             'cart' => $cart,
             'checkout' => [
-                'available' => false,
+                'available' => $blockers === [],
                 'itemsValid' => $itemsValid,
                 'shipping' => $shipping,
-                'payableTotals' => null,
+                'paymentMethods' => array_map(static fn (array $method): array => ['code' => $method['code'], 'publicKey' => $method['publicKey'], 'sandbox' => $method['sandbox'], 'currencies' => $method['currencies']], $paymentMethods),
+                'payableTotals' => $payableTotals,
                 'blockers' => array_values(array_unique($blockers)),
             ],
         ]);
@@ -276,9 +290,9 @@ final class CartController
     private function applyCookie(JsonResponse $response, ShoppingCart $cart, ?string $cookieToken, bool $clearGuestCookie): JsonResponse
     {
         if ($clearGuestCookie) {
-            $response->headers->setCookie(Cookie::create('cart_token', '', 1, '/api/v1/cart', null, true, true, false, Cookie::SAMESITE_LAX));
+            $response->headers->setCookie(Cookie::create('cart_token', '', 1, '/api/v1', null, true, true, false, Cookie::SAMESITE_LAX));
         } elseif ($cookieToken !== null) {
-            $response->headers->setCookie(Cookie::create('cart_token', $cookieToken, $cart->getExpiresAt(), '/api/v1/cart', null, true, true, false, Cookie::SAMESITE_LAX));
+            $response->headers->setCookie(Cookie::create('cart_token', $cookieToken, $cart->getExpiresAt(), '/api/v1', null, true, true, false, Cookie::SAMESITE_LAX));
         }
 
         $response->headers->set('Cache-Control', 'private, no-store');

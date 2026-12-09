@@ -136,7 +136,7 @@ export function CartScreen({ locale }: { locale: Locale }) {
                 {couponError && <p className={styles.inlineError} role="alert">{couponError}</p>}
               </form>
               <p className={styles.checkoutNote}>{messages.checkoutExplanation}</p>
-              <Link className={styles.checkoutButton} href={`/${locale}/checkout`}>{messages.checkout}</Link>
+              <a className={styles.checkoutButton} href={`/${locale}/checkout`}>{messages.checkout}</a>
             </aside>
           </div>
         )}

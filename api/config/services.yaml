@@ -8,6 +8,11 @@
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
     env(COMMERCE_SETTINGS_ENCRYPTION_KEY): ''
+    env(KKIAPAY_PUBLIC_KEY): ''
+    env(KKIAPAY_PRIVATE_KEY): ''
+    env(KKIAPAY_SECRET_KEY): ''
+    env(KKIAPAY_WEBHOOK_SECRET): ''
+    env(KKIAPAY_SANDBOX): 'true'
 
 services:
     # default configuration for services in *this* file

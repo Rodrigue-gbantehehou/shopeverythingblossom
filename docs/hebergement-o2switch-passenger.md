@@ -1,18 +1,18 @@
-# Préparer le frontend sur O2switch avec Passenger
+# Préparer le frontend Next.js sur O2switch Passenger
 
-Le frontend utilise Next.js 16 App Router avec rendu serveur. Il doit tourner comme application Node.js persistante via l'outil **Setup Node.js App** de cPanel; un export statique ne couvre pas toutes les routes dynamiques et fonctions serveur utilisées.
+Ce guide couvre uniquement le storefront Next.js. L’API, la base, les variables serveur, les sauvegardes et les étapes avant ouverture publique sont dans [`deploiement-production-o2switch.md`](deploiement-production-o2switch.md). Aucun transfert ni redémarrage de serveur n’a été effectué.
 
-## Ce qui est préparé dans le dépôt
+## Ce que contient le projet
 
-- `next.config.ts` active `output: "standalone"`.
-- `frontend/server.js` est le point d'entrée Passenger suivi par Git. Il charge le serveur Next.js autonome généré dans `.next/standalone/server.js`.
-- `npm run build` produit la sortie Next.js; `postbuild` copie les assets statiques et `public` dans `.next/standalone/`.
-- La racine de l'application cPanel est `frontend/` dans la release transférée; le fichier de démarrage est `server.js`. Ce répertoire doit être hors du document root public.
-- Node.js 24 est la version actuellement utilisée par le projet; choisir une version Node 24 dans cPanel si elle est disponible et compatible avec l'offre.
+- Next.js App Router avec rendu serveur : un export statique n’est pas suffisant.
+- `frontend/next.config.ts` active `output: "standalone"`.
+- `frontend/server.js` est le point d’entrée Passenger suivi par Git; il charge `.next/standalone/server.js`.
+- `npm run build` lance `next build --webpack`; le `postbuild` exécute `scripts/prepare-passenger.mjs`, qui copie `.next/static` et `public/` dans `.next/standalone/`.
+- La version du projet est Next 16, React 19 et Node types 24 dans `frontend/package.json`. L’offre doit confirmer la disponibilité et les quotas Node 24.
 
-## Build de production
+## Générer la release
 
-Dans `frontend/`, fournir au build les URL publiques finales :
+À la racine `frontend/`, utiliser les domaines finaux pendant la compilation :
 
 ```text
 NEXT_PUBLIC_API_BASE_URL=https://api.shopeverythingblossom.com
@@ -20,37 +20,33 @@ NEXT_PUBLIC_SITE_URL=https://shopeverythingblossom.com
 API_BASE_URL=https://api.shopeverythingblossom.com
 ```
 
-`NEXT_PUBLIC_*` est compilé dans les bundles navigateur au moment du build. `API_BASE_URL` est aussi utilisé au runtime pour les requêtes effectuées côté serveur. Ne mettre aucun secret dans `NEXT_PUBLIC_*`.
-
-La configuration Next.js refuse maintenant le démarrage/build en production si `NEXT_PUBLIC_API_BASE_URL` est absent, invalide ou pointe vers localhost. Cela évite de publier silencieusement un bundle navigateur qui cible l'ordinateur du visiteur.
+`NEXT_PUBLIC_*` est incorporé au code navigateur au build. `API_BASE_URL` sert aux requêtes côté serveur et doit également être fourni à Passenger au runtime. Ces variables ne contiennent aucun secret.
 
 ```bash
 npm ci
 npm run build
 ```
 
-Le script `build` appelle Next.js avec `--webpack`. Certains serveurs O2switch ont une version de glibc trop ancienne pour le binaire natif SWC requis par Turbopack ; le build Webpack fonctionne avec les bindings WASM disponibles sur ces hôtes.
+Transférer dans un dossier de release privé hors du document root public :
 
-Transférer le code frontend requis et le répertoire généré `frontend/.next/standalone/` après un build réussi, sans transférer les sources `.next` de développement. Les dépendances natives, s'il y en a à l'avenir, doivent être construites dans un environnement compatible avec le Node.js/OS du serveur.
+```text
+server.js                    # frontend/server.js suivi par Git
+.next/standalone/            # généré par le build; contient son server.js
+```
 
-## Configuration cPanel
+Ne pas transférer `frontend/node_modules`, le `.next` de développement, les fichiers `.env` locaux ou les secrets API. Vérifier que la release contient aussi les assets publics copiés par le `postbuild`.
 
-1. Créer l'application via **Setup Node.js App** et sélectionner Node.js 24 et le mode production.
-2. Choisir un répertoire de release privé distinct du document root du domaine. Y transférer `server.js` à la racine et le dossier `.next/standalone/` généré; la structure doit donc contenir `server.js` et `.next/standalone/server.js`.
-3. Régler l'Application root sur ce répertoire privé et le fichier de démarrage sur `server.js`.
-4. Associer l'application au domaine frontend. Laisser cPanel gérer le routage Passenger et le fichier `.htaccess` du domaine.
-5. Ajouter `NODE_ENV=production`, `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SITE_URL` et `API_BASE_URL` dans les variables de l'application; les deux variables publiques doivent toutefois déjà avoir été définies au build.
-6. Redémarrer l'application depuis cPanel après chaque transfert d'une nouvelle version.
-7. Vérifier les pages localisées, SSR, les images, les cookies d'authentification et les appels navigateur vers l'API.
+## Configurer cPanel
 
-Ne pas démarrer l'application avec un port public fixe ni avec un processus détaché. Passenger intercepte l'écoute Node et gère le raccord au domaine. Le `server.js` racine délègue au serveur standalone généré de Next.js.
+1. Dans **Setup Node.js App**, créer l’application en mode production avec Node 24 si l’offre le propose.
+2. Définir l’Application root vers le dossier de release privé et le Startup file vers `server.js` à sa racine.
+3. Associer le domaine `shopeverythingblossom.com` et laisser Passenger gérer le processus, le routage et le port. Ne pas lancer `next start`, ni fixer un port public ou un processus détaché.
+4. Ajouter `NODE_ENV=production` et `API_BASE_URL=https://api.shopeverythingblossom.com`. Les variables `NEXT_PUBLIC_API_BASE_URL` et `NEXT_PUBLIC_SITE_URL` doivent correspondre aux valeurs utilisées au build; après changement, reconstruire la release.
+5. Redémarrer depuis cPanel après chaque transfert. Consulter les journaux Passenger/cPanel en cas d’erreur.
+6. Vérifier la page d’accueil, les routes FR/EN, le SSR, les images, les appels API navigateur/serveur et les cookies sécurisés sous HTTPS.
 
-## API et prérequis de mise en ligne
+## Limites et dépendances
 
-L'API Symfony est séparée et doit avoir sa propre configuration de production : `APP_ENV=prod`, un `APP_SECRET` aléatoire, `DATABASE_URL` de production, les clés JWT, `CORS_ALLOW_ORIGIN` limité au domaine frontend en HTTPS, et les paramètres du mailer. Les secrets vont dans les variables cPanel ou `.env.local` non suivi par Git, jamais dans les exemples ou le dépôt.
+Le frontend ne parle qu’à l’API REST; il ne se connecte jamais directement à MySQL. Il ne faut pas ouvrir le site avec un catalogue, des stocks ou tarifs de démonstration présentés comme des faits réels. Le checkout réel dépend des données métier, paramètres Kkiapay, webhook et décision d’ouverture consignés dans le guide de déploiement principal.
 
-Avant une mise en production, il faut encore confirmer l'offre O2switch et ses quotas, configurer domaines et TLS, créer la base de production, générer/installer les clés JWT, appliquer les migrations, définir les comptes et permissions, configurer l'e-mail, valider les sauvegardes et contrôler le parcours en navigateur. Le stockage média actuellement documenté est local au serveur et doit être adapté si son emplacement n'est pas persistant.
-
-## Vérification fournisseur
-
-La documentation O2switch décrit Setup Node.js App, les versions Node disponibles, le choix du répertoire racine et du fichier de démarrage Passenger, et recommande de laisser Passenger gérer le processus et le port : [Déployer une application NodeJS chez O2switch](https://faq.o2switch.fr/cpanel/logiciels/hebergement-nodejs-multi-version/). L'application spécifique, la version réellement disponible et ses quotas doivent être validés dans le cPanel du compte avant le transfert.
+Avant le premier transfert, confirmer au propriétaire l’offre Node.js O2switch et vérifier dans son cPanel la version, les limites de processus/mémoire, le domaine associé, TLS et les règles Passenger. Le fournisseur décrit Setup Node.js App et Passenger dans sa [documentation de déploiement Node.js](https://faq.o2switch.fr/cpanel/logiciels/hebergement-nodejs-multi-version/); seul le cPanel du compte confirme ce qui est disponible dans l’offre souscrite.

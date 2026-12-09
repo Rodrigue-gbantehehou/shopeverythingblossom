@@ -25,6 +25,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(length: 190)]
     private string $email;
 
+    #[Assert\Email]
+    #[ORM\Column(name: 'pending_email', length: 190, nullable: true)]
+    private ?string $pendingEmail = null;
+
     #[ORM\Column(length: 255)]
     private string $password = '';
 
@@ -65,6 +69,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getId(): string { return $this->id; }
     public function getEmail(): string { return $this->email; }
     public function setEmail(string $email): self { $this->email = mb_strtolower(trim($email)); return $this; }
+    public function getPendingEmail(): ?string { return $this->pendingEmail; }
+    public function setPendingEmail(?string $email): self { $this->pendingEmail = $email === null ? null : mb_strtolower(trim($email)); return $this; }
     public function getUserIdentifier(): string { return $this->email; }
     public function getPassword(): string { return $this->password; }
     public function setPassword(string $password): self { $this->password = $password; return $this; }

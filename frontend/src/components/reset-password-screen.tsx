@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n";
 import { AuthScreenShell } from "@/components/auth-screen-shell";
+import { PasswordVisibilityInput } from "@/components/password-visibility-input";
 import { ApiRequestError, useSession } from "@/lib/session";
 import styles from "@/components/auth-screen.module.css";
 
@@ -58,14 +59,14 @@ export function ResetPasswordScreen({ locale }: { locale: Locale }) {
       <h1>{messages.resetPasswordTitle}</h1>
       <p className={styles.formDescription}>{messages.resetPasswordDescription}</p>
       <form className={styles.form} onSubmit={submit}>
-        <label className={styles.field} htmlFor="new-password">
-          {messages.password}
-          <input id="new-password" name="password" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy || submitted} />
-        </label>
-        <label className={styles.field} htmlFor="confirm-new-password">
-          {messages.confirmPassword}
-          <input id="confirm-new-password" name="passwordConfirmation" type="password" autoComplete="new-password" minLength={8} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} disabled={busy || submitted} />
-        </label>
+        <div className={styles.field}>
+          <label htmlFor="new-password">{messages.password}</label>
+          <PasswordVisibilityInput id="new-password" name="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy || submitted} showLabel={messages.showPassword} hideLabel={messages.hidePassword} />
+        </div>
+        <div className={styles.field}>
+          <label htmlFor="confirm-new-password">{messages.confirmPassword}</label>
+          <PasswordVisibilityInput id="confirm-new-password" name="passwordConfirmation" autoComplete="new-password" minLength={8} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} disabled={busy || submitted} showLabel={messages.showPassword} hideLabel={messages.hidePassword} />
+        </div>
         {mismatch && <p className={styles.status} role="alert">{messages.passwordsDoNotMatch}</p>}
         {error === "token" && <p className={styles.status} role="alert">{messages.resetPasswordTokenInvalid}</p>}
         {error === "request" && <p className={styles.status} role="alert">{messages.resetPasswordFailed}</p>}

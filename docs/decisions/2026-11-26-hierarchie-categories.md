@@ -1,7 +1,7 @@
 # Proposition — hiérarchie des catégories
 
 - Date : 2026-11-26
-- Statut : proposée, non encore validée par le propriétaire
+- Statut : approuvée pour organiser les rayons et sous-catégories par la décision du 2026-12-04 ; celle-ci remplace la proposition historique ci-dessous.
 - Proposition : autoriser une catégorie à référencer une catégorie parente facultative (`parent_id`) et exposer `parentId` dans les réponses API.
 
 ## Motif

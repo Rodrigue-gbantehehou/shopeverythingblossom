@@ -22,17 +22,18 @@ export default async function HomePage({
   const marketId = (await cookies()).get("sales_market")?.value ?? null;
   let apiUnavailable = false;
   try {
-    products = (await getProducts(locale, 1, 11, marketId)).data;
+    products = (await getProducts(locale, 1, 23, marketId)).data;
   } catch {
     apiUnavailable = true;
   }
-
   const heroProducts = products
     .filter((product) => product.images.length > 0)
     .sort((a, b) => Number(b.featured) - Number(a.featured))
     .slice(0, 3);
   const heroProductIds = new Set(heroProducts.map((product) => product.id));
-  const collectionProducts = products.filter((product) => !heroProductIds.has(product.id));
+  const remainingProducts = products.filter((product) => !heroProductIds.has(product.id));
+  const homeGridProducts = remainingProducts.slice(0, 10);
+  const collectionProducts = remainingProducts.slice(10);
 
   return (
     <main id="main-content">
@@ -57,6 +58,20 @@ export default async function HomePage({
           />
         </div>
       </section>
+
+      {homeGridProducts.length > 0 && <section className="home-product-section" aria-labelledby="home-products-title">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">{messages.homeProductsEyebrow}</p>
+            <h2 id="home-products-title">{messages.homeProductsTitle}</h2>
+            <p className="section-description">{messages.homeProductsDescription}</p>
+          </div>
+          <Link className="text-link" href={`/${locale}/shop`}>{messages.shop}</Link>
+        </div>
+        <div className="product-grid home-static-product-grid">
+          {homeGridProducts.map((product, index) => <ProductCard key={product.id} product={product} locale={locale} squareCorners eagerImage={index < 5} />)}
+        </div>
+      </section>}
 
       {(apiUnavailable || collectionProducts.length > 0 || products.length === 0) && <section className="collection-section" aria-labelledby="collection-title">
         <div className="section-heading">

@@ -94,7 +94,7 @@ function OrderCard({ order, locale, messages, href }: { order: AccountOrder; loc
     <dl className={styles.amounts}>
       <div><dt>{messages.orderSubtotalLabel}</dt><dd>{money(order.amounts.subtotalMinor, order.currency, locale)}</dd></div>
       {order.amounts.discountMinor > 0 && <div><dt>{messages.orderDiscountLabel}</dt><dd>−{money(order.amounts.discountMinor, order.currency, locale)}</dd></div>}
-      <div><dt>{messages.orderShippingLabel}</dt><dd>{money(order.amounts.shippingMinor, order.currency, locale)}</dd></div>
+      <div><dt>{messages.orderShippingLabel}</dt><dd>{order.amounts.shippingMinor > 0 ? money(order.amounts.shippingMinor, order.currency, locale) : messages.checkoutShippingManualNote}</dd></div>
       <div className={styles.total}><dt>{messages.orderTotalLabel}</dt><dd>{money(order.amounts.totalMinor, order.currency, locale)}</dd></div>
     </dl>
     <section className={styles.shipmentSection}><h3>{messages.orderShipmentsLabel}</h3><ShipmentUpdates shipments={order.shipments} locale={locale} messages={messages} /></section>

@@ -10,6 +10,7 @@ import { ProductGallery } from "@/components/product-gallery";
 import { cookies } from "next/headers";
 import { ProductCard } from "@/components/product-card";
 import { ProductReviewList } from "@/components/product-review-list";
+import { ProductReviewForm } from "@/components/product-review-form";
 import styles from "./product-page.module.css";
 
 function structuredOffer(variant: Product["variants"][number]): Record<string, string> | null {
@@ -147,6 +148,7 @@ export default async function ProductPage({
           <ProductGallery product={product} locale={locale} />
         </div>
         <div className={`product-detail-copy ${styles.productCopy}`}>
+          {product.dataSource?.name === "DEMO: Open Products Facts" && <p className="offer-pending" role="status">{messages.demoCatalogNotice}</p>}
           {product.brand && <p className={`eyebrow ${styles.productBrandLabel}`}>{product.brand}</p>}
           <div className={styles.productTitleRow}>
             <h1>{product.name ?? product.slug}</h1>
@@ -168,7 +170,6 @@ export default async function ProductPage({
               {product.inStock ? messages.someVariantsAvailable : product.variants.some((variant) => variant.allowBackorder) ? messages.backorderAvailable : messages.outOfStock}
             </p>}
           </div>
-          {product.description && <p className={`product-description ${styles.productDescription}`}>{product.description}</p>}
           <ProductPurchasePanel product={product} locale={locale} />
           {(product.packageQuantity || product.barcode || product.categories.length > 0) && <section className={styles.productFacts} aria-labelledby="product-facts-title">
             <h2 id="product-facts-title">{messages.productDetailsLabel}</h2>
@@ -180,6 +181,23 @@ export default async function ProductPage({
           </section>}
         </div>
       </article>
+      {product.description && <section className={styles.descriptionSection} aria-labelledby="product-description-title">
+        <h2 id="product-description-title">{messages.productDescriptionLabel}</h2>
+        <p className={styles.productDescription}>{product.description}</p>
+      </section>}
+      {(product.dataSource || product.images.some((image) => image.attribution)) && <details className={styles.sourceCredits}>
+        <summary>{messages.sourceCreditsLabel}</summary>
+        {product.dataSource && <p><strong>{messages.catalogSourceLabel}: </strong>
+          {product.dataSource.url ? <a href={product.dataSource.url} target="_blank" rel="noreferrer">{product.dataSource.name}</a> : product.dataSource.name}
+          {product.dataSource.license && <> · {product.dataSource.licenseUrl ? <a href={product.dataSource.licenseUrl} target="_blank" rel="noreferrer">{product.dataSource.license}</a> : product.dataSource.license}</>}
+        </p>}
+        {product.images.some((image) => image.attribution) && <div><strong>{messages.imageSourcesLabel}</strong><ul>
+          {product.images.filter((image) => image.attribution).map((image) => <li key={image.id}>
+            {image.sourceUrl ? <a href={image.sourceUrl} target="_blank" rel="noreferrer">{image.attribution}</a> : image.attribution}
+            {image.license && <> · {image.licenseUrl ? <a href={image.licenseUrl} target="_blank" rel="noreferrer">{image.license}</a> : image.license}</>}
+          </li>)}
+        </ul></div>}
+      </details>}
       {recommendations.length > 0 && <section className={styles.recommendations} aria-labelledby="related-products-title">
         <div className={styles.recommendationsHeading}>
           <div><p className="eyebrow">{messages.collectionEyebrow}</p><h2 id="related-products-title">{messages.relatedProductsTitle}</h2></div>
@@ -196,6 +214,7 @@ export default async function ProductPage({
           {reviewTotal > 0 && <p>{messages.reviewCount.replace("{count}", String(reviewTotal))}</p>}
         </div>
         {reviews.length === 0 ? <p>{messages.noProductReviews}</p> : <ProductReviewList productId={product.id} initialReviews={reviews} total={reviewTotal} locale={locale} className={styles.reviewList} />}
+        <ProductReviewForm productId={product.id} locale={locale} />
       </section>
     </main>
   );

@@ -1,23 +1,23 @@
 .cartPage { overflow: hidden; padding-bottom: clamp(3rem, 7vw, 6rem); background: var(--bs-body-bg); color: var(--bs-body-color); }
-.banner { position: relative; display: flex; min-height: clamp(15rem, 24vw, 21rem); align-items: flex-end; overflow: hidden; padding: clamp(2rem, 5vw, 4.5rem) clamp(1.25rem, 7vw, 7rem); border-bottom: 1px solid rgb(53 41 43 / 15%); background: var(--rose-nude); }
+.banner { position: relative; display: flex; min-height: clamp(15rem, 24vw, 21rem); align-items: flex-end; overflow: hidden; padding: clamp(2rem, 5vw, 4.5rem) clamp(1.25rem, 7vw, 7rem); border-bottom: 1px solid rgb(78 5 25 / 15%); background: var(--rose-nude); }
 .bannerInner { position: relative; z-index: 1; width: min(100%, 90rem); margin-inline: auto; }
 .bannerEyebrow { margin: 0 0 .65rem; color: var(--cacao); font-size: .68rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
 .banner h1 { max-width: 15ch; margin: 0; color: var(--cacao); font-family: var(--font-editorial), Georgia, serif; font-size: clamp(2.5rem, 5vw, 4.2rem); font-weight: 400; letter-spacing: -.035em; line-height: 1.06; }
-.breadcrumb { margin: 1rem 0 0; padding: 0; color: rgb(53 41 43 / 76%); font-size: .74rem; list-style: none; }
+.breadcrumb { margin: 1rem 0 0; padding: 0; color: rgb(78 5 25 / 76%); font-size: .74rem; list-style: none; }
 .breadcrumb a { color: var(--cacao); text-decoration: underline; text-underline-offset: .2rem; }
 .breadcrumb span { margin-inline: .55rem; }
 .content { width: min(100% - 2.5rem, 90rem); margin: clamp(2rem, 4.5vw, 4rem) auto 0; }
-.loadingMessage, .errorState, .emptyState { display: grid; min-height: 16rem; align-content: center; justify-items: center; gap: 1rem; padding: 2rem; border: 1px solid rgb(53 41 43 / 15%); background: var(--ivory-cream); text-align: center; }
+.loadingMessage, .errorState, .emptyState { display: grid; min-height: 16rem; align-content: center; justify-items: center; gap: 1rem; padding: 2rem; border: 1px solid rgb(78 5 25 / 15%); background: var(--ivory-cream); text-align: center; }
 .loadingMessage { color: var(--cacao); }
 .errorState h2, .emptyState h2 { margin: 0; color: var(--cacao); font-family: var(--font-editorial), Georgia, serif; font-size: clamp(1.45rem, 2.7vw, 2rem); font-weight: 400; }
 .errorState p, .emptyState p { max-width: 35rem; margin: 0; font-size: .84rem; line-height: 1.7; }
 .retryButton, .continueButton { display: inline-flex; min-height: 2.9rem; align-items: center; justify-content: center; padding: .7rem 1.15rem; border: 1px solid var(--cacao); border-radius: 0; background: var(--cacao); color: var(--ivory-cream); font: inherit; font-size: .76rem; font-weight: 650; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
 .retryButton:hover, .continueButton:hover { background: var(--rose-nude); color: var(--cacao); }
 .cartLayout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(19rem, .8fr); align-items: start; gap: clamp(1.5rem, 4vw, 3.5rem); }
-.cartItems { border-top: 1px solid rgb(53 41 43 / 19%); }
-.cartItem { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem 1.5rem; align-items: center; padding: 1.2rem 0; border-bottom: 1px solid rgb(53 41 43 / 15%); }
+.cartItems { border-top: 1px solid rgb(78 5 25 / 19%); }
+.cartItem { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem 1.5rem; align-items: center; padding: 1.2rem 0; border-bottom: 1px solid rgb(78 5 25 / 15%); }
 .productInformation { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 1rem; align-items: center; min-width: 0; }
-.productImage { position: relative; display: grid; width: 5.5rem; height: 6rem; overflow: hidden; place-items: center; border: 1px solid rgb(53 41 43 / 9%); background: var(--ivory-cream); color: var(--cacao); font-size: 1.4rem; }
+.productImage { position: relative; display: grid; width: 5.5rem; height: 6rem; overflow: hidden; place-items: center; border: 1px solid rgb(78 5 25 / 9%); background: var(--ivory-cream); color: var(--cacao); font-size: 1.4rem; }
 .productImage img { object-fit: cover; }
 .productName { display: inline-block; color: var(--cacao); font-family: var(--font-editorial), Georgia, serif; font-size: 1.08rem; font-weight: 500; }
 .productName:hover { color: var(--rose-strong); }
@@ -26,11 +26,11 @@
 .imageCredit a { color: var(--cacao); text-decoration: underline; text-underline-offset: .12rem; }
 .unitPrice { margin: 0; color: var(--cacao); font-size: .78rem; font-weight: 600; }
 .unitPrice del { margin-right: .4rem; color: var(--c-ink-3, #75696B); font-size: .9em; }
-.unitPrice strong { color: #9B3B49; font-weight: 700; }
+.unitPrice strong { color: var(--brand-burgundy); font-weight: 700; }
 .itemActions { display: flex; align-items: center; justify-content: flex-end; gap: .7rem; }
-.quantityControl { display: grid; grid-template-columns: 2rem 2.25rem 2rem; height: 2.25rem; align-items: center; border: 1px solid rgb(53 41 43 / 25%); text-align: center; }
+.quantityControl { display: grid; grid-template-columns: 2rem 2.25rem 2rem; height: 2.25rem; align-items: center; border: 1px solid rgb(78 5 25 / 25%); text-align: center; }
 .quantityControl button { display: grid; height: 100%; place-items: center; border: 0; background: var(--ivory-cream); color: var(--cacao); font: inherit; cursor: pointer; }
-.quantityControl button:hover:not(:disabled) { background: rgb(238 159 168 / 25%); }
+.quantityControl button:hover:not(:disabled) { background: rgb(130 3 43 / 25%); }
 .quantityControl button:disabled { opacity: .45; cursor: not-allowed; }
 .quantityControl span { font-size: .75rem; }
 .lineTotal { min-width: 5.5rem; color: var(--cacao); font-size: .82rem; font-weight: 600; text-align: right; }
@@ -38,16 +38,16 @@
 .removeButton:disabled, .retryButton:disabled { opacity: .55; cursor: wait; }
 .unavailable { margin: .4rem 0 0; color: var(--rose-strong); font-size: .7rem; }
 .inlineError { margin: 1rem 0 0; padding: .8rem 1rem; border-left: 3px solid var(--rose-strong); background: var(--ivory-cream); font-size: .78rem; }
-.summary { position: sticky; top: 1.5rem; padding: 1.5rem; border: 1px solid rgb(53 41 43 / 18%); background: var(--ivory-cream); }
+.summary { position: sticky; top: 1.5rem; padding: 1.5rem; border: 1px solid rgb(78 5 25 / 18%); background: var(--ivory-cream); }
 .summary h2 { margin: 0 0 1.15rem; color: var(--cacao); font-family: var(--font-editorial), Georgia, serif; font-size: 1.55rem; font-weight: 400; }
 .summaryRows { margin: 0; padding: 0; list-style: none; }
-.summaryRows li { display: flex; justify-content: space-between; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid rgb(53 41 43 / 13%); font-size: .8rem; }
+.summaryRows li { display: flex; justify-content: space-between; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid rgb(78 5 25 / 13%); font-size: .8rem; }
 .summaryRows strong { color: var(--cacao); white-space: nowrap; }
-.couponForm { display: grid; gap: .55rem; margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid rgb(53 41 43 / 15%); }
+.couponForm { display: grid; gap: .55rem; margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid rgb(78 5 25 / 15%); }
 .couponForm > label { color: var(--cacao); font-size: .75rem; font-weight: 600; }
 .couponPolicy { margin: -.25rem 0 .2rem; color: var(--c-ink-3, #75696B); font-size: .7rem; line-height: 1.5; }
 .couponForm > div { display: flex; gap: .5rem; }
-.couponForm input { min-width: 0; min-height: 2.8rem; flex: 1; padding: .65rem .75rem; border: 1px solid rgb(53 41 43 / 25%); border-radius: 0; background: var(--bs-body-bg); color: var(--bs-body-color); font: inherit; font-size: .78rem; }
+.couponForm input { min-width: 0; min-height: 2.8rem; flex: 1; padding: .65rem .75rem; border: 1px solid rgb(78 5 25 / 25%); border-radius: 0; background: var(--bs-body-bg); color: var(--bs-body-color); font: inherit; font-size: .78rem; }
 .couponForm button { padding: .65rem .8rem; border: 1px solid var(--cacao); border-radius: 0; background: var(--cacao); color: var(--ivory-cream); font: inherit; font-size: .73rem; font-weight: 600; cursor: pointer; }
 .couponForm button:disabled { opacity: .5; cursor: not-allowed; }
 .couponApplied { display: flex; align-items: center; gap: .4rem; margin: 0; color: var(--bs-body-color); font-size: .74rem; }

@@ -18,3 +18,5 @@
 - Le pop-up est limité à une apparition par session après fermeture.
 - L'inscription est enregistrée en base, mais l'e-mail de confirmation/code n'est pas envoyé et le code n'est pas encore applicable au checkout.
 - Le contrat de la remise (code, cumulabilité, durée et exceptions) reste à préciser avant l'activation commerciale de l'envoi de codes.
+
+> Mise à jour du 2026-12-06 : les règles commerciales de l'offre en ligne ont été approuvées dans [`2026-12-06-offre-newsletter-bienvenue.md`](2026-12-06-offre-newsletter-bienvenue.md). Elles remplacent la portée « site ou boutique » ci-dessus. L'émission du code reste conditionnée à l'activation du checkout et à l'envoi des courriels.

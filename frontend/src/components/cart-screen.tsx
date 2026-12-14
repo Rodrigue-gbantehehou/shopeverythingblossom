@@ -91,7 +91,7 @@ export function CartScreen({ locale }: { locale: Locale }) {
                     <article className={styles.cartItem} key={item.product.id}>
                       <div className={styles.productInformation}>
                         <Link className={styles.productImage} href={`/${locale}/products/${encodeURIComponent(item.product.slug)}/${encodeURIComponent(item.product.id)}`} aria-label={name}>
-                          {image ? <Image src={image} alt={cover?.altText ?? name} fill sizes="80px" unoptimized /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
+                          {image ? <Image src={image} alt={cover?.altText ?? name} fill sizes="80px" /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
                         </Link>
                         <div>
                           <Link className={styles.productName} href={`/${locale}/products/${encodeURIComponent(item.product.slug)}/${encodeURIComponent(item.product.id)}`}>{name}</Link>

@@ -104,6 +104,8 @@ final class ProductCatalogService
             ],
             'name' => $translation?->getName(),
             'description' => $translation?->getDescription(),
+            'seoTitle' => $translation?->getSeoTitle(),
+            'seoDescription' => $translation?->getSeoDescription(),
             'contentLocale' => $translation?->getLocale(),
             'price' => $priceMinor === null ? null : ['amountMinor' => $priceMinor, 'currency' => 'XOF'],
             'promotionPrice' => $promotionPriceMinor === null ? null : ['amountMinor' => $promotionPriceMinor, 'currency' => 'XOF'],

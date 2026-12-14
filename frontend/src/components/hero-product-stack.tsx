@@ -59,14 +59,14 @@ export function HeroProductStack({
           const relative = (index - activeIndex + Math.min(products.length, 3)) % Math.min(products.length, 3);
           return (
             <div className={`hero-stack-card hero-stack-card-${relative}`} key={product.id}>
-              {image && <Image src={image} alt="" fill sizes="(max-width: 760px) 55vw, 25vw" unoptimized />}
+              {image && <Image src={image} alt="" fill sizes="(max-width: 760px) 55vw, 25vw" />}
             </div>
           );
         })}
       </div>
       <Link className="hero-stack-active" href={`/${locale}/products/${encodeURIComponent(activeProduct.slug)}/${encodeURIComponent(activeProduct.id)}`}>
         <span className="hero-stack-image">
-          {activeImage ? <Image src={activeImage} alt={activeCover?.altText ?? activeProduct.name ?? ""} fill priority sizes="(max-width: 760px) 70vw, 28vw" unoptimized /> : <span>{activeProduct.name ?? activeProduct.slug}</span>}
+          {activeImage ? <Image src={activeImage} alt={activeCover?.altText ?? activeProduct.name ?? ""} fill priority sizes="(max-width: 760px) 70vw, 28vw" /> : <span>{activeProduct.name ?? activeProduct.slug}</span>}
         </span>
         <span className="hero-stack-copy">
           <span className="hero-stack-kicker">{activeProduct.brand ?? featuredLabel}</span>

@@ -34,7 +34,7 @@
   --ivory-cream: var(--bs-light);
   --rose-strong: #82032B;
   --font-body: "Open Sans Variable", "Segoe UI", Arial, sans-serif;
-  --font-editorial: "Playfair Display Variable", Georgia, serif;
+  --font-editorial: var(--font-cormorant), "Playfair Display Variable", Georgia, serif;
   --c-bg: #FFF8F7;
   --c-bg-alt: #F8F5F1;
   --c-surface: #FFFDFC;
@@ -696,18 +696,19 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--cacao); outline
   .home-static-product-grid .dz-content { min-height: 7.5rem; justify-content: flex-start; padding: .75rem .7rem .85rem; }
   .home-static-product-grid .title { font-size: .95rem; }
   .home-static-product-grid .price { font-size: .82rem; }
-  .home-product-carousel { grid-template-columns: 1.55rem minmax(0, 1fr) 1.55rem; gap: 0.35rem; padding-inline: 0.45rem; }
-  .product-grid.home-product-carousel-viewport { width: 100%; min-width: 0; grid-column: 2; grid-row: 1; grid-auto-columns: 100%; gap: 0.7rem; }
-  .home-product-carousel-previous { grid-column: 1; grid-row: 1; justify-self: center; }
-  .home-product-carousel-next { grid-column: 3; grid-row: 1; justify-self: center; }
-  .home-product-carousel-control { width: 1.55rem; height: 1.55rem; }
-  .home-product-carousel-control svg { width: 0.65rem; height: 0.65rem; }
+  /* Mobile: two cards per view like the other product grids, swipeable; the two arrows sit below with full-size touch targets. */
+  .home-product-carousel { grid-template-columns: 1fr 1fr; column-gap: 0.75rem; row-gap: 1rem; padding-inline: 0; }
+  .product-grid.home-product-carousel-viewport { width: 100%; min-width: 0; grid-column: 1 / -1; grid-row: 1; grid-auto-columns: calc((100% - 0.75rem) / 2); gap: 0.75rem; padding-inline: 1.2rem; scroll-padding-inline: 1.2rem; }
+  .home-product-carousel-previous { grid-column: 1; grid-row: 2; justify-self: end; }
+  .home-product-carousel-next { grid-column: 2; grid-row: 2; justify-self: start; }
+  .home-product-carousel-control { width: 2.75rem; height: 2.75rem; }
+  .home-product-carousel-control svg { width: 0.85rem; height: 0.85rem; }
   .home-product-carousel-viewport > .shop-card { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-items: stretch; }
-  .home-product-carousel-viewport .dz-media { min-height: 0; max-height: clamp(12rem, 60vw, 15rem); aspect-ratio: 1.35; }
-  .home-product-carousel-viewport .dz-media > img { object-fit: contain; background: var(--ivory-cream); }
-  .home-product-carousel-viewport .dz-content { min-width: 0; min-height: 9.5rem; flex-direction: column; align-items: stretch; justify-content: center; gap: 0.55rem; border-top: 1px solid var(--c-line); border-left: 0; padding: 0.85rem 1rem 1rem; }
+  .home-product-carousel-viewport .dz-media { min-height: 0; max-height: none; aspect-ratio: 1; }
+  .home-product-carousel-viewport .dz-media > img { object-fit: cover; object-position: center; background: var(--ivory-cream); }
+  .home-product-carousel-viewport .dz-content { min-width: 0; min-height: 6rem; flex-direction: column; align-items: stretch; justify-content: center; gap: 0.4rem; border-top: 1px solid var(--c-line); border-left: 0; padding: 0.7rem 0.75rem 0.8rem; }
   .home-product-carousel-viewport .inner-content { width: 100%; min-width: 0; }
-  .home-product-carousel-viewport .dz-content .title { font-size: 0.95rem; }
+  .home-product-carousel-viewport .dz-content .title { font-size: 0.88rem; }
   .home-product-carousel-viewport .dz-content .title a { overflow-wrap: anywhere; }
   .home-product-carousel-viewport .product-card-categories { font-size: 0.66rem; }
   .home-product-carousel-viewport .dz-content .price { font-size: 0.82rem; }
@@ -755,9 +756,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--cacao); outline
 }
 
 @media (max-width: 360px) {
-  .home-product-carousel { grid-template-columns: 1.45rem minmax(0, 1fr) 1.45rem; gap: 0.25rem; padding-inline: 0.25rem; }
-  .home-product-carousel-control { width: 1.45rem; height: 1.45rem; }
-  .home-product-carousel-control svg { width: 0.6rem; height: 0.6rem; }
+  .product-grid.home-product-carousel-viewport { grid-auto-columns: calc((100% - 0.5rem) / 2); gap: 0.5rem; padding-inline: 1rem; scroll-padding-inline: 1rem; }
   .home-product-carousel-viewport .dz-content { padding: 0.75rem; }
   .product-card-mobile-actions { gap: 0.25rem; }
   .product-card-mobile-actions .shop-action { min-width: 1.8rem; min-height: 1.8rem; padding: 0.32rem; }
@@ -791,3 +790,16 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--cacao); outline
 
 .admin-product-related-section { width: min(100%, 64rem); margin-top: 1rem; border: 1px solid var(--admin-line); background: #fff; }
 .admin-product-next-step { width: min(100%, 64rem); margin: .25rem 0; padding: .7rem .8rem; border-left: 3px solid var(--rose-strong); background: #fff; }
+
+/* Home FAQ: intro + help box on the left, accordion on the right (one answer open at a time). */
+.home-faq-columns { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr); gap: clamp(2rem, 5vw, 5rem); align-items: start; }
+.home-faq-intro h2 { margin: 0.35rem 0 0.75rem; font-size: clamp(2rem, 1.4rem + 2.2vw, 3.2rem); line-height: 1.05; }
+.home-faq-help { margin-top: 1.75rem; padding: 1.4rem 1.5rem; border: 1px solid rgb(78 5 25 / 14%); background: var(--c-surface, #FFFDFC); }
+.home-faq-help-title { margin: 0 0 0.4rem; color: var(--cacao); font-family: var(--font-editorial); font-size: 1.35rem; font-weight: 600; }
+.home-faq-help > p:not(.home-faq-help-title) { margin: 0; font-size: 0.9rem; line-height: 1.65; }
+.home-faq-help-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-top: 1.1rem; }
+.home-faq-item summary { font-family: var(--font-editorial); font-size: 1.2rem; font-weight: 600; }
+@media (max-width: 860px) {
+  .home-faq-columns { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+  .home-faq-help { order: 2; }
+}

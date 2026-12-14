@@ -126,7 +126,7 @@ export function PrimaryNavigation({ locale, contactEmail, whatsappHref, categori
           const price = spotlightProduct.promotionPrice ?? spotlightProduct.price;
           return <Link className={styles.departmentSpotlight} href={productHref} onClick={closeMenu}>
             <span className={styles.spotlightEyebrow}>{hasPromotion ? messages.storePromoBadge : messages.featured}</span>
-            <span className={styles.spotlightImage}><Image src={imageUrl} alt={image.altText ?? spotlightProduct.name ?? ""} fill sizes="(max-width: 1200px) 28vw, 18vw" unoptimized /></span>
+            <span className={styles.spotlightImage}><Image src={imageUrl} alt={image.altText ?? spotlightProduct.name ?? ""} fill sizes="(max-width: 1200px) 28vw, 18vw" /></span>
             <span className={styles.spotlightName}>{spotlightProduct.name ?? spotlightProduct.slug}</span>
             {price && <span className={styles.spotlightPrice}>{formatPrice(price.amountMinor, "XOF", locale)}</span>}
           </Link>;

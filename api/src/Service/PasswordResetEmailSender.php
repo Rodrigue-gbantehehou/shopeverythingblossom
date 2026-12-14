@@ -14,7 +14,7 @@ final class PasswordResetEmailSender
         $isFrench = $locale === 'fr';
         $this->emails->send(
             $user->getEmail(),
-            $isFrench ? 'Réinitialiser votre mot de passe — Everything Blossom' : 'Reset your password — Everything Blossom',
+            $isFrench ? 'Réinitialiser votre mot de passe — Blossom Treasure Cosmetics' : 'Reset your password — Blossom Treasure Cosmetics',
             sprintf('emails/password-reset.%s.html.twig', $isFrench ? 'fr' : 'en'),
             $locale,
             [

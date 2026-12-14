@@ -14,6 +14,8 @@
 
 > **Owner-approved catalogue update (2026-12-14):** Product variants and sales markets are removed. Categories remain; each product has one XOF current price, an optional XOF promotional price, and one simple stock quantity. The promotion applies while its price is set. This update supersedes earlier requirements below concerning variants, market selection, per-market prices, and variant stock. See [`docs/decisions/2026-12-14-catalogue-sans-variantes-ni-marches.md`](docs/decisions/2026-12-14-catalogue-sans-variantes-ni-marches.md).
 
+> **Owner-approved category clarification (2026-12-14):** The catalogue uses one `Category` type and database table, with an optional parent relationship. “Department” and “rayon” are not separate concepts in the interface or schema. This clarification supersedes the earlier terminology in [`docs/decisions/2026-12-04-boutique-multi-rayons-vendeur-unique.md`](docs/decisions/2026-12-04-boutique-multi-rayons-vendeur-unique.md).
+
 ---
 
 # 1. PROJECT MISSION

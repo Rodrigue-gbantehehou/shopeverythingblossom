@@ -58,13 +58,14 @@ export function CookieConsentManager({ locale }: { locale: Locale }) {
     setConsent(saved);
     setOptional({ analytics: saved.analytics, marketing: saved.marketing });
     setMode(null);
+    window.dispatchEvent(new Event("seb:cookie-preferences-saved"));
   };
 
   return (
     <section className={styles.panel} aria-label={messages.cookieBannerTitle}>
       <div className={styles.headingRow}>
         <div>
-          <p className={styles.eyebrow}>Everything Blossom</p>
+          <p className={styles.eyebrow} translate="no">Blossom Treasure Cosmetics</p>
           <h2>{mode === "notice" ? messages.cookieBannerTitle : messages.cookiePreferencesTitle}</h2>
         </div>
         {mode === "settings" && <button className={styles.close} type="button" onClick={() => setMode(consent ? null : "notice")} aria-label={messages.cookieCloseSettings}>×</button>}

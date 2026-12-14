@@ -2,6 +2,13 @@
 
 Dernière mise à jour : 2026-12-14
 
+## Mise à jour — SEO, catégories et accueil — 2026-12-14
+
+- Les pages publiques définissent des titres et descriptions EN/FR, canoniques et hreflang par page. Les fiches produit utilisent aussi les métadonnées SEO localisées du catalogue public ; le sitemap expose les pages confirmées About, Contact et les FAQ publiées. Les vues privées et contenus non publiés sont exclus de l’indexation.
+- La taxonomie utilise une seule table `Category` avec lien parent/enfant ; il n’existe pas de table `Department`. Les libellés frontend parlent uniquement de catégories.
+- L’inspection mobile a trouvé un débordement horizontal de 16 px causé par le menu mobile fermé, dont le bord droit était décalé de `-1rem`. Le hero réservait aussi 27 rem même si aucun produit API n’avait d’image. Les deux comportements sont corrigés dans les styles et le rendu.
+- Le bouton flottant WhatsApp dépend du numéro extrait de la page Contact publiée par l’API ; si l’API échoue ou si le numéro manque dans le texte Contact, le bouton est masqué. L’aperçu local était en état API indisponible au moment de l’observation.
+
 ## Changement de modèle demandé — 2026-12-14
 
 - Le propriétaire confirme la suppression des variantes et marchés, le XOF comme devise unique, une quantité simple par produit, et le prix promotionnel actif tant qu'il est renseigné. Le code backend/frontend et la migration vers l'avant sont poussés dans `fbba2a9`. La migration a été appliquée à la base locale `shop_everything_blossom` après sauvegarde et précontrôle sans conflit; Doctrine confirme que le schéma est synchronisé et qu'aucune migration n'est en attente. La migration de production reste à exécuter après sauvegarde et contrôle des données serveur. Voir [`decisions/2026-12-14-catalogue-sans-variantes-ni-marches.md`](decisions/2026-12-14-catalogue-sans-variantes-ni-marches.md).

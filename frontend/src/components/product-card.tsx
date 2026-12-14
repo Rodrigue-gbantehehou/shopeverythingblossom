@@ -41,6 +41,7 @@ export function ProductCard({ product, locale, actionsBelowPriceOnMobile = false
     try {
       await add(product.id, 1);
       setCartMessage(messages.addedToBag);
+      window.setTimeout(() => setCartMessage(""), 2500);
     } catch {
       setCartMessage(messages.requestFailed);
     } finally {
@@ -75,7 +76,7 @@ export function ProductCard({ product, locale, actionsBelowPriceOnMobile = false
       }} onTouchCancel={() => { touchStartX.current = null; }}>
         {!isDemoListing && !product.inStock && <span className={styles.stockBadge}>{messages.outOfStock}</span>}
         {regularPrice && <span className={styles.saleBadge}>{messages.storePromoBadge}</span>}
-        {activeImage ? <Image key={activeImage.id} src={activeImage.src} alt={activeImage.altText ?? product.name ?? ""} fill sizes="(max-width: 640px) 46vw, (max-width: 900px) 46vw, 18vw" loading={eagerImage ? "eager" : "lazy"} unoptimized /> : <span className="image-pending">{messages.productImageUnavailable}</span>}
+        {activeImage ? <Image key={activeImage.id} src={activeImage.src} alt={activeImage.altText ?? product.name ?? ""} fill sizes="(max-width: 640px) 46vw, (max-width: 900px) 46vw, 18vw" loading={eagerImage ? "eager" : "lazy"} /> : <span className="image-pending">{messages.productImageUnavailable}</span>}
         {images.length > 1 && <>
           <button type="button" className={`${styles.galleryControl} ${styles.galleryPrevious}`} aria-label={messages.galleryPreviousImage} onTouchStart={(event) => event.stopPropagation()} onClick={showPreviousImage}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
@@ -101,6 +102,9 @@ export function ProductCard({ product, locale, actionsBelowPriceOnMobile = false
           </div>
         </div>
         {actionsBelowPriceOnMobile && renderActions("product-card-mobile-actions")}
+        <button className={styles.addButton} type="button" disabled={!canBuy || adding} aria-busy={adding} data-added={cartMessage === messages.addedToBag || undefined} onClick={() => void addToCart()}>
+          {!product.price ? messages.priceToBeConfirmed : !canBuy ? messages.outOfStock : adding ? messages.loading : cartMessage === messages.addedToBag ? messages.addedToBag : messages.addToBag}
+        </button>
       </div>
     </article>
   );

@@ -32,20 +32,25 @@ export async function generateMetadata({
     const route = (language: Locale) => `/${language}/products/${encodeURIComponent(product.slug)}/${encodeURIComponent(product.id)}`;
     const cover = product.images.find((image) => image.cover) ?? product.images[0];
     const image = cover ? resolveProductImage(cover.path) : null;
-    const title = product.name ?? product.slug;
+    const title = product.seoTitle?.trim() || product.name || product.slug;
+    const description = product.seoDescription?.trim() || product.description || undefined;
     return {
       title,
-      ...(product.description ? { description: product.description } : {}),
+      ...(description ? { description } : {}),
       alternates: {
         canonical: route(localeParam),
         languages: { en: route("en"), fr: route("fr") },
       },
       openGraph: {
         title,
-        ...(product.description ? { description: product.description } : {}),
+        ...(description ? { description } : {}),
         type: "website",
+        siteName: "Blossom Treasure Cosmetics",
+        url: route(localeParam),
+        locale: localeParam === "fr" ? "fr_FR" : "en_US",
         ...(image ? { images: [{ url: image, alt: cover?.altText ?? product.name ?? title }] } : {}),
       },
+      twitter: { card: "summary_large_image", title, ...(description ? { description } : {}), ...(image ? { images: [image] } : {}) },
     };
   } catch {
     return { title: getMessages(localeParam).productUnavailable };

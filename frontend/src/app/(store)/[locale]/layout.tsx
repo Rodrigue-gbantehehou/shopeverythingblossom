@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { Cormorant } from "next/font/google";
 import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -16,16 +17,18 @@ import "@/app/globals.css";
 import "@/app/template-animate.css";
 import "@/app/home-hero.css";
 
+// Headings font (client reference: hairsbydinma.com). Body text stays in Open Sans for readability on small screens.
+const cormorant = Cormorant({ subsets: ["latin", "latin-ext"], weight: ["500", "600", "700"], variable: "--font-cormorant", display: "swap" });
+
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale: localeParam } = await params;
   const locale: Locale = isLocale(localeParam) ? localeParam : "en";
   const messages = getMessages(locale);
   return {
     metadataBase: getSiteUrl(),
-    title: { default: "Everything Blossom", template: "%s | Everything Blossom" },
+    title: { default: messages.homeSeoTitle, template: "%s | Blossom Treasure Cosmetics" },
     description: messages.siteDescription,
-    alternates: { canonical: `/${locale}`, languages: { en: "/en", fr: "/fr" } },
-    openGraph: { siteName: "Everything Blossom", type: "website", url: `/${locale}`, locale: locale === "fr" ? "fr_FR" : "en_US" },
+    openGraph: { title: messages.homeSeoTitle, description: messages.siteDescription, siteName: "Blossom Treasure Cosmetics", type: "website", locale: locale === "fr" ? "fr_FR" : "en_US" },
   };
 }
 
@@ -49,7 +52,7 @@ export default async function LocaleLayout({
 
 
   return (
-    <html lang={locale} data-theme-color="blossom-burgundy-amber" data-scroll-behavior="smooth">
+    <html lang={locale} className={cormorant.variable} data-theme-color="blossom-burgundy-amber" data-scroll-behavior="smooth">
       <body>
         <TemplateMotion />
         <SessionProvider>

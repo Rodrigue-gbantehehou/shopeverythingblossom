@@ -35,7 +35,9 @@ Le modèle relationnel complet à implémenter est décrit dans [`database-model
 
 La direction approuvée le 2026-12-14 retire les variantes et les marchés; les prix courant et promotionnel résident directement sur le produit en XOF, avec une quantité simple de stock par produit. Les règles de contrôle des anciennes données avant suppression des tables sont dans [`decisions/2026-12-14-catalogue-sans-variantes-ni-marches.md`](decisions/2026-12-14-catalogue-sans-variantes-ni-marches.md).
 
-La boutique multi-rayons à vendeur unique est approuvée ; les rayons sont les catégories racines de l'API, sans vendeurs tiers ni produits fictifs. Les rayons initiaux demandés et les familles détaillées restant à confirmer sont précisés dans [`decisions/2026-12-04-boutique-multi-rayons-vendeur-unique.md`](decisions/2026-12-04-boutique-multi-rayons-vendeur-unique.md). L'audit et ses propositions techniques restent consultables dans [`proposals/2026-12-03-audit-boutique-multi-rayons.md`](proposals/2026-12-03-audit-boutique-multi-rayons.md).
+La décision du 2026-12-04 a établi le modèle de boutique à vendeur unique et l’organisation des catégories. Sa terminologie « rayons » est remplacée par la décision du 2026-12-14, qui confirme un seul type de catégorie ; l’ancien cadrage reste consultable dans [`decisions/2026-12-04-boutique-multi-rayons-vendeur-unique.md`](decisions/2026-12-04-boutique-multi-rayons-vendeur-unique.md) et [`proposals/2026-12-03-audit-boutique-multi-rayons.md`](proposals/2026-12-03-audit-boutique-multi-rayons.md).
+
+La décision du 2026-12-14 précise que l’interface et la base utilisent uniquement des catégories, sans entité « rayon » ou « département » distincte. Le modèle reste une table `Category` avec parent facultatif ; voir [`decisions/2026-12-14-categories-sans-rayons.md`](decisions/2026-12-14-categories-sans-rayons.md), qui remplace la terminologie de la décision précédente.
 
 Les fiches externes issues d’Open Products Facts servent uniquement à illustrer la démonstration : elles sont signalées, sans prix ni stock, et ne représentent pas l’assortiment confirmé de la boutique. Voir [`decisions/2026-12-04-catalogue-demo-open-products-facts.md`](decisions/2026-12-04-catalogue-demo-open-products-facts.md).
 
@@ -59,7 +61,7 @@ Les réglages commerciaux administrables par le propriétaire, le registre exten
 
 Le propriétaire configure depuis l'administration les paramètres de livraison, fournisseurs de paiement et politiques opérationnelles ; l'architecture d'adaptateurs et la protection des secrets sont approuvées dans [`decisions/2026-12-03-configuration-commerce-proprietaire.md`](decisions/2026-12-03-configuration-commerce-proprietaire.md). Le contrat actuel est décrit dans [`api-contract.md`](api-contract.md).
 
-La commande idempotente de création des rayons initiaux, son mode aperçu et les commandes cPanel de production sont décrits dans [`deploiement-production-o2switch.md`](deploiement-production-o2switch.md). Les filtres d'un rayon couvrent aussi ses sous-catégories.
+La commande idempotente de création des catégories initiales, son mode aperçu et les commandes cPanel de production sont décrits dans [`deploiement-production-o2switch.md`](deploiement-production-o2switch.md). L’ancien nom de commande reste disponible comme alias de compatibilité.
 
 La décision [`decisions/2026-12-03-commandes-sur-reapprovisionnement.md`](decisions/2026-12-03-commandes-sur-reapprovisionnement.md) décrivait les variantes de l'ancien modèle et ne s'applique plus au catalogue actuel.
 

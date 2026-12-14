@@ -21,6 +21,8 @@ export type Product = {
   dataSource: { name: string; url: string | null; license: string | null; licenseUrl: string | null } | null;
   name: string | null;
   description: string | null;
+  seoTitle: string | null;
+  seoDescription: string | null;
   contentLocale: Locale | null;
   price: { amountMinor: number; currency: "XOF" } | null;
   promotionPrice: { amountMinor: number; currency: "XOF" } | null;

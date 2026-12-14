@@ -17,6 +17,7 @@
   margin-inline: auto;
   padding: clamp(1.5rem, 3vw, 3rem) clamp(1.25rem, 6vw, 6rem);
 }
+.beauty-hero-inner-empty { min-height: auto; grid-template-columns: minmax(0, 1fr); }
 
 .beauty-hero-copy { position: relative; z-index: 1; max-width: 34rem; }
 .beauty-hero-kicker { margin: 0 0 1.25rem; color: #F8F5F1; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; }
@@ -89,6 +90,8 @@
 .home-editorial-copy .button { min-height: 2.5rem; margin-top: 0; padding-block: .55rem; font-size: .66rem; }
 .home-editorial-image { position: relative; min-width: 0; min-height: 13rem; overflow: hidden; margin: 0; background: var(--rose-nude); }
 .home-editorial-image img { object-fit: cover; }
+.home-editorial-image > a { position: absolute; inset: 0; display: block; color: inherit; }
+.home-editorial-image > a figcaption { font-size: .82rem; font-weight: 600; }
 .home-editorial-image figcaption { position: absolute; right: 0; bottom: 0; left: 0; padding: 2.4rem 1.2rem .9rem; background: linear-gradient(transparent, rgb(78 5 25 / 74%)); color: white; font-size: .69rem; line-height: 1.5; }
 .home-closing-note { padding: .85rem clamp(1.2rem, 4vw, 4rem); background: var(--rose-nude); }
 .home-closing-inner { display: flex; width: 100%; max-width: 88rem; min-height: 2.7rem; align-items: center; gap: clamp(.7rem, 1.8vw, 1.4rem); margin-inline: auto; }

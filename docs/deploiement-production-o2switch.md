@@ -67,7 +67,7 @@ Pour les courriels, créer/vérifier la boîte choisie et renseigner `MAILER_DSN
    ```
 
 3. Créer le premier administrateur avec `php bin/console app:security:bootstrap-admin --env=prod` depuis un terminal interactif sécurisé. Le mot de passe est demandé sans argument de commande. N’accorder que les permissions nécessaires; protéger immédiatement le compte par un mot de passe unique.
-4. Exécuter `php bin/console app:catalog:ensure-departments --env=prod` pour voir l’aperçu des rayons initiaux. Après revue, ajouter `--apply` pour les créer. La commande ne crée pas de stock ni d’assortiment réel.
+4. Exécuter `php bin/console app:catalog:ensure-categories --env=prod` pour voir l’aperçu des catégories initiales. Après revue, ajouter `--apply` pour les créer. La commande ne crée pas de stock ni d’assortiment réel. L’ancien nom `ensure-departments` fonctionne encore comme alias.
 5. Charger le catalogue réel, les prix XOF, les quantités de stock, catégories, contenus CMS et paramètres commerciaux depuis l’administration, après confirmation des données par le propriétaire. Ne pas publier les brouillons légaux avant relecture et validation.
 
 La commande `app:payments:expire-pending` libère le stock réservé par les paiements non terminés au bout de 30 minutes. Configurer une tâche cron cPanel, par exemple toutes les 5 minutes, vers `php <CHEMIN_RELEASE_API>/bin/console app:payments:expire-pending --env=prod`, avec le bon répertoire de travail et les variables de production. Vérifier le journal de la tâche après activation.

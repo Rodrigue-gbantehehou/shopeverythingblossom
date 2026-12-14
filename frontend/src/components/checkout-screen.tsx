@@ -327,7 +327,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
                 const cover = item.product.images.find((image) => image.cover) ?? item.product.images[0];
                 const image = cover ? resolveProductImage(cover.path) : null;
                 return <li className={styles.item} key={item.product.id}>
-                  <span className={styles.itemImage}>{image ? <Image src={image} alt={cover?.altText ?? ""} width={72} height={80} unoptimized /> : <span aria-hidden="true">—</span>}<small>{item.quantity}</small></span>
+                  <span className={styles.itemImage}>{image ? <Image src={image} alt={cover?.altText ?? ""} width={72} height={80} /> : <span aria-hidden="true">—</span>}<small>{item.quantity}</small></span>
                   <span className={styles.itemName}>{item.product.name ?? item.product.slug}{item.regularUnitPrice && item.regularUnitPrice.amountMinor > item.unitPrice.amountMinor && <small>{m.storePromoDiscountLabel}</small>}</span>
                   <strong>{item.regularUnitPrice && item.regularUnitPrice.amountMinor > item.unitPrice.amountMinor && <del><span className="visually-hidden">{m.storePromoOriginalPrice}: </span>{formatPrice(item.regularUnitPrice.amountMinor * item.quantity, item.regularUnitPrice.currency, locale)}</del>}{formatPrice(item.lineTotal.amountMinor, item.lineTotal.currency, locale)}</strong>
                 </li>;

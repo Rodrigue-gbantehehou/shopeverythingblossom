@@ -15,7 +15,7 @@ final readonly class AccountVerificationEmailSender
         $isFrench = $locale === 'fr';
         $this->emails->send(
             $recipient ?? $user->getEmail(),
-            $isFrench ? 'Confirmez votre adresse e-mail — Everything Blossom' : 'Verify your email — Everything Blossom',
+            $isFrench ? 'Confirmez votre adresse e-mail — Blossom Treasure Cosmetics' : 'Verify your email — Blossom Treasure Cosmetics',
             sprintf('emails/account-verification.%s.html.twig', $isFrench ? 'fr' : 'en'),
             $locale,
             ['verification_url' => $verificationUrl, 'expires_in' => $expiresIn],

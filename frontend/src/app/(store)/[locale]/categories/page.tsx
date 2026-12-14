@@ -4,13 +4,15 @@ import { CategoryList } from "@/components/category-list";
 import { getCategories, getProducts, withCategoryImages, type Category } from "@/lib/catalog";
 import { parseCatalogPage } from "@/lib/catalog-query";
 import { getMessages, isLocale, type Locale } from "@/lib/i18n";
+import { localizedPageMetadata } from "@/lib/seo";
 
 const PAGE_SIZE = 50;
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return { title: "Categories" };
-  return { title: getMessages(locale).categories };
+  const messages = getMessages(locale);
+  return localizedPageMetadata(locale, "/categories", messages.categoriesSeoTitle, messages.categoriesSeoDescription);
 }
 
 export default async function CategoriesPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ page?: string | string[] }> }) {

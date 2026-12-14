@@ -24,7 +24,7 @@ final class KkiapayProviderDefinition extends ProviderDefinition implements Paym
     public function configurationFields(): array
     {
         return [
-            ['key' => 'publicKey', 'type' => 'text', 'label' => ['en' => 'Public key', 'fr' => 'Clé publique'], 'secret' => false, 'required' => true, 'default' => 'c7fd952ed44a6fa177f4ab144786cb76d389926a'],
+            ['key' => 'publicKey', 'type' => 'text', 'label' => ['en' => 'Public key', 'fr' => 'Clé publique'], 'secret' => false, 'required' => true, 'default' => ''],
             ['key' => 'privateKey', 'type' => 'password', 'label' => ['en' => 'Private key', 'fr' => 'Clé privée'], 'secret' => true, 'required' => true, 'configuredKey' => 'privateKeyConfigured'],
             ['key' => 'secretKey', 'type' => 'password', 'label' => ['en' => 'Secret key', 'fr' => 'Clé secrète'], 'secret' => true, 'required' => true, 'configuredKey' => 'secretConfigured'],
             ['key' => 'webhookSecret', 'type' => 'password', 'label' => ['en' => 'Webhook signing secret', 'fr' => 'Secret de signature du webhook'], 'secret' => true, 'required' => true, 'configuredKey' => 'webhookSecretConfigured'],

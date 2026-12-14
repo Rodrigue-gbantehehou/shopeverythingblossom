@@ -26,7 +26,8 @@
 }
 
 .card .media img {
-  object-fit: contain;
+  object-fit: cover;
+  object-position: center;
 }
 
 .galleryControl {
@@ -149,3 +150,24 @@
   .card { transition: none; }
   .card:hover { transform: none; }
 }
+
+/* Always-visible add-to-cart button under the price (works on touch screens without hover). */
+.addButton {
+  width: 100%;
+  min-height: 2.6rem;
+  margin-top: auto;
+  border: 1px solid var(--brand-burgundy, #82032B);
+  background: transparent;
+  color: var(--brand-burgundy, #82032B);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.addButton:hover:not(:disabled),
+.addButton[data-added] { background: var(--brand-burgundy, #82032B); color: var(--ivory-cream, #F8F5F1); }
+.addButton:focus-visible { outline: 2px solid var(--cacao, #4E0519); outline-offset: 2px; }
+.addButton:disabled:not([aria-busy="true"]) { border-color: rgb(78 5 25 / 22%); color: rgb(78 5 25 / 50%); cursor: default; }
+.card .content { flex: 1 1 auto; }

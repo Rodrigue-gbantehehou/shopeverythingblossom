@@ -6,6 +6,7 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { PrimaryNavigation } from "@/components/primary-navigation";
 import { CartPanel } from "@/components/cart-panel";
 import { AccountLink } from "@/components/account-link";
+import { HeaderSearch } from "@/components/header-search";
 import { getCategories, getProducts, type Category, type Product } from "@/lib/catalog";
 import styles from "@/components/template-shell.module.css";
 
@@ -38,14 +39,8 @@ export async function SiteHeader({ locale, contactEmail, whatsappHref }: { local
           <Link className="wordmark" href={`/${locale}`} aria-label={messages.homeLabel}>
             <Image className={styles.storeLogo} src="/brand/blossom-treasure-cosmetics-20261206.png" alt="" width={689} height={278} priority />
           </Link>
-          <form className={styles.headerSearch} action={`/${locale}/shop`} role="search">
-            <label className="visually-hidden" htmlFor="store-header-search">{messages.searchProducts}</label>
-            <input id="store-header-search" type="search" name="q" placeholder={messages.searchProductsPlaceholder} />
-            <button type="submit" aria-label={messages.searchProducts}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
-            </button>
-          </form>
           <div className={`header-actions ${styles.headerActions}`}>
+            <HeaderSearch action={`/${locale}/shop`} label={messages.searchProducts} placeholder={messages.searchProductsPlaceholder} closeLabel={messages.closeSearch} />
             <AccountLink locale={locale} label={messages.account} className={styles.accountAction} />
             <LanguageSwitcher locale={locale} />
             <CartPanel locale={locale} />

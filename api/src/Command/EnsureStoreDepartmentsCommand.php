@@ -14,8 +14,9 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
-    name: 'app:catalog:ensure-departments',
-    description: 'Crée les rayons initiaux de la boutique et organise les catégories beauté existantes.',
+    name: 'app:catalog:ensure-categories',
+    description: 'Crée les catégories initiales et organise les catégories beauté existantes.',
+    aliases: ['app:catalog:ensure-departments'],
 )]
 final class EnsureStoreDepartmentsCommand extends Command
 {
@@ -38,7 +39,7 @@ final class EnsureStoreDepartmentsCommand extends Command
         $created = [];
         $changed = [];
 
-        $departments = [
+        $categories = [
             'beauty' => $this->ensureCategory('beauty', 'Beauty', 'Beauté', $created),
             'clothing' => $this->ensureCategory('clothing', 'Clothing', 'Vêtements', $created),
             'home-and-kitchen' => $this->ensureCategory('home-and-kitchen', 'Home & Kitchen', 'Maison et cuisine', $created),
@@ -47,11 +48,11 @@ final class EnsureStoreDepartmentsCommand extends Command
             'bags-and-accessories' => $this->ensureCategory('bags-and-accessories', 'Bags & Accessories', 'Sacs et accessoires', $created),
             'baby-and-kids' => $this->ensureCategory('baby-and-kids', 'Baby & Kids', 'Bébé et enfants', $created),
         ];
-        $beauty = $departments['beauty'];
+        $beauty = $categories['beauty'];
 
-        foreach ($departments as $slug => $department) {
-            if ($department->getParent() !== null) {
-                $io->error(sprintf('Le rayon %s existe déjà comme sous-catégorie. Aucun changement n’a été enregistré ; corrigez sa hiérarchie dans l’administration.', $slug));
+        foreach ($categories as $slug => $category) {
+            if ($category->getParent() !== null) {
+                $io->error(sprintf('La catégorie %s existe déjà comme sous-catégorie. Aucun changement n’a été enregistré ; corrigez sa hiérarchie dans l’administration.', $slug));
                 return Command::FAILURE;
             }
         }
@@ -72,7 +73,7 @@ final class EnsureStoreDepartmentsCommand extends Command
         }
 
         foreach ($created as $category) {
-            $io->writeln(sprintf('Créer le rayon racine : %s', $category->getSlug()));
+            $io->writeln(sprintf('Créer la catégorie : %s', $category->getSlug()));
         }
         foreach ($changed as $relationship) {
             $io->writeln(sprintf('Rattacher : %s', $relationship));
@@ -88,7 +89,7 @@ final class EnsureStoreDepartmentsCommand extends Command
         }
         $this->entityManager->flush();
 
-        $io->success(sprintf('%d rayon(s) créé(s), %d rattachement(s) effectué(s).', count($created), count($changed)));
+        $io->success(sprintf('%d catégorie(s) créée(s), %d rattachement(s) effectué(s).', count($created), count($changed)));
         return Command::SUCCESS;
     }
 

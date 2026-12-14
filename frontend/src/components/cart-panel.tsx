@@ -136,7 +136,7 @@ export function CartPanel({ locale }: { locale: Locale }) {
                         <li className={styles.item} key={item.product.id}>
                           <div className={styles.itemWidget}>
                             <Link className={styles.media} href={`/${locale}/products/${encodeURIComponent(item.product.slug)}/${encodeURIComponent(item.product.id)}`} aria-label={name}>
-                              {image ? <Image src={image} alt={cover?.altText ?? name} fill sizes="80px" unoptimized /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
+                              {image ? <Image src={image} alt={cover?.altText ?? name} fill sizes="80px" /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
                             </Link>
                             <div className={styles.itemContent}>
                               <Link className={styles.itemTitle} href={`/${locale}/products/${encodeURIComponent(item.product.slug)}/${encodeURIComponent(item.product.id)}`}>{name}</Link>

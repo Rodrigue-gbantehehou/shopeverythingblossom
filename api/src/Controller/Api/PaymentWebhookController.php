@@ -38,13 +38,21 @@ final class PaymentWebhookController
 
         try {
             $notification = $gateway->verifyWebhook($request, $credentials);
-            $processor->apply($provider, $notification);
+            $result = $processor->apply($provider, $notification);
         } catch (PaymentWebhookException $exception) {
             return $responses->failure([['status' => '400', 'code' => 'invalid_payment_webhook', 'message' => $exception->getMessage()]], Response::HTTP_BAD_REQUEST);
         } catch (PaymentWebhookAuthenticationException) {
             return $responses->failure([['status' => '401', 'code' => 'invalid_payment_webhook_signature', 'message' => 'Webhook authentication failed.']], Response::HTTP_UNAUTHORIZED);
         } catch (\Throwable) {
             return $responses->failure([['status' => '503', 'code' => 'payment_webhook_processing_failed', 'message' => 'The payment event could not be safely processed.']], Response::HTTP_SERVICE_UNAVAILABLE);
+        }
+
+        if ($result['paymentStatus'] === 'not_final') {
+            // The provider still reports the transaction as pending: ask for a retry instead of acknowledging it.
+            $response = $responses->failure([['status' => '503', 'code' => 'payment_not_final', 'message' => 'The payment is not final yet; retry later.']], Response::HTTP_SERVICE_UNAVAILABLE);
+            $response->headers->set('Retry-After', '60');
+
+            return $response;
         }
 
         return new Response('', Response::HTTP_NO_CONTENT, ['Cache-Control' => 'no-store']);

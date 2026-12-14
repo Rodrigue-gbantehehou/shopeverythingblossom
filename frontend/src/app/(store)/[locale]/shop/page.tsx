@@ -6,6 +6,7 @@ import { CatalogPagination } from "@/components/catalog-pagination";
 import { getCategories, getProducts, type Category, type Product, type ProductFilters } from "@/lib/catalog";
 import { parseCatalogPage } from "@/lib/catalog-query";
 import { getMessages, isLocale, type Locale } from "@/lib/i18n";
+import { localizedPageMetadata } from "@/lib/seo";
 import styles from "./shop-page.module.css";
 
 const PAGE_SIZE = 24;
@@ -17,7 +18,8 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return { title: "Shop" };
-  return { title: getMessages(locale).shop };
+  const messages = getMessages(locale);
+  return localizedPageMetadata(locale, "/shop", messages.shopSeoTitle, messages.shopSeoDescription);
 }
 
 export default async function ShopPage({

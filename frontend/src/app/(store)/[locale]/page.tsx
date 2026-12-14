@@ -1,12 +1,21 @@
+import type { Metadata } from "next";
 import NextImage from "next/image";
 import Link from "next/link";
 import { ProductCard } from "@/components/product-card";
 import { ProductCarousel } from "@/components/product-carousel";
 import { HeroProductStack } from "@/components/hero-product-stack";
-import { getProducts, type Product } from "@/lib/catalog";
-import { getPublishedFaqs } from "@/lib/content";
+import { getProducts, resolveProductImage, type Product } from "@/lib/catalog";
+import { getPublishedCmsPage, getPublishedFaqs } from "@/lib/content";
 import { getMessages, isLocale, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
+import { localizedPageMetadata } from "@/lib/seo";
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const messages = getMessages(locale);
+  return localizedPageMetadata(locale, "", `${messages.homeSeoTitle} | Blossom Treasure Cosmetics`, messages.homeSeoDescription);
+}
 
 export default async function HomePage({
   params,
@@ -25,6 +34,9 @@ export default async function HomePage({
     ),
     getPublishedFaqs(locale),
   ]);
+  const contactPage = await getPublishedCmsPage("contact", locale).catch(() => null);
+  const whatsappNumber = contactPage?.body.match(/WhatsApp\s*:?\s*([+\d][\d\s().-]+)/i)?.[1]?.replace(/\D/g, "");
+  const whatsappHref = whatsappNumber ? `https://wa.me/${whatsappNumber}` : null;
   const { products, apiUnavailable } = catalog;
   const heroProducts = products
     .filter((product) => product.images.length > 0)
@@ -32,13 +44,19 @@ export default async function HomePage({
     .slice(0, 3);
   const heroProductIds = new Set(heroProducts.map((product) => product.id));
   const remainingProducts = products.filter((product) => !heroProductIds.has(product.id));
-  const homeGridProducts = remainingProducts.slice(0, 10);
+  // With a small catalogue the hero takes most products; show the whole catalogue instead of one lonely card.
+  const homeGridProducts = (remainingProducts.length >= 4 ? remainingProducts : products).slice(0, 10);
   const collectionProducts = remainingProducts.slice(10);
+  // The editorial block shows a real catalogue product (featured first, ideally one not already in the hero).
+  const editorialCandidates = products.filter((product) => product.images.length > 0).sort((a, b) => Number(b.featured) - Number(a.featured));
+  const editorialProduct = editorialCandidates.find((product) => !heroProductIds.has(product.id)) ?? editorialCandidates[0];
+  const editorialCover = editorialProduct ? editorialProduct.images.find((image) => image.cover) ?? editorialProduct.images[0] : undefined;
+  const editorialImage = editorialCover ? resolveProductImage(editorialCover.path) : null;
 
   return (
     <main id="main-content">
       <section className="beauty-hero" aria-labelledby="home-title">
-        <div className="beauty-hero-inner">
+        <div className={`beauty-hero-inner${heroProducts.length ? "" : " beauty-hero-inner-empty"}`}>
           <div className="beauty-hero-copy">
             <p className="beauty-hero-kicker">{messages.heroEyebrow}</p>
             <h1 id="home-title">{messages.heroTitle}</h1>
@@ -47,7 +65,7 @@ export default async function HomePage({
               {messages.exploreCollection}
             </Link>
           </div>
-          <HeroProductStack
+          {heroProducts.length > 0 && <HeroProductStack
             products={heroProducts}
             locale={locale}
             label={messages.heroProductLabel}
@@ -55,7 +73,7 @@ export default async function HomePage({
             previousLabel={messages.previousProducts}
             nextLabel={messages.nextProducts}
             priceMissingLabel={messages.priceToBeConfirmed}
-          />
+          />}
         </div>
       </section>
 
@@ -103,17 +121,22 @@ export default async function HomePage({
       </section>}
 
       {faqs.length > 0 && <section className="home-faq-section" aria-labelledby="home-faq-title">
-        <div className="home-faq-section-inner">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">{messages.homeFaqEyebrow}</p>
-              <h2 id="home-faq-title">{messages.homeFaqTitle}</h2>
-              <p className="section-description">{messages.homeFaqDescription}</p>
+        <div className="home-faq-section-inner home-faq-columns">
+          <div className="home-faq-intro">
+            <p className="eyebrow">{messages.homeFaqEyebrow}</p>
+            <h2 id="home-faq-title">{messages.homeFaqTitle}</h2>
+            <p className="section-description">{messages.homeFaqDescription}</p>
+            <div className="home-faq-help">
+              <p className="home-faq-help-title">{messages.homeFaqHelpTitle}</p>
+              <p>{messages.homeFaqHelpText}</p>
+              <div className="home-faq-help-actions">
+                {whatsappHref && <a className="button button-primary" href={whatsappHref} target="_blank" rel="noopener noreferrer">{messages.whatsappChatLabel}</a>}
+                <Link className="text-link" href={`/${locale}/faq`}>{messages.homeFaqViewAll}</Link>
+              </div>
             </div>
-            <Link className="text-link" href={`/${locale}/faq`}>{messages.homeFaqViewAll}</Link>
           </div>
           <div className="home-faq-list">
-            {faqs.slice(0, 5).map((faq) => <details className="home-faq-item" key={faq.id}>
+            {faqs.slice(0, 5).map((faq, index) => <details className="home-faq-item" name="home-faq" open={index === 0} key={faq.id}>
               <summary>{faq.question}</summary>
               <p>{faq.answer}</p>
             </details>)}
@@ -130,10 +153,19 @@ export default async function HomePage({
               <p>{messages.homeEditorialDescription}</p>
               <Link className="button button-primary" href={`/${locale}/shop`}>{messages.exploreCollection}</Link>
             </article>
-            <figure className="home-editorial-image">
-              <NextImage src="/images/campaign/home-editorial.webp" alt={messages.homeEditorialImageAlt} fill sizes="(max-width: 760px) 100vw, 50vw" />
-              <figcaption>{messages.homeEditorialImageCaption}</figcaption>
-            </figure>
+            {editorialProduct && editorialImage ? (
+              <figure className="home-editorial-image">
+                <Link href={`/${locale}/products/${encodeURIComponent(editorialProduct.slug)}/${encodeURIComponent(editorialProduct.id)}`}>
+                  <NextImage src={editorialImage} alt={editorialCover?.altText ?? editorialProduct.name ?? ""} fill sizes="(max-width: 760px) 100vw, 50vw" />
+                  <figcaption>{editorialProduct.name ?? editorialProduct.slug}</figcaption>
+                </Link>
+              </figure>
+            ) : (
+              <figure className="home-editorial-image">
+                <NextImage src="/images/campaign/home-editorial.webp" alt={messages.homeEditorialImageAlt} fill sizes="(max-width: 760px) 100vw, 50vw" />
+                <figcaption>{messages.homeEditorialImageCaption}</figcaption>
+              </figure>
+            )}
           </div>
         </div>
       </section>

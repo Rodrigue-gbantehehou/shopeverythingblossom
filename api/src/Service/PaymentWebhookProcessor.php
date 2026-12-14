@@ -73,6 +73,13 @@ final class PaymentWebhookProcessor
                 || strtoupper($payment->getCurrency()) !== strtoupper($order->getCurrency())) {
                 throw new PaymentWebhookException('The verified payment amount or currency does not match the order.');
             }
+            if ($notification->status === 'pending') {
+                // Not final yet: record nothing so the provider's retry of this same event is processed later.
+                $connection->rollBack();
+                $this->entityManager->clear();
+                return ['duplicate' => false, 'paymentStatus' => 'not_final'];
+            }
+
             $previousStatus = $payment->getStatus();
             if ($payment->getProviderReference() === null) {
                 $payment->setProviderReference($notification->transactionReference);

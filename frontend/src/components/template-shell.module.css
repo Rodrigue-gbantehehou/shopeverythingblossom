@@ -137,7 +137,7 @@
   .headerNav { display: contents; }
   .headerNav > .sidebarToggle { display: none; }
   .menuToggle { position: absolute; z-index: 12; top: .8rem; left: 1rem; display: inline-flex; }
-  .headerNav > .menu { position: absolute; z-index: 11; inset: 100% -1rem auto; display: block; width: auto; max-height: 0; overflow: hidden; padding: 0 clamp(1.2rem, 5vw, 2.25rem); border-top: 1px solid var(--c-line); background: var(--ivory-cream); box-shadow: 0 1rem 2.25rem rgb(78 5 25 / 12%); opacity: 0; transform: translateY(-.45rem); visibility: hidden; transition: max-height 260ms ease, opacity 180ms ease, transform 220ms ease, visibility 220ms ease, padding 220ms ease; }
+  .headerNav > .menu { position: absolute; z-index: 11; inset: 100% 0 auto; display: block; width: auto; max-height: 0; overflow: hidden; padding: 0 clamp(1.2rem, 5vw, 2.25rem); border-top: 1px solid var(--c-line); background: var(--ivory-cream); box-shadow: 0 1rem 2.25rem rgb(78 5 25 / 12%); opacity: 0; transform: translateY(-.45rem); visibility: hidden; transition: max-height 260ms ease, opacity 180ms ease, transform 220ms ease, visibility 220ms ease, padding 220ms ease; }
   .headerNav > .menu .menuLink { min-height: 3.75rem; border-bottom-color: var(--c-line); font-family: var(--font-editorial); font-size: 1.18rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
   .headerNav > .menu.menuOpen { max-height: calc(100dvh - 10.5rem); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding-block: .45rem max(1.5rem, env(safe-area-inset-bottom)); opacity: 1; transform: translateY(0); visibility: visible; }
   .menuOpen { transform: translateY(0); visibility: visible; }
@@ -163,4 +163,26 @@
   .menu,
   .sidebar,
   .menuBackdrop { transition: none; }
+}
+
+/* One-line header: logo | menu | search icon, account, language, cart. Search opens in a panel under the header. */
+.searchToggle { display: grid; width: 2.5rem; height: 2.5rem; flex: 0 0 2.5rem; place-items: center; border: 1px solid var(--c-line); background: transparent; color: var(--cacao); cursor: pointer; transition: background-color 150ms ease; }
+.searchToggle:hover { background: rgb(130 3 43 / 24%); }
+.searchToggle svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.searchPanel { position: absolute; z-index: 30; top: 100%; right: 0; left: 0; padding: .85rem clamp(1rem, 4vw, 4rem); border-top: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); background: var(--ivory-cream); box-shadow: 0 1rem 2rem rgb(78 5 25 / 10%); }
+.searchPanel[hidden] { display: none; }
+.searchPanel .headerSearch { max-width: 44rem; margin: 0 auto; }
+
+@media (min-width: 992px) {
+  :global(.site-header.template-header).headerLayout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: clamp(1rem, 2.5vw, 2.5rem); padding: .55rem clamp(1rem, 4vw, 4rem); }
+  .headerMain { display: contents; }
+  .headerMain :global(.wordmark) { grid-column: 1; grid-row: 1; width: clamp(8rem, 10vw, 9.5rem); }
+  .headerActions { grid-column: 3; grid-row: 1; }
+  .headerNav { position: static; display: block; grid-column: 2; grid-row: 1; min-height: 0; border-top: 0; background: transparent; }
+  .headerNav > .sidebarToggle { display: none; }
+  .headerNav > .menu { min-height: 3.5rem; }
+}
+
+@media (max-width: 991px) {
+  .headerMain { grid-template-rows: auto; min-height: 4.1rem; }
 }

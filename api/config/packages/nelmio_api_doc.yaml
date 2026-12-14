@@ -1,8 +1,8 @@
 nelmio_api_doc:
     documentation:
         info:
-            title: Shop Everything Blossom API
-            description: API REST JSON de la boutique Shop Everything Blossom.
+            title: Shop Blossom Treasure Cosmetics API
+            description: API REST JSON de la boutique Shop Blossom Treasure Cosmetics.
             version: 1.0.0
         servers:
             - url: http://localhost:8000

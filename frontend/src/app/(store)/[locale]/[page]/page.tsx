@@ -5,6 +5,7 @@ import { getMessages, isLocale } from "@/lib/i18n";
 import styles from "./page.module.css";
 import { ContactForm } from "@/components/contact-form";
 import { getPublishedCmsPage, getPublishedFaqs } from "@/lib/content";
+import { localizedPageMetadata } from "@/lib/seo";
 
 const pageTitles = {
   about: "aboutPage",
@@ -29,7 +30,15 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const cmsPage = ["about", "contact", "shipping", "returns", "privacy", "terms", "promotions"].includes(page)
     ? await getPublishedCmsPage(page, locale)
     : null;
-  return { title: cmsPage?.seoTitle ?? cmsPage?.title ?? getMessages(locale)[pageTitles[page]], description: cmsPage?.seoDescription ?? undefined };
+  const publishedFaqs = page === "faq" ? await getPublishedFaqs(locale) : null;
+  const messages = getMessages(locale);
+  const title = cmsPage?.seoTitle ?? cmsPage?.title ?? messages[pageTitles[page]];
+  const fallbackDescription = page === "faq" ? messages.faqSeoDescription : page === "contact" ? messages.contactSeoDescription : page === "about" ? messages.aboutSeoDescription : "";
+  const metadata = localizedPageMetadata(locale, `/${page}`, title, cmsPage?.seoDescription || fallbackDescription);
+  if (page === "faq" && !publishedFaqs?.length) metadata.robots = { index: false, follow: false };
+  else if (!["about", "contact", "faq"].includes(page) && !cmsPage) metadata.robots = { index: false, follow: false };
+  else if (["orders", "order-tracking", "register", "forgot-password"].includes(page)) metadata.robots = { index: false, follow: false };
+  return metadata;
 }
 
 export default async function InformationPage({ params }: { params: Promise<{ locale: string; page: string }> }) {

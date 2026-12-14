@@ -24,10 +24,10 @@ final readonly class ShipmentStatusEmailNotifier
         }
 
         $subject = match ([$locale, $status]) {
-            ['fr', 'shipped'] => sprintf('Votre commande %s a été expédiée — Everything Blossom', $order->getOrderNumber()),
-            ['fr', 'delivered'] => sprintf('Votre commande %s a été livrée — Everything Blossom', $order->getOrderNumber()),
-            ['en', 'shipped'] => sprintf('Your order %s has shipped — Everything Blossom', $order->getOrderNumber()),
-            default => sprintf('Your order %s has been delivered — Everything Blossom', $order->getOrderNumber()),
+            ['fr', 'shipped'] => sprintf('Votre commande %s a été expédiée — Blossom Treasure Cosmetics', $order->getOrderNumber()),
+            ['fr', 'delivered'] => sprintf('Votre commande %s a été livrée — Blossom Treasure Cosmetics', $order->getOrderNumber()),
+            ['en', 'shipped'] => sprintf('Your order %s has shipped — Blossom Treasure Cosmetics', $order->getOrderNumber()),
+            default => sprintf('Your order %s has been delivered — Blossom Treasure Cosmetics', $order->getOrderNumber()),
         };
 
         try {

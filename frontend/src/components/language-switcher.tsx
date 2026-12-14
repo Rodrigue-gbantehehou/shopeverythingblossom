@@ -14,7 +14,7 @@ export function LanguageSwitcher({ locale }: { locale: Locale }) {
     : pathname;
 
   return (
-    <nav className="language-switcher" aria-label={messages.languageLabel}>
+    <nav className="language-switcher" translate="no" aria-label={messages.languageLabel}>
       <Link
         href={`/en${pathWithoutLocale === "/" ? "" : pathWithoutLocale}`}
         lang="en"

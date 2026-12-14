@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getSiteUrl } from "@/lib/site-url";
 import type { Product } from "@/lib/catalog";
+import { getPublishedFaqs } from "@/lib/content";
 
 type ProductPage = {
   data: Product[];
@@ -48,8 +49,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: new URL(`/${locale}`, origin).toString(), alternates: { languages: { en: new URL("/en", origin).toString(), fr: new URL("/fr", origin).toString() } } },
       { url: new URL(`/${locale}/shop`, origin).toString(), alternates: { languages: { en: new URL("/en/shop", origin).toString(), fr: new URL("/fr/shop", origin).toString() } } },
       { url: new URL(`/${locale}/categories`, origin).toString(), alternates: { languages: { en: new URL("/en/categories", origin).toString(), fr: new URL("/fr/categories", origin).toString() } } },
+      ...(["about", "contact"] as const).map((page) => ({
+        url: new URL(`/${locale}/${page}`, origin).toString(),
+        alternates: { languages: { en: new URL(`/en/${page}`, origin).toString(), fr: new URL(`/fr/${page}`, origin).toString() } },
+      })),
     ]),
   ];
+
+  for (const locale of ["en", "fr"] as const) {
+    if ((await getPublishedFaqs(locale)).length > 0) {
+      entries.push({
+        url: new URL(`/${locale}/faq`, origin).toString(),
+        alternates: { languages: { en: new URL("/en/faq", origin).toString(), fr: new URL("/fr/faq", origin).toString() } },
+      });
+    }
+  }
 
   const seen = new Set<string>();
   for (const product of await getPublicProducts()) {

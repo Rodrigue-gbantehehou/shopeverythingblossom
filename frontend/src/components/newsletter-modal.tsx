@@ -19,8 +19,13 @@ export function NewsletterModal({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (pathname.includes("/admin/") || pathname.endsWith("/admin") || ["/account/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/newsletter/unsubscribe"].some((route) => pathname.endsWith(route))) return;
     if (dismissed) return;
-    const timeoutId = window.setTimeout(() => setIsOpen(true), 4500);
-    return () => window.clearTimeout(timeoutId);
+    // Never stack the offer on top of the cookie banner: wait for the visitor's cookie choice first.
+    let timeoutId: number | undefined;
+    const schedule = () => { window.clearTimeout(timeoutId); timeoutId = window.setTimeout(() => setIsOpen(true), 8000); };
+    const hasCookieChoice = document.cookie.split("; ").some((part) => part.startsWith("seb_cookie_preferences="));
+    if (hasCookieChoice) schedule();
+    window.addEventListener("seb:cookie-preferences-saved", schedule);
+    return () => { window.clearTimeout(timeoutId); window.removeEventListener("seb:cookie-preferences-saved", schedule); };
   }, [dismissed, pathname]);
 
   useEffect(() => {

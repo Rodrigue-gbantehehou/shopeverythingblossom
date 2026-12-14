@@ -112,7 +112,7 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
       <div className={styles.footerBottom}>
         <div className={styles.container}>
           <div className={styles.footerBottomInner}>
-            <p>© {new Date().getFullYear()} Everything Blossom. {messages.footerCopyright}</p>
+            <p>© {new Date().getFullYear()} <span translate="no">Blossom Treasure Cosmetics</span>. {messages.footerCopyright}</p>
             <div className={styles.footerUtilityActions}>
               <CookieSettingsTrigger label={messages.cookieSettings} />
               <LanguageSwitcher locale={locale} />

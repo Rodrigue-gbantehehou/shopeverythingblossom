@@ -44,7 +44,6 @@ export function ProductGallery({ product, locale }: { product: Product; locale: 
         fill
         sizes="(max-width: 640px) 100vw, 55vw"
         priority={currentIndex === 0}
-        unoptimized
       />
       {availableImages.length > 1 && <>
         <button type="button" className={`${styles.control} ${styles.previous}`} aria-label={messages.galleryPreviousImage} onClick={showPrevious}>
@@ -58,7 +57,7 @@ export function ProductGallery({ product, locale }: { product: Product; locale: 
     </div>
     {availableImages.length > 1 && <div className={styles.thumbnails} role="group" aria-label={messages.productGalleryLabel}>
       {availableImages.map((image, index) => <button key={image.id} type="button" className={`${styles.thumbnail}${index === currentIndex ? ` ${styles.selected}` : ""}`} aria-label={`${messages.galleryShowImage} ${index + 1}`} aria-pressed={index === currentIndex} onClick={() => setActiveIndex(index)}>
-        <Image src={image.src} alt="" fill sizes="5rem" unoptimized />
+        <Image src={image.src} alt="" fill sizes="5rem" />
       </button>)}
     </div>}
   </section>;

@@ -33,6 +33,8 @@ Les motifs d'interface Sikaluxart adaptés à Blossom sont décrits dans [`decis
 
 Le modèle relationnel complet à implémenter est décrit dans [`database-model.md`](database-model.md).
 
+La direction approuvée le 2026-12-14 retire les variantes et les marchés; les prix courant et promotionnel résident directement sur le produit en XOF, avec une quantité simple de stock par produit. Les règles de contrôle des anciennes données avant suppression des tables sont dans [`decisions/2026-12-14-catalogue-sans-variantes-ni-marches.md`](decisions/2026-12-14-catalogue-sans-variantes-ni-marches.md).
+
 La boutique multi-rayons à vendeur unique est approuvée ; les rayons sont les catégories racines de l'API, sans vendeurs tiers ni produits fictifs. Les rayons initiaux demandés et les familles détaillées restant à confirmer sont précisés dans [`decisions/2026-12-04-boutique-multi-rayons-vendeur-unique.md`](decisions/2026-12-04-boutique-multi-rayons-vendeur-unique.md). L'audit et ses propositions techniques restent consultables dans [`proposals/2026-12-03-audit-boutique-multi-rayons.md`](proposals/2026-12-03-audit-boutique-multi-rayons.md).
 
 Les fiches externes issues d’Open Products Facts servent uniquement à illustrer la démonstration : elles sont signalées, sans prix ni stock, et ne représentent pas l’assortiment confirmé de la boutique. Voir [`decisions/2026-12-04-catalogue-demo-open-products-facts.md`](decisions/2026-12-04-catalogue-demo-open-products-facts.md).
@@ -47,25 +49,25 @@ Le socle mail backend utilise `api/src/Service/TransactionalEmailSender.php` et 
 
 Le transport SMTP de production fourni par le propriétaire utilise `avatar.o2switch.net` en SSL/TLS sur le port 465. La configuration sans secrets et les étapes d'activation sont dans [`deploiement-production-o2switch.md`](deploiement-production-o2switch.md) et la décision [`2026-12-02-transport-smtp-o2switch.md`](decisions/2026-12-02-transport-smtp-o2switch.md). Le mot de passe reste à saisir sur le serveur; l'envoi n'a pas été testé.
 
-Les marchés pays/devise configurables et leurs tarifs par variante sont cadrés dans [`decisions/2026-11-29-marches-et-prix-par-pays.md`](decisions/2026-11-29-marches-et-prix-par-pays.md), puis décrits dans le contrat API et le modèle de données.
+La décision [`decisions/2026-11-29-marches-et-prix-par-pays.md`](decisions/2026-11-29-marches-et-prix-par-pays.md) conserve l'historique de l'ancien modèle de marchés et tarifs par variante; ce modèle est remplacé par la décision approuvée du 2026-12-14 décrite plus haut.
 
 Les moyens de paiement choisis et la règle de livraison confirmée, ainsi que leurs paramètres manquants, sont consignés dans [`decisions/2026-12-02-paiements-et-livraison.md`](decisions/2026-12-02-paiements-et-livraison.md).
 
-La livraison peut être organisée manuellement après paiement lorsque l'administration n'a pas configuré de méthode ou de tarif ; le marché est facultatif si le panier porte déjà des prix de variantes cohérents. Voir [`decisions/2026-12-05-livraison-organisee-apres-commande.md`](decisions/2026-12-05-livraison-organisee-apres-commande.md).
+La livraison peut être organisée manuellement après paiement lorsque l'administration n'a pas configuré de méthode ou de tarif ; elle n'est pas incluse dans le paiement en ligne. Voir [`decisions/2026-12-05-livraison-organisee-apres-commande.md`](decisions/2026-12-05-livraison-organisee-apres-commande.md).
 
 Les réglages commerciaux administrables par le propriétaire, le registre extensible des connecteurs et les invariants de vérification des paiements sont cadrés par [`decisions/2026-12-03-parametres-commerce-admin.md`](decisions/2026-12-03-parametres-commerce-admin.md).
 
-Le propriétaire configure depuis l'administration les paramètres de livraison, marchés, fournisseurs de paiement et politiques opérationnelles ; l'architecture d'adaptateurs et la protection des secrets sont approuvées dans [`decisions/2026-12-03-configuration-commerce-proprietaire.md`](decisions/2026-12-03-configuration-commerce-proprietaire.md). Le contrat actuel est décrit dans [`api-contract.md`](api-contract.md) ; les fournisseurs transactionnels et le traitement réel des webhooks restent à implémenter, le checkout reste donc fermé.
+Le propriétaire configure depuis l'administration les paramètres de livraison, fournisseurs de paiement et politiques opérationnelles ; l'architecture d'adaptateurs et la protection des secrets sont approuvées dans [`decisions/2026-12-03-configuration-commerce-proprietaire.md`](decisions/2026-12-03-configuration-commerce-proprietaire.md). Le contrat actuel est décrit dans [`api-contract.md`](api-contract.md).
 
 La commande idempotente de création des rayons initiaux, son mode aperçu et les commandes cPanel de production sont décrits dans [`deploiement-production-o2switch.md`](deploiement-production-o2switch.md). Les filtres d'un rayon couvrent aussi ses sous-catégories.
 
-Les commandes possibles malgré une rupture de stock sont réglées par variante, désactivées par défaut ; le checkout et la création de commande restent bloqués par les paramètres marchands et de livraison manquants. Voir [`decisions/2026-12-03-commandes-sur-reapprovisionnement.md`](decisions/2026-12-03-commandes-sur-reapprovisionnement.md).
+La décision [`decisions/2026-12-03-commandes-sur-reapprovisionnement.md`](decisions/2026-12-03-commandes-sur-reapprovisionnement.md) décrivait les variantes de l'ancien modèle et ne s'applique plus au catalogue actuel.
 
 Le nom Blossom Treasure Cosmetics, le sigle BTC, les destinations annoncées et les coordonnées fournies le 2026-12-02 sont consignés dans [`decisions/2026-12-02-identite-et-coordonnees-commerciales.md`](decisions/2026-12-02-identite-et-coordonnees-commerciales.md) et [`business-inputs.md`](business-inputs.md). About et Contact sont publiées en anglais/français via le CMS/API.
 
 Les pages CMS publiques About et Contact sont exposées par `GET /api/v1/content/pages/{key}` et les contenus anglais/français communiqués ont été publiés dans la base locale avec `app:content:publish-brand-pages`. Le frontend les lit via l'API ; voir [`api-contract.md`](api-contract.md).
 
-Les prix de référence XOF enregistrés pour les neuf variantes catalogue, avec leurs sources et incertitudes, sont dans [`proposals/2026-11-29-prix-catalogue-xof.md`](proposals/2026-11-29-prix-catalogue-xof.md). Le propriétaire a demandé leur enregistrement ; le stock initial reste nul.
+Les prix de référence XOF enregistrés pour les neuf références du catalogue de démonstration, avec leurs sources et incertitudes, sont dans [`proposals/2026-11-29-prix-catalogue-xof.md`](proposals/2026-11-29-prix-catalogue-xof.md). Ils ne valent pas validation des prix de vente réels; le stock doit être renseigné par produit à partir d'un inventaire confirmé.
 
 La palette mise à jour depuis les derniers logos conserve le bordeaux `#82032B` et le bordeaux sombre `#4E0519`, avec or champagne `#D1AC5D`, rose poudré `#EE9FA8` et surfaces ivoire/douce. Elle actualise la décision [`2026-12-06-palette-logo-champagne-rose.md`](decisions/2026-12-06-palette-logo-champagne-rose.md) et remplace l’accent ambre de la décision précédente. Le hero reste une vitrine de vente alimentée par l'API.
 

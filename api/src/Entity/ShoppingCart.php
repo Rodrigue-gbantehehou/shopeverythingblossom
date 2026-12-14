@@ -18,10 +18,6 @@ class ShoppingCart
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?User $user = null;
 
-    #[ORM\ManyToOne(targetEntity: SalesMarket::class)]
-    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
-    private ?SalesMarket $market = null;
-
     #[ORM\ManyToOne(targetEntity: Coupon::class)]
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?Coupon $coupon = null;
@@ -57,8 +53,6 @@ class ShoppingCart
 
     public function getUser(): ?User { return $this->user; }
     public function setUser(?User $user): self { $this->user = $user; $this->touch(); return $this; }
-    public function getMarket(): ?SalesMarket { return $this->market; }
-    public function setMarket(?SalesMarket $market): self { $this->market = $market; $this->touch(); return $this; }
     public function getCoupon(): ?Coupon { return $this->coupon; }
     public function setCoupon(?Coupon $coupon): self { $this->coupon = $coupon; $this->touch(); return $this; }
     public function getGuestTokenHash(): ?string { return $this->guestTokenHash; }

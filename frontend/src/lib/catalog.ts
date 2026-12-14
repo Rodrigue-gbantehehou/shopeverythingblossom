@@ -12,26 +12,6 @@ export type ProductImage = {
   licenseUrl: string | null;
 };
 
-export type ProductVariant = {
-  id: string;
-  sku: string;
-  options: Record<string, string | number | boolean | null>;
-  price: { amountMinor: number; currency: string };
-  regularPrice?: { amountMinor: number; currency: string };
-  promotion?: ProductPromotion | null;
-  available: boolean;
-  allowBackorder: boolean;
-};
-
-export type ProductPromotion = {
-  id: string;
-  discountType: "percent" | "fixed";
-  discountValue: number;
-  currency: string | null;
-  startsAt: string;
-  endsAt: string;
-};
-
 export type Product = {
   id: string;
   slug: string;
@@ -42,10 +22,11 @@ export type Product = {
   name: string | null;
   description: string | null;
   contentLocale: Locale | null;
-  pricesFrom: Record<string, { amountMinor: number; currency: string; regularAmountMinor?: number }>;
+  price: { amountMinor: number; currency: "XOF" } | null;
+  promotionPrice: { amountMinor: number; currency: "XOF" } | null;
+  stockQuantity: number;
   categories: { id: string; slug: string; name: string | null; contentLocale: Locale | null }[];
   inStock: boolean;
-  variants: ProductVariant[];
   images: ProductImage[];
   featured: boolean;
 };
@@ -125,9 +106,8 @@ async function fetchApi<T>(path: string, locale: Locale): Promise<ApiEnvelope<T>
 
 export type ProductFilters = { q?: string; category?: string; brand?: string; inStock?: "true" | "false" };
 
-export async function getProducts(locale: Locale, page = 1, size = 24, marketId?: string | null, filters: ProductFilters = {}) {
+export async function getProducts(locale: Locale, page = 1, size = 24, filters: ProductFilters = {}) {
   const query = new URLSearchParams({ page: String(page), size: String(size), lang: locale });
-  if (marketId) query.set("market", marketId);
   if (filters.q) query.set("q", filters.q);
   if (filters.category) query.set("category", filters.category);
   if (filters.brand) query.set("brand", filters.brand);
@@ -147,9 +127,8 @@ export async function getPublishedPage(key: string, locale: Locale): Promise<Cms
   }
 }
 
-export async function getProduct(id: string, locale: Locale, marketId?: string | null) {
-  const market = marketId ? `&market=${encodeURIComponent(marketId)}` : "";
-  return fetchApi<Product>(`/api/v1/products/${encodeURIComponent(id)}?lang=${locale}${market}`, locale);
+export async function getProduct(id: string, locale: Locale) {
+  return fetchApi<Product>(`/api/v1/products/${encodeURIComponent(id)}?lang=${locale}`, locale);
 }
 
 export async function getProductReviews(productId: string, locale: Locale, page = 1, size = 20) {

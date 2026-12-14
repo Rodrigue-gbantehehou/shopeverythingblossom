@@ -16,24 +16,24 @@ export function CartScreen({ locale }: { locale: Locale }) {
   const [couponCode, setCouponCode] = useState("");
   const [couponError, setCouponError] = useState("");
   const [couponBusy, setCouponBusy] = useState(false);
-  const [changingVariant, setChangingVariant] = useState<string | null>(null);
+  const [changingProduct, setChangingProduct] = useState<string | null>(null);
 
   async function changeQuantity(item: CartItem, quantity: number) {
-    if (changingVariant !== null) return;
+    if (changingProduct !== null) return;
     setError("");
-    setChangingVariant(item.variant.id);
-    try { await update(item.variant.id, quantity); }
+    setChangingProduct(item.product.id);
+    try { await update(item.product.id, quantity); }
     catch { setError(messages.requestFailed); }
-    finally { setChangingVariant(null); }
+    finally { setChangingProduct(null); }
   }
 
   async function removeLine(item: CartItem) {
-    if (changingVariant !== null) return;
+    if (changingProduct !== null) return;
     setError("");
-    setChangingVariant(item.variant.id);
-    try { await remove(item.variant.id); }
+    setChangingProduct(item.product.id);
+    try { await remove(item.product.id); }
     catch { setError(messages.requestFailed); }
-    finally { setChangingVariant(null); }
+    finally { setChangingProduct(null); }
   }
 
   async function submitCoupon(event: FormEvent<HTMLFormElement>) {
@@ -86,29 +86,28 @@ export function CartScreen({ locale }: { locale: Locale }) {
                   const cover = [...item.product.images].sort((a, b) => Number(b.cover) - Number(a.cover) || a.position - b.position)[0];
                   const image = cover ? resolveProductImage(cover.path) : null;
                   const name = item.product.name ?? item.product.slug;
-                  const isChanging = changingVariant === item.variant.id;
+                  const isChanging = changingProduct === item.product.id;
                   return (
-                    <article className={styles.cartItem} key={item.id}>
+                    <article className={styles.cartItem} key={item.product.id}>
                       <div className={styles.productInformation}>
                         <Link className={styles.productImage} href={`/${locale}/products/${encodeURIComponent(item.product.slug)}/${encodeURIComponent(item.product.id)}`} aria-label={name}>
                           {image ? <Image src={image} alt={cover?.altText ?? name} fill sizes="80px" unoptimized /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
                         </Link>
                         <div>
                           <Link className={styles.productName} href={`/${locale}/products/${encodeURIComponent(item.product.slug)}/${encodeURIComponent(item.product.id)}`}>{name}</Link>
-                          <p className={styles.variantText}>{Object.values(item.variant.options).filter(Boolean).join(" · ") || item.variant.sku}</p>
+
                           <p className={styles.unitPrice}>{item.regularUnitPrice && item.regularUnitPrice.amountMinor > item.unitPrice.amountMinor && <del><span className="visually-hidden">{messages.storePromoOriginalPrice}: </span>{formatPrice(item.regularUnitPrice.amountMinor, item.regularUnitPrice.currency, locale)}</del>} <strong>{formatPrice(item.unitPrice.amountMinor, item.unitPrice.currency, locale)}</strong></p>
-                          {item.backorder && <p className={styles.unavailable}>{messages.backorderNotice}</p>}
                           {!item.available && <p className={styles.unavailable}>{messages.outOfStock}</p>}
                         </div>
                       </div>
                       <div className={styles.itemActions}>
                         <div className={styles.quantityControl} aria-label={messages.quantity}>
-                          <button type="button" aria-label={messages.decreaseQuantity} disabled={isChanging || changingVariant !== null || item.quantity <= 1} onClick={() => void changeQuantity(item, item.quantity - 1)}>−</button>
+                          <button type="button" aria-label={messages.decreaseQuantity} disabled={isChanging || changingProduct !== null || item.quantity <= 1} onClick={() => void changeQuantity(item, item.quantity - 1)}>−</button>
                           <span aria-live="polite">{isChanging ? "…" : item.quantity}</span>
-                          <button type="button" aria-label={messages.increaseQuantity} disabled={isChanging || changingVariant !== null || !item.available || (!item.variant.allowBackorder && item.quantity >= item.availableQuantity)} onClick={() => void changeQuantity(item, item.quantity + 1)}>+</button>
+                          <button type="button" aria-label={messages.increaseQuantity} disabled={isChanging || changingProduct !== null || !item.available || item.quantity >= item.product.stockQuantity} onClick={() => void changeQuantity(item, item.quantity + 1)}>+</button>
                         </div>
                         <strong className={styles.lineTotal}>{formatPrice(item.lineTotal.amountMinor, item.lineTotal.currency, locale)}</strong>
-                        <button className={styles.removeButton} type="button" disabled={changingVariant !== null} onClick={() => void removeLine(item)}>{messages.remove}</button>
+                        <button className={styles.removeButton} type="button" disabled={changingProduct !== null} onClick={() => void removeLine(item)}>{messages.remove}</button>
                       </div>
                     </article>
                   );

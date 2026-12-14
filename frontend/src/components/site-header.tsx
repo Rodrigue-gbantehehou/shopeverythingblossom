@@ -23,7 +23,7 @@ export async function SiteHeader({ locale, contactEmail, whatsappHref }: { local
   } catch {
     // The product spotlight is optional; category navigation remains available.
   }
-  const spotlightProduct = products.find((product) => product.variants.some((variant) => variant.promotion) && product.images.length > 0)
+  const spotlightProduct = products.find((product) => Boolean(product.promotionPrice) && product.images.length > 0)
     ?? products.find((product) => product.featured && product.images.length > 0)
     ?? null;
 

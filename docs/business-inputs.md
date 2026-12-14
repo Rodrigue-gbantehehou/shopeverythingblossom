@@ -6,6 +6,13 @@ Ne pas inventer les réponses. Renseigner les éléments quand le propriétaire 
 
 - Nom communiqué par le propriétaire : **Blossom Treasure Cosmetics** ; nom de domaine commercial : **shopeverythingblossom.com**.
 - Sigle/logo souhaité : **BTC**, pour « Blossom Treasure Cosmetics ». Le dessin du logo et ses variantes restent à créer et valider.
+
+## Modèle de catalogue approuvé le 2026-12-14
+
+- Catalogue sans variantes et sans marchés de vente; les catégories restent.
+- Devise unique du catalogue : XOF. Chaque produit porte un prix courant, un prix promotionnel facultatif et une quantité de stock simple.
+- Une promotion s'applique tant que le prix promo est renseigné; aucune date de promotion n'est utilisée.
+- Les champs historiques « variantes », « marchés », tarifs par marché et stock par variante dans les sections ci-dessous sont remplacés par cette décision. Les prix/stock réels restent à renseigner par le propriétaire avant ouverture des ventes.
 - Activité communiquée : boutique en ligne de produits de soin de la peau et de beauté, basée à Cotonou, Bénin.
 - L'entreprise indique livrer au Bénin et expédier vers le Nigeria, le Ghana, le Togo, la Côte d'Ivoire et d'autres destinations. Les pays effectivement desservis, tarifs, délais et conditions restent à confirmer avant publication d'une politique de livraison.
 - Les commandes sont passées sur `shopeverythingblossom.com`.

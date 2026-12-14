@@ -110,7 +110,7 @@ final class ImportOpenProductsFactsDemoCatalogCommand extends Command
         }
 
         $this->entityManager->flush();
-        $io->success(sprintf('%d fiches de démonstration importées, %d ignorées. Aucun prix, variante ou stock n’a été créé.', $imported, $skipped));
+        $io->success(sprintf('%d fiches de démonstration importées, %d ignorées. Aucun prix de vente ni stock n’a été créé.', $imported, $skipped));
         return Command::SUCCESS;
     }
 

@@ -5,8 +5,6 @@ namespace App\Service;
 use App\Entity\SiteSetting;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Payment\PaymentProviderRegistry;
-use App\Entity\SalesMarket;
-use App\Repository\SalesMarketRepository;
 
 /** Typed boundary for editable commerce settings and write-only merchant credentials. */
 final class CommerceSettingsService
@@ -15,7 +13,6 @@ final class CommerceSettingsService
     private const CREDENTIALS_KEY = 'commerce.payment_credentials';
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
-        private readonly SalesMarketRepository $markets,
         private readonly PaymentProviderRegistry $providers,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:COMMERCE_SETTINGS_ENCRYPTION_KEY)%')]
         private readonly string $encryptionKey,
@@ -73,7 +70,7 @@ final class CommerceSettingsService
             unset($method['label']);
             $method['deliveryEstimateEn'] ??= null;
             $method['deliveryEstimateFr'] ??= null;
-            $method['marketIds'] = array_values($method['marketIds'] ?? []);
+            unset($method['marketIds']);
             return $method;
         }, $normalizedMethods);
         return [
@@ -85,10 +82,6 @@ final class CommerceSettingsService
             ],
             'providers' => $providers,
             'supportedProviders' => $this->providers->metadata(),
-            'markets' => array_map(static function (SalesMarket $market) use ($locale): array {
-                $countryName = \Locale::getDisplayRegion('und_' . $market->getCountryCode(), $locale);
-                return ['id' => $market->getId(), 'countryCode' => $market->getCountryCode(), 'countryName' => $countryName === '' ? $market->getCountryCode() : $countryName, 'currency' => $market->getCurrency(), 'active' => $market->isActive()];
-            }, $this->markets->findAllMarkets()),
         ];
     }
 
@@ -107,9 +100,8 @@ final class CommerceSettingsService
                 || !is_string($method['code'] ?? null) || !preg_match('/^[a-z0-9_-]{1,80}$/', $method['code'])
                 || !is_string($method['nameEn'] ?? null) || trim($method['nameEn']) === ''
                 || !is_string($method['nameFr'] ?? null) || trim($method['nameFr']) === ''
-                || !is_array($method['marketIds'] ?? null) || $method['marketIds'] === []
                 || !in_array($method['pricing'] ?? null, ['flat_rate', 'free'], true)
-                || (($method['pricing'] ?? null) === 'flat_rate' && (!is_string($method['currency'] ?? null) || !preg_match('/^[A-Z]{3}$/', $method['currency'])))
+                || (($method['pricing'] ?? null) === 'flat_rate' && ($method['currency'] ?? null) !== 'XOF')
                 || (($method['pricing'] ?? null) === 'flat_rate' && (!is_int($method['amountMinor'] ?? null) || $method['amountMinor'] < 0))
                 || (($method['pricing'] ?? null) === 'free' && !in_array($method['amountMinor'] ?? 0, [0, null], true))
                 || !is_bool($method['active'] ?? null)) {
@@ -119,22 +111,7 @@ final class CommerceSettingsService
                 throw new \InvalidArgumentException(sprintf('Shipping method code "%s" is duplicated.', $method['code']));
             }
             $methodCodes[$method['code']] = true;
-            $marketIds = array_values(array_unique(array_map('strtolower', array_filter($method['marketIds'], 'is_string'))));
-            if (count($marketIds) !== count($method['marketIds'])) {
-                throw new \InvalidArgumentException(sprintf('Shipping method at index %d contains invalid market references.', $index));
-            }
-            foreach ($marketIds as $marketId) {
-                if (!preg_match('/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/', $marketId)) {
-                    throw new \InvalidArgumentException(sprintf('Shipping method at index %d contains an invalid market ID.', $index));
-                }
-                $market = $this->markets->find($marketId);
-                if (!$market instanceof SalesMarket
-                    || (($method['active'] === true) && !$market->isActive())
-                    || (($method['pricing'] === 'flat_rate') && $market->getCurrency() !== $method['currency'])) {
-                    throw new \InvalidArgumentException(sprintf('Shipping method at index %d must reference active configured markets whose currency matches.', $index));
-                }
-            }
-            $methods[$index]['marketIds'] = $marketIds;
+            unset($methods[$index]['marketIds']);
             $methods[$index]['deliveryEstimateEn'] = is_string($method['deliveryEstimateEn'] ?? null) ? mb_substr($method['deliveryEstimateEn'], 0, 180) : null;
             $methods[$index]['deliveryEstimateFr'] = is_string($method['deliveryEstimateFr'] ?? null) ? mb_substr($method['deliveryEstimateFr'], 0, 180) : null;
             if ($method['pricing'] === 'free') { $methods[$index]['amountMinor'] = 0; $methods[$index]['currency'] = null; }
@@ -259,7 +236,7 @@ final class CommerceSettingsService
     }
 
     /** @return list<string> */
-    public function checkoutBlockers(?string $marketId = null): array
+    public function checkoutBlockers(): array
     {
         $settings = $this->adminSettings();
         $blockers = [];
@@ -275,10 +252,6 @@ final class CommerceSettingsService
             ));
             if (($kkiapaySettings['enabled'] ?? false) === true && $missing === ['webhookSecret']) $blockers[] = 'payment_provider_webhook_secret_missing';
             else $blockers[] = 'payment_provider_credentials_missing';
-        }
-        elseif ($marketId !== null) {
-            $market = $this->markets->find(strtolower($marketId));
-            if ($market instanceof SalesMarket && count(array_filter($options, static fn (array $option): bool => in_array($market->getCurrency(), $option['currencies'], true))) === 0) $blockers[] = 'payment_currency_unsupported';
         }
         return $blockers;
     }

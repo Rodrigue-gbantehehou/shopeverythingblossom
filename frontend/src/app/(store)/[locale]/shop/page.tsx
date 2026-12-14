@@ -7,7 +7,6 @@ import { getCategories, getProducts, type Category, type Product, type ProductFi
 import { parseCatalogPage } from "@/lib/catalog-query";
 import { getMessages, isLocale, type Locale } from "@/lib/i18n";
 import styles from "./shop-page.module.css";
-import { cookies } from "next/headers";
 
 const PAGE_SIZE = 24;
 
@@ -49,9 +48,8 @@ export default async function ShopPage({
   let apiUnavailable = false;
 
   try {
-    const marketId = (await cookies()).get("sales_market")?.value ?? null;
     const [response, categoryResponse] = await Promise.all([
-      getProducts(locale, page, PAGE_SIZE, marketId, filters),
+      getProducts(locale, page, PAGE_SIZE, filters),
       getCategories(locale, 1, 100),
     ]);
     products = response.data;

@@ -6,7 +6,7 @@ import { getMessages } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
 
 type ShippingMethod = {
-  code: string; nameEn: string; nameFr: string; active: boolean; marketIds: string[];
+  code: string; nameEn: string; nameFr: string; active: boolean;
   pricing: "flat_rate" | "free"; amountMinor: number | null; currency: string | null;
   deliveryEstimateEn: string | null; deliveryEstimateFr: string | null;
 };

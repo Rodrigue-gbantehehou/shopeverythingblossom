@@ -6,7 +6,6 @@ import { HeroProductStack } from "@/components/hero-product-stack";
 import { getProducts, type Product } from "@/lib/catalog";
 import { getMessages, isLocale, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
-import { cookies } from "next/headers";
 
 export default async function HomePage({
   params,
@@ -19,10 +18,9 @@ export default async function HomePage({
   const locale: Locale = localeParam;
   const messages = getMessages(locale);
   let products: Product[] = [];
-  const marketId = (await cookies()).get("sales_market")?.value ?? null;
   let apiUnavailable = false;
   try {
-    products = (await getProducts(locale, 1, 23, marketId)).data;
+    products = (await getProducts(locale, 1, 23)).data;
   } catch {
     apiUnavailable = true;
   }

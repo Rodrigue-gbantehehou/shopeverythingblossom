@@ -7,7 +7,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { formatPrice, resolveProductImage } from "@/lib/catalog";
 import { useCart, type Cart } from "@/lib/cart";
 import { getMessages, type Locale } from "@/lib/i18n";
-import { useMarket } from "@/lib/market";
 import { useSession } from "@/lib/session";
 import styles from "./checkout-screen.module.css";
 
@@ -58,7 +57,6 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
   const m = getMessages(locale);
   const { request, isAuthenticated, isRestoring } = useSession();
   const { cart, isLoading, hasError, refresh } = useCart();
-  const { marketId, markets } = useMarket();
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(true);
   const [quoteError, setQuoteError] = useState(false);
@@ -176,10 +174,6 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
     return () => { active = false; };
   }, [isAuthenticated, isRestoring, request]);
 
-  const selectedMarket = markets.find((market) => market.id === marketId) ?? null;
-  useEffect(() => {
-    if (selectedMarket && !address.countryCode) setAddress((current) => ({ ...current, countryCode: selectedMarket.countryCode }));
-  }, [address.countryCode, selectedMarket]);
   const quoteCart = quote?.cart ?? null;
   const blockers = quote?.checkout.blockers ?? [];
   const visibleBlockers = blockers;
@@ -199,7 +193,6 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
     cart_item_unavailable: m.checkoutBlockerStock,
     cart_multiple_currencies: m.checkoutBlockerCurrency,
     shipping_rate_missing: m.checkoutBlockerShipping,
-    checkout_market_allowlist_missing: m.checkoutBlockerMarkets,
     payment_provider_credentials_missing: m.checkoutBlockerProvider,
     payment_provider_webhook_secret_missing: m.checkoutBlockerWebhookSecret,
     server_side_payment_verification_missing: m.checkoutBlockerVerification,
@@ -207,9 +200,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
     checkout_disabled_by_owner: m.checkoutBlockerOwnerDisabled,
     shipping_methods_missing: m.checkoutBlockerShipping,
     shipping_configuration_incomplete: m.checkoutBlockerShipping,
-    shipping_method_unavailable_for_market: m.checkoutBlockerMarkets,
     shipping_method_selection_required: m.checkoutBlockerShippingChoice,
-    checkout_market_required: m.checkoutBlockerMarkets,
   }[code] ?? code);
 
   async function startPayment() {
@@ -335,9 +326,9 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
               <ul className={styles.items}>{quoteCart.items.map((item) => {
                 const cover = item.product.images.find((image) => image.cover) ?? item.product.images[0];
                 const image = cover ? resolveProductImage(cover.path) : null;
-                return <li className={styles.item} key={item.id}>
+                return <li className={styles.item} key={item.product.id}>
                   <span className={styles.itemImage}>{image ? <Image src={image} alt={cover?.altText ?? ""} width={72} height={80} unoptimized /> : <span aria-hidden="true">—</span>}<small>{item.quantity}</small></span>
-                  <span className={styles.itemName}>{item.product.name ?? item.product.slug}<small>{item.variant.sku}</small>{item.promotion && <small>{m.storePromoDiscountLabel}</small>}{item.backorder && <small>{m.backorderNotice}</small>}</span>
+                  <span className={styles.itemName}>{item.product.name ?? item.product.slug}{item.regularUnitPrice && item.regularUnitPrice.amountMinor > item.unitPrice.amountMinor && <small>{m.storePromoDiscountLabel}</small>}</span>
                   <strong>{item.regularUnitPrice && item.regularUnitPrice.amountMinor > item.unitPrice.amountMinor && <del><span className="visually-hidden">{m.storePromoOriginalPrice}: </span>{formatPrice(item.regularUnitPrice.amountMinor * item.quantity, item.regularUnitPrice.currency, locale)}</del>}{formatPrice(item.lineTotal.amountMinor, item.lineTotal.currency, locale)}</strong>
                 </li>;
               })}</ul>
@@ -359,7 +350,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
               {visibleBlockers.length > 0 && <ul>{visibleBlockers.map((blocker) => <li key={blocker}>{blockerLabel(blocker)}</li>)}</ul>}
               {quoteError && <button type="button" onClick={() => void loadQuote()}>{m.retry}</button>}
             </div>}
-            {selectedMarket && <p className={styles.marketNote}>{m.checkoutMarket}: {selectedMarket.countryName} · {selectedMarket.currency}</p>}
+
             <button className={styles.continueButton} type="button" disabled={!checkoutReady || paymentBusy || Boolean(activePayment) || !kkiapayReady} onClick={() => void startPayment()}>{paymentBusy ? m.checkoutPaymentStarting : m.checkoutContinueToPayment}</button>
             <Link className={styles.backLink} href={`/${locale}/cart`}>{m.cartTitle}</Link>
           </aside>

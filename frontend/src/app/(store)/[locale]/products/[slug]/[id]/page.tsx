@@ -7,23 +7,16 @@ import { ProductPurchasePanel } from "@/components/product-purchase-panel";
 import { WishlistToggle } from "@/components/wishlist-toggle";
 import { getSiteUrl } from "@/lib/site-url";
 import { ProductGallery } from "@/components/product-gallery";
-import { cookies } from "next/headers";
 import { ProductCard } from "@/components/product-card";
 import { ProductReviewList } from "@/components/product-review-list";
 import { ProductReviewForm } from "@/components/product-review-form";
 import styles from "./product-page.module.css";
 
-function structuredOffer(variant: Product["variants"][number]): Record<string, string> | null {
-  try {
-    const fractionDigits = new Intl.NumberFormat("en", { style: "currency", currency: variant.price.currency }).resolvedOptions().maximumFractionDigits ?? 2;
-    return {
-      "@type": "Offer",
-      sku: variant.sku,
-      priceCurrency: variant.price.currency,
-      price: (variant.price.amountMinor / 10 ** fractionDigits).toFixed(fractionDigits),
-      availability: variant.available ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-    };
-  } catch { return null; }
+function structuredOffer(product: Product): Record<string, string> | null {
+  const price = product.price;
+  if (!price) return null;
+  const activePromo = product.promotionPrice;
+  return { "@type": "Offer", priceCurrency: "XOF", price: String((activePromo ?? price).amountMinor), availability: product.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock" };
 }
 
 export async function generateMetadata({
@@ -35,8 +28,7 @@ export async function generateMetadata({
   if (!isLocale(localeParam)) return { title: "Product" };
 
   try {
-    const marketId = (await cookies()).get("sales_market")?.value ?? null;
-    const product = (await getProduct(id, localeParam, marketId)).data;
+    const product = (await getProduct(id, localeParam)).data;
     const route = (language: Locale) => `/${language}/products/${encodeURIComponent(product.slug)}/${encodeURIComponent(product.id)}`;
     const cover = product.images.find((image) => image.cover) ?? product.images[0];
     const image = cover ? resolveProductImage(cover.path) : null;
@@ -72,8 +64,7 @@ export default async function ProductPage({
   const messages = getMessages(locale);
   let product: Product;
   try {
-    const marketId = (await cookies()).get("sales_market")?.value ?? null;
-    product = (await getProduct(id, locale, marketId)).data;
+    product = (await getProduct(id, locale)).data;
   } catch {
     notFound();
   }
@@ -89,10 +80,9 @@ export default async function ProductPage({
   }
 
   let recommendations: Product[] = [];
-  const marketId = (await cookies()).get("sales_market")?.value ?? null;
   if (product.categories[0]) {
     try {
-      const response = await getProducts(locale, 1, 5, marketId, { category: product.categories[0].id });
+      const response = await getProducts(locale, 1, 5, { category: product.categories[0].id });
       recommendations = response.data.filter((candidate) => candidate.id !== product.id && candidate.images.length > 0);
     } catch {
       // Category recommendations are optional; try the brand if available.
@@ -100,7 +90,7 @@ export default async function ProductPage({
   }
   if (recommendations.length < 4 && product.brand) {
     try {
-      const response = await getProducts(locale, 1, 8, marketId, { brand: product.brand });
+      const response = await getProducts(locale, 1, 8, { brand: product.brand });
       const combined = [...recommendations, ...response.data.filter((candidate) => candidate.id !== product.id && candidate.images.length > 0)];
       recommendations = Array.from(new Map(combined.map((candidate) => [candidate.id, candidate])).values()).slice(0, 4);
     } catch {
@@ -114,15 +104,7 @@ export default async function ProductPage({
 
   const cover = product.images.find((image) => image.cover) ?? product.images[0];
   const imageUrl = cover ? resolveProductImage(cover.path) : null;
-  const prices = Object.values(product.pricesFrom);
-  const pricesWithPromo = prices.map((price) => {
-    const lowestVariant = product.variants.filter((variant) => variant.price.currency === price.currency).sort((a, b) => a.price.amountMinor - b.price.amountMinor)[0];
-    const regular = price.regularAmountMinor !== undefined
-      ? { amountMinor: price.regularAmountMinor, currency: price.currency }
-      : lowestVariant?.promotion ? lowestVariant.regularPrice : null;
-    return { price, regular: regular && regular.amountMinor > price.amountMinor ? regular : null };
-  });
-  const offers = product.variants.flatMap((variant) => { const offer = structuredOffer(variant); return offer ? [offer] : []; });
+  const offers = structuredOffer(product);
   const structuredProduct = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -130,7 +112,7 @@ export default async function ProductPage({
     ...(product.description ? { description: product.description } : {}),
     ...(imageUrl ? { image: [imageUrl] } : {}),
     url: new URL(`/${locale}/products/${encodeURIComponent(product.slug)}/${encodeURIComponent(product.id)}`, getSiteUrl()).toString(),
-    ...(offers.length ? { offers } : {}),
+    ...(offers ? { offers } : {}),
   };
 
   return (
@@ -155,20 +137,11 @@ export default async function ProductPage({
             <WishlistToggle productId={product.id} locale={locale} />
           </div>
           <div className={styles.productPriceStock}>
-            {prices.length > 0 ? (
-              <p className="detail-prices">
-                {pricesWithPromo.map(({ price, regular }) => (
-                  <span key={price.currency} className={regular ? styles.promoPrice : undefined}>
-                    {pricesWithPromo.length > 1 ? `${price.currency} ` : ""}
-                    {regular && <del><span className="visually-hidden">{messages.storePromoOriginalPrice}: </span>{formatPrice(regular.amountMinor, regular.currency, locale)}</del>}
-                    <strong>{formatPrice(price.amountMinor, price.currency, locale)}</strong>
-                  </span>
-                ))}
-              </p>
-            ) : <p className="detail-prices">{messages.priceToBeConfirmed}</p>}
-            {product.variants.length > 0 && <p className="stock-status" data-available={product.inStock}>
-              {product.inStock ? messages.someVariantsAvailable : product.variants.some((variant) => variant.allowBackorder) ? messages.backorderAvailable : messages.outOfStock}
-            </p>}
+            {product.price ? <p className="detail-prices">
+              {product.promotionPrice && product.promotionPrice.amountMinor < product.price.amountMinor && <del><span className="visually-hidden">{messages.storePromoOriginalPrice}: </span>{formatPrice(product.price.amountMinor, "XOF", locale)}</del>}
+              <strong>{formatPrice(product.promotionPrice ? product.promotionPrice.amountMinor : product.price.amountMinor, "XOF", locale)}</strong>
+            </p> : <p className="detail-prices">{messages.priceToBeConfirmed}</p>}
+            <p className="stock-status" data-available={product.inStock}>{product.inStock ? messages.inStock : messages.outOfStock}</p>
           </div>
           <ProductPurchasePanel product={product} locale={locale} />
           {(product.packageQuantity || product.barcode || product.categories.length > 0) && <section className={styles.productFacts} aria-labelledby="product-facts-title">

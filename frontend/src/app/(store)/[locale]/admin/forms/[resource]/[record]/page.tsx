@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 
 const formResources = new Set([
-  "products", "categories", "variants", "inventory", "markets",
+  "products", "categories",
   "roles", "permissions", "users", "pages", "faqs", "media", "banners", "coupons",
-  "promotions", "newsletter",
+  "newsletter",
 ]);
 
 export default async function AdminFormRoute({ params }: { params: Promise<{ resource: string; record: string }> }) {

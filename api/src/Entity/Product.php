@@ -20,6 +20,15 @@ class Product
     #[ORM\Column(length: 180)]
     private string $slug;
 
+    #[ORM\Column(type: 'integer', nullable: true)]
+    private ?int $priceMinor = null;
+
+    #[ORM\Column(type: 'integer', nullable: true)]
+    private ?int $promotionPriceMinor = null;
+
+    #[ORM\Column(type: 'integer', options: ['default' => 0])]
+    private int $stockQuantity = 0;
+
     #[ORM\Column(length: 180, nullable: true)]
     private ?string $brand = null;
 
@@ -62,10 +71,6 @@ class Product
     #[ORM\JoinTable(name: 'product_category')]
     private Collection $categories;
 
-    /** @var Collection<int, ProductVariant> */
-    #[ORM\OneToMany(targetEntity: ProductVariant::class, mappedBy: 'product', cascade: ['persist'], orphanRemoval: true)]
-    private Collection $variants;
-
     /** @var Collection<int, ProductImage> */
     #[ORM\OneToMany(targetEntity: ProductImage::class, mappedBy: 'product', cascade: ['persist'], orphanRemoval: true)]
     #[ORM\OrderBy(['position' => 'ASC'])]
@@ -78,13 +83,18 @@ class Product
         $this->createdAt = $this->updatedAt = new \DateTimeImmutable();
         $this->translations = new ArrayCollection();
         $this->categories = new ArrayCollection();
-        $this->variants = new ArrayCollection();
         $this->images = new ArrayCollection();
     }
 
     public function getId(): string { return $this->id; }
     public function getSlug(): string { return $this->slug; }
     public function setSlug(string $slug): self { $this->slug = $slug; $this->touch(); return $this; }
+    public function getPriceMinor(): ?int { return $this->priceMinor; }
+    public function setPriceMinor(?int $priceMinor): self { $this->priceMinor = $priceMinor; $this->touch(); return $this; }
+    public function getPromotionPriceMinor(): ?int { return $this->promotionPriceMinor; }
+    public function setPromotionPriceMinor(?int $promotionPriceMinor): self { $this->promotionPriceMinor = $promotionPriceMinor; $this->touch(); return $this; }
+    public function getStockQuantity(): int { return $this->stockQuantity; }
+    public function setStockQuantity(int $stockQuantity): self { $this->stockQuantity = $stockQuantity; $this->touch(); return $this; }
     public function getBrand(): ?string { return $this->brand; }
     public function setBrand(?string $brand): self { $this->brand = $brand; $this->touch(); return $this; }
     public function getBarcode(): ?string { return $this->barcode; }
@@ -145,23 +155,6 @@ class Product
             $this->addCategory($category);
         }
         $this->touch();
-        return $this;
-    }
-
-    /** @return Collection<int, ProductVariant> */
-    public function getVariants(): Collection { return $this->variants; }
-    public function addVariant(ProductVariant $variant): self
-    {
-        if (!$this->variants->contains($variant)) {
-            $this->variants->add($variant);
-            $variant->setProduct($this);
-        }
-        return $this;
-    }
-
-    public function removeVariant(ProductVariant $variant): self
-    {
-        $this->variants->removeElement($variant);
         return $this;
     }
 

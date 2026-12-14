@@ -3,8 +3,6 @@
 namespace App\Repository;
 
 use App\Entity\Product;
-use App\Entity\ProductVariant;
-use App\Entity\ProductVariantMarketPrice;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -17,9 +15,9 @@ final class ProductRepository extends ServiceEntityRepository
     }
 
     /** @return list<Product> */
-    public function findActivePage(int $page, int $pageSize, string $locale = 'en', array $filters = [], ?string $marketId = null): array
+    public function findActivePage(int $page, int $pageSize, string $locale = 'en', array $filters = []): array
     {
-        return $this->activeFilteredQuery($locale, $filters, $marketId)
+        return $this->activeFilteredQuery($locale, $filters)
             ->orderBy('product.createdAt', 'DESC')
             ->addOrderBy('product.id', 'ASC')
             ->setFirstResult(($page - 1) * $pageSize)
@@ -28,9 +26,9 @@ final class ProductRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    public function countActive(array $filters = [], string $locale = 'en', ?string $marketId = null): int
+    public function countActive(array $filters = [], string $locale = 'en'): int
     {
-        return (int) $this->activeFilteredQuery($locale, $filters, $marketId)
+        return (int) $this->activeFilteredQuery($locale, $filters)
             ->select('COUNT(DISTINCT product.id)')
             ->getQuery()
             ->getSingleScalarResult();
@@ -50,7 +48,7 @@ final class ProductRepository extends ServiceEntityRepository
     }
 
     /** @param array{q?: string, category?: string, brand?: string, inStock?: bool} $filters */
-    private function activeFilteredQuery(string $locale, array $filters, ?string $marketId): \Doctrine\ORM\QueryBuilder
+    private function activeFilteredQuery(string $locale, array $filters): \Doctrine\ORM\QueryBuilder
     {
         $query = $this->createQueryBuilder('product')
             ->distinct()
@@ -78,21 +76,7 @@ final class ProductRepository extends ServiceEntityRepository
                 ->setParameter('brand', mb_strtolower($filters['brand']));
         }
         if (isset($filters['inStock'])) {
-            $stockQuery = $this->getEntityManager()->createQueryBuilder()
-                ->select('stockVariant.id')
-                ->from(ProductVariant::class, 'stockVariant')
-                ->innerJoin('stockVariant.product', 'stockProduct')
-                ->innerJoin('stockVariant.inventory', 'stock')
-                ->andWhere('stockProduct.id = product.id')
-                ->andWhere('stockVariant.active = true')
-                ->andWhere('stock.onHand > stock.reserved');
-            $expression = sprintf('%s(%s)', $filters['inStock'] ? 'EXISTS' : 'NOT EXISTS', $stockQuery->getDQL());
-            $query->andWhere($expression);
-        }
-        if ($marketId !== null) {
-            $query->innerJoin('product.variants', 'marketVariant', 'WITH', 'marketVariant.active = true')
-                ->innerJoin(ProductVariantMarketPrice::class, 'marketPrice', 'WITH', 'marketPrice.variant = marketVariant AND marketPrice.market = :marketId')
-                ->setParameter('marketId', $marketId);
+            $query->andWhere($filters['inStock'] ? 'product.stockQuantity > 0' : 'product.stockQuantity = 0');
         }
 
         return $query;

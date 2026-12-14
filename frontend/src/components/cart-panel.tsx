@@ -15,7 +15,7 @@ export function CartPanel({ locale }: { locale: Locale }) {
   const { cart, itemCount, isLoading, hasError, refresh, update, remove } = useCart();
   const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState("");
-  const [changingVariant, setChangingVariant] = useState<string | null>(null);
+  const [changingProduct, setChangingProduct] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
 
@@ -55,21 +55,21 @@ export function CartPanel({ locale }: { locale: Locale }) {
   }, [isOpen]);
 
   async function changeQuantity(item: CartItem, quantity: number) {
-    if (changingVariant !== null) return;
+    if (changingProduct !== null) return;
     setError("");
-    setChangingVariant(item.variant.id);
-    try { await update(item.variant.id, quantity); }
+    setChangingProduct(item.product.id);
+    try { await update(item.product.id, quantity); }
     catch { setError(messages.requestFailed); }
-    finally { setChangingVariant(null); }
+    finally { setChangingProduct(null); }
   }
 
   async function removeItem(item: CartItem) {
-    if (changingVariant !== null) return;
+    if (changingProduct !== null) return;
     setError("");
-    setChangingVariant(item.variant.id);
-    try { await remove(item.variant.id); }
+    setChangingProduct(item.product.id);
+    try { await remove(item.product.id); }
     catch { setError(messages.requestFailed); }
-    finally { setChangingVariant(null); }
+    finally { setChangingProduct(null); }
   }
 
   return (
@@ -131,21 +131,21 @@ export function CartPanel({ locale }: { locale: Locale }) {
                       const cover = [...item.product.images].sort((a, b) => Number(b.cover) - Number(a.cover) || a.position - b.position)[0];
                       const image = cover ? resolveProductImage(cover.path) : null;
                       const name = item.product.name ?? item.product.slug;
-                      const isChanging = changingVariant === item.variant.id;
+                      const isChanging = changingProduct === item.product.id;
                       return (
-                        <li className={styles.item} key={item.id}>
+                        <li className={styles.item} key={item.product.id}>
                           <div className={styles.itemWidget}>
                             <Link className={styles.media} href={`/${locale}/products/${encodeURIComponent(item.product.slug)}/${encodeURIComponent(item.product.id)}`} aria-label={name}>
                               {image ? <Image src={image} alt={cover?.altText ?? name} fill sizes="80px" unoptimized /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
                             </Link>
                             <div className={styles.itemContent}>
                               <Link className={styles.itemTitle} href={`/${locale}/products/${encodeURIComponent(item.product.slug)}/${encodeURIComponent(item.product.id)}`}>{name}</Link>
-                              <p className={styles.variantOptions}>{Object.values(item.variant.options).filter(Boolean).join(" · ") || item.variant.sku}</p>
+                              <p className={styles.productDetails}></p>
                               <div className={styles.itemControls}>
                                 <div className={styles.quantityControl} aria-label={messages.quantity}>
                                   <button type="button" aria-label={messages.decreaseQuantity} disabled={isChanging || item.quantity <= 1} onClick={() => void changeQuantity(item, item.quantity - 1)}>−</button>
                                   <span aria-live="polite">{isChanging ? "…" : item.quantity}</span>
-                                  <button type="button" aria-label={messages.increaseQuantity} disabled={isChanging || !item.available || item.quantity >= item.availableQuantity} onClick={() => void changeQuantity(item, item.quantity + 1)}>+</button>
+                                  <button type="button" aria-label={messages.increaseQuantity} disabled={isChanging || !item.available || item.quantity >= item.product.stockQuantity} onClick={() => void changeQuantity(item, item.quantity + 1)}>+</button>
                                 </div>
                                 <strong className={styles.itemPrice}>{formatPrice(item.lineTotal.amountMinor, item.lineTotal.currency, locale)}</strong>
                               </div>

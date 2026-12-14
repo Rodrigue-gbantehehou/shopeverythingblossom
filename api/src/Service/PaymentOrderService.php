@@ -10,8 +10,7 @@ use App\Entity\OrderAddress;
 use App\Entity\OrderItem;
 use App\Entity\OrderStatusHistory;
 use App\Entity\Payment;
-use App\Entity\ProductVariant;
-use App\Entity\SalesMarket;
+use App\Entity\Product;
 use App\Entity\ShoppingCart;
 use App\Entity\User;
 use App\Exception\PaymentCheckoutException;
@@ -72,22 +71,17 @@ final class PaymentOrderService
 
             $items = $lockedCart->getItems()->toArray();
             if ($items === []) throw new PaymentCheckoutException('cart_empty', 'Add an item before checkout.', 409);
-            $market = $lockedCart->getMarket();
-            if ($market instanceof SalesMarket && !$market->isActive()) throw new PaymentCheckoutException('checkout_market_required', 'Choose an active sales market before checkout.', 409);
-
-            $marketId = $market?->getId();
-            $blockers = $this->commerce->checkoutBlockers($marketId);
+            $blockers = $this->commerce->checkoutBlockers();
             if ($blockers !== []) throw new PaymentCheckoutException($blockers[0], 'Checkout is not currently available.', 409);
 
-            $currency = $market?->getCurrency() ?? $items[0]->getVariant()->getCurrency();
-            if ($currency !== 'XOF') throw new PaymentCheckoutException('payment_currency_unsupported', 'Kkiapay checkout currently supports XOF only.', 409);
+            $currency = 'XOF';
 
             $gateway = $this->providers->gateway($input->provider);
             $providerSettings = $this->commerce->adminSettings()['providers'][$input->provider] ?? null;
             $credentials = $this->commerce->credentialsForProvider($input->provider);
             if (!$gateway instanceof PaymentGatewayInterface || !is_array($providerSettings) || ($providerSettings['enabled'] ?? false) !== true
                 || !in_array($currency, $gateway->supportedCurrencies(), true)) {
-                throw new PaymentCheckoutException('payment_provider_unavailable', 'The selected payment provider is not configured for this market.', 409);
+                throw new PaymentCheckoutException('payment_provider_unavailable', 'The selected payment provider is not configured for XOF checkout.', 409);
             }
 
             $email = $user?->getEmail() ?? trim((string) $input->email);
@@ -95,50 +89,57 @@ final class PaymentOrderService
                 throw new PaymentCheckoutException('checkout_email_invalid', 'Enter a valid email address.', 422);
             }
             $address = $this->resolveAddress($input, $user);
-            if ($market instanceof SalesMarket && strtoupper($address['countryCode']) !== $market->getCountryCode()) {
-                throw new PaymentCheckoutException('checkout_address_market_mismatch', 'The delivery country must match the selected market.', 422);
+
+            $productsById = [];
+            foreach ($items as $cartItem) {
+                if ($cartItem instanceof CartItem) $productsById[$cartItem->getProduct()->getId()] = $cartItem->getProduct();
+            }
+            ksort($productsById);
+            foreach ($productsById as $productId => $product) {
+                $entityManager->refresh($product, LockMode::PESSIMISTIC_WRITE);
+                if (!$product->isActive() || $product->getPriceMinor() === null) {
+                    throw new PaymentCheckoutException('cart_item_unavailable', 'A cart item is no longer available.', 409);
+                }
             }
 
             $snapshot = $this->carts->serializeForApi($lockedCart, $locale);
             if (count($snapshot['totalsByCurrency']) !== 1 || $snapshot['totalsByCurrency'][0]['currency'] !== $currency) {
-                throw new PaymentCheckoutException('cart_multiple_currencies', 'All cart items must use the selected market currency.', 409);
+                throw new PaymentCheckoutException('cart_currency_invalid', 'The cart must use XOF for checkout.', 409);
             }
             $snapshotItems = [];
             foreach ($snapshot['items'] as $item) {
                 if (!$item['available']) throw new PaymentCheckoutException('cart_item_unavailable', 'A cart item is no longer available.', 409);
-                $snapshotItems[$item['variant']['id']] = $item;
+                $snapshotItems[$item['product']['id']] = $item;
             }
 
             $regularSubtotal = 0;
             $orderItems = [];
             foreach ($items as $cartItem) {
                 if (!$cartItem instanceof CartItem) continue;
-                $variantId = $cartItem->getVariant()->getId();
-                $variant = $entityManager->find(ProductVariant::class, $variantId, LockMode::PESSIMISTIC_WRITE);
-                if (!$variant instanceof ProductVariant || !$variant->isActive() || !$variant->getProduct()->isActive()) {
+                $productId = $cartItem->getProduct()->getId();
+                $product = $productsById[$productId] ?? null;
+                if (!$product instanceof Product || !$product->isActive() || $product->getPriceMinor() === null) {
                     throw new PaymentCheckoutException('cart_item_unavailable', 'A cart item is no longer available.', 409);
                 }
-                $stock = $variant->getInventory();
-                if ($stock !== null) $entityManager->lock($stock, LockMode::PESSIMISTIC_WRITE);
-                $available = $stock?->getAvailable() ?? 0;
-                if ($available < $cartItem->getQuantity() && !$variant->isBackorderAllowed()) {
+                $available = $product->getStockQuantity();
+                if ($available < $cartItem->getQuantity()) {
                     throw new PaymentCheckoutException('insufficient_stock', 'A cart item no longer has enough stock.', 409);
                 }
-                $row = $snapshotItems[$variantId] ?? null;
+                $row = $snapshotItems[$productId] ?? null;
                 if (!is_array($row) || $row['unitPrice']['currency'] !== $currency) throw new PaymentCheckoutException('cart_item_unavailable', 'A cart item could not be priced in the checkout currency.', 409);
-                $reservedQuantity = min($available, $cartItem->getQuantity());
-                if ($reservedQuantity > 0 && $stock !== null) $stock->setReserved($stock->getReserved() + $reservedQuantity);
+                $reservedQuantity = $cartItem->getQuantity();
+                $product->setStockQuantity($available - $reservedQuantity);
 
                 $regularSubtotal += $row['regularUnitPrice']['amountMinor'] * $cartItem->getQuantity();
                 $orderItem = new OrderItem(
                     $row['product']['name'] ?? $row['product']['slug'],
-                    $variant->getSku(),
+                    null,
                     $row['unitPrice']['amountMinor'],
                     $cartItem->getQuantity(),
                     $currency,
-                    $variant->getProduct()->getId(),
-                    $variant->getId(),
-                    $variant->getOptions(),
+                    $product->getId(),
+                    null,
+                    [],
                 );
                 $orderItem->setReservedQuantity($reservedQuantity);
                 $orderItems[] = $orderItem;

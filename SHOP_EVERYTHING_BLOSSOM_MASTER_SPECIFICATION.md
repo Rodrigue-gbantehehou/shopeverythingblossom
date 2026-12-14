@@ -12,6 +12,8 @@
 
 > **Owner-approved scope update (2026-12-04):** This specification began as a cosmetics-store brief. The owner has since confirmed that this is one shop for their own products across multiple product families, with no third-party sellers. Organize the catalogue into API-managed departments and categories. This later decision supersedes cosmetics-only business assumptions below; it does not change the Blossom identity or palette. See [`docs/decisions/2026-12-04-boutique-multi-rayons-vendeur-unique.md`](docs/decisions/2026-12-04-boutique-multi-rayons-vendeur-unique.md).
 
+> **Owner-approved catalogue update (2026-12-14):** Product variants and sales markets are removed. Categories remain; each product has one XOF current price, an optional XOF promotional price, and one simple stock quantity. The promotion applies while its price is set. This update supersedes earlier requirements below concerning variants, market selection, per-market prices, and variant stock. See [`docs/decisions/2026-12-14-catalogue-sans-variantes-ni-marches.md`](docs/decisions/2026-12-14-catalogue-sans-variantes-ni-marches.md).
+
 ---
 
 # 1. PROJECT MISSION

@@ -10,7 +10,7 @@ Ce guide prépare un déploiement, sans activer les domaines, DNS, paiement ou e
 | API Symfony | `https://api.shopeverythingblossom.com` | PHP 8.4+ via Apache, document root `api/public` |
 | Base de données | interne à l’hébergement | MySQL ou MariaDB compatible Doctrine, accès privé |
 
-Avant de commencer, le propriétaire doit confirmer les quotas et fonctionnalités de l’offre O2switch (Node 24, PHP 8.4+, extensions, accès SSH/terminal, cron, stockage et sauvegardes), les deux domaines et leur DNS/TLS, ainsi que les devises/marchés réellement ouverts. La version DBAL doit être détectée automatiquement : ne pas imposer `serverVersion` dans `DATABASE_URL`.
+Avant de commencer, le propriétaire doit confirmer les quotas et fonctionnalités de l’offre O2switch (Node 24, PHP 8.4+, extensions, accès SSH/terminal, cron, stockage et sauvegardes), les domaines et leur DNS/TLS. Le catalogue utilise désormais uniquement XOF, sans marchés. La version DBAL doit être détectée automatiquement : ne pas imposer `serverVersion` dans `DATABASE_URL`.
 
 ## Préparer et transférer le frontend
 
@@ -25,13 +25,18 @@ API_BASE_URL=https://api.shopeverythingblossom.com
 `NEXT_PUBLIC_*` est intégré aux fichiers navigateur à la compilation. Ne jamais y mettre de secret. La configuration Next refuse les URLs de production absentes, invalides ou locales.
 
 ```bash
-npm ci
+export NEXT_PUBLIC_API_BASE_URL=https://api.shopeverythingblossom.com
+export NEXT_PUBLIC_SITE_URL=https://shopeverythingblossom.com
+export API_BASE_URL=https://api.shopeverythingblossom.com
+npm ci --include=dev
 npm run build
 ```
 
+La version du runtime Node installé sur le serveur peut ne pas être compatible avec le binaire SWC natif; Next.js peut alors utiliser son fallback WebAssembly. Si le build échoue en signalant que `NEXT_PUBLIC_API_BASE_URL` manque, relancer après avoir exporté cette variable comme ci-dessus. `php bin/console cache:clear` est une commande à lancer uniquement depuis le dossier `api/`, jamais depuis `frontend/`.
+
 `build` utilise Next.js avec Webpack et son `postbuild` prépare `.next/standalone/` avec ses assets et `public/`. Transférer le `frontend/server.js` suivi par Git et le répertoire généré `.next/standalone/` dans une release privée hors du document root public. Ne pas transférer `.next` de développement ni `node_modules` local.
 
-Dans cPanel : créer l’application Node.js en mode production; choisir Node 24 si disponible; renseigner l’Application root privé, le fichier de démarrage `server.js`, le domaine frontend et `NODE_ENV=production`, `API_BASE_URL`. Les deux variables `NEXT_PUBLIC_*` doivent avoir été présentes pendant le build. Laisser Passenger gérer le processus et le port; redémarrer l’application après le transfert et vérifier le journal Passenger.
+Dans cPanel : créer l’application Node.js en mode production; choisir Node 24 si disponible; renseigner l’Application root privé, le fichier de démarrage `server.js`, le domaine frontend et `NODE_ENV=production`, `API_BASE_URL` et les deux variables `NEXT_PUBLIC_*` avec les mêmes URL finales qu'au build. Laisser Passenger gérer le processus et le port; redémarrer l’application après le transfert et vérifier le journal Passenger.
 
 ## Préparer l’API Symfony
 
@@ -53,7 +58,7 @@ Pour les courriels, créer/vérifier la boîte choisie et renseigner `MAILER_DSN
 
 ## Première installation de la base
 
-1. Avant toute migration, sauvegarder la base et confirmer qu’il s’agit de la bonne base de production. Une base neuve doit rester vide à ce stade.
+1. Avant toute migration, sauvegarder la base et confirmer qu’il s’agit de la bonne base de production. Pour une base existante, la migration `Version20261214120000` contrôle les anciennes variantes, prix, promotions, stocks réservés, paiements et paniers checkout. Si le contrôle échoue, elle s'arrête avant le DDL : relever le rapport, traiter les cas indiqués, refaire une sauvegarde et relancer après revue. Les migrations de cette version ne sont pas réversibles; ne jamais supprimer les anciennes tables manuellement. Une base neuve peut appliquer toutes les migrations après configuration.
 2. Avec les variables de production chargées, appliquer les migrations Doctrine versionnées :
 
    ```bash
@@ -63,7 +68,7 @@ Pour les courriels, créer/vérifier la boîte choisie et renseigner `MAILER_DSN
 
 3. Créer le premier administrateur avec `php bin/console app:security:bootstrap-admin --env=prod` depuis un terminal interactif sécurisé. Le mot de passe est demandé sans argument de commande. N’accorder que les permissions nécessaires; protéger immédiatement le compte par un mot de passe unique.
 4. Exécuter `php bin/console app:catalog:ensure-departments --env=prod` pour voir l’aperçu des rayons initiaux. Après revue, ajouter `--apply` pour les créer. La commande ne crée pas de stock ni d’assortiment réel.
-5. Charger le catalogue réel, les prix, marchés, inventaire physique, contenus CMS et paramètres commerciaux depuis l’administration, après confirmation des données par le propriétaire. Ne pas publier les brouillons légaux avant relecture et validation.
+5. Charger le catalogue réel, les prix XOF, les quantités de stock, catégories, contenus CMS et paramètres commerciaux depuis l’administration, après confirmation des données par le propriétaire. Ne pas publier les brouillons légaux avant relecture et validation.
 
 La commande `app:payments:expire-pending` libère le stock réservé par les paiements non terminés au bout de 30 minutes. Configurer une tâche cron cPanel, par exemple toutes les 5 minutes, vers `php <CHEMIN_RELEASE_API>/bin/console app:payments:expire-pending --env=prod`, avec le bon répertoire de travail et les variables de production. Vérifier le journal de la tâche après activation.
 
@@ -79,7 +84,7 @@ Avant une migration ou un transfert : créer une sauvegarde fraîche et vérifie
 - `/api/v1/health` et `/api/doc.json` répondent; les logs ne révèlent ni secret ni trace de débogage.
 - Les parcours FR/EN, inscription/vérification/récupération de compte, images et cookies HTTPS sont contrôlés en navigateur.
 - L’administrateur est créé et ses permissions validées; aucun utilisateur initial ou secret par défaut ne reste actif.
-- Les marchés, devises, prix et stocks correspondent aux données réelles; le stock reste indisponible tant qu’il n’a pas été inventorié.
+- Les prix XOF et stocks de chaque produit correspondent aux données réelles; le produit reste indisponible à l'achat sans prix ou stock suffisant.
 - Kkiapay est validé en sandbox, webhook authentifié et idempotent vérifié, puis mode réel configuré par le propriétaire. Ne pas faire de paiement de production de validation sans son accord.
 - E-mail de vérification et récupération testé avec boîte autorisée; les politiques CMS et l’offre newsletter sont approuvées avant publication/émission.
 - Sauvegardes et restauration, cron d’expiration, journaux et procédure de retour arrière sont documentés.

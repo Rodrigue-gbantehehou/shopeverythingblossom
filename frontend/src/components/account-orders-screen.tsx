@@ -7,7 +7,7 @@ import { getMessages } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
 import styles from "./account-orders-screen.module.css";
 
-type OrderItem = { productName: string; variantLabel: string | null; quantity: number; unitPriceMinor: number; lineTotalMinor: number; currency: string };
+type OrderItem = { productName: string; quantity: number; unitPriceMinor: number; lineTotalMinor: number; currency: string };
 type Shipment = { id: string; methodCode: string; carrier: string | null; trackingNumber: string | null; status: string; shippedAt: string | null; deliveredAt: string | null };
 type AccountOrder = {
   id: string; orderNumber: string; status: string; currency: string;
@@ -89,7 +89,7 @@ function OrderCard({ order, locale, messages, href }: { order: AccountOrder; loc
       <div className={styles.orderMeta}><span className={styles.pill}>{localizedStatus(order.status, messages)}</span><p>{messages.orderPlacedLabel} {new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(order.createdAt))}</p></div>
     </header>
     <section className={styles.items} aria-label={messages.orderItemsLabel}>
-      {order.items.map((item, index) => <div className={styles.item} key={`${item.productName}-${index}`}><div><strong>{item.productName}</strong>{item.variantLabel && <span>{item.variantLabel}</span>}<span>{item.quantity} × {money(item.unitPriceMinor, item.currency, locale)}</span></div><strong>{money(item.lineTotalMinor, item.currency, locale)}</strong></div>)}
+      {order.items.map((item, index) => <div className={styles.item} key={`${item.productName}-${index}`}><div><strong>{item.productName}</strong><span>{item.quantity} × {money(item.unitPriceMinor, item.currency, locale)}</span></div><strong>{money(item.lineTotalMinor, item.currency, locale)}</strong></div>)}
     </section>
     <dl className={styles.amounts}>
       <div><dt>{messages.orderSubtotalLabel}</dt><dd>{money(order.amounts.subtotalMinor, order.currency, locale)}</dd></div>

@@ -63,7 +63,6 @@
 .availability p { margin: .35rem 0 0; color: var(--c-ink-2); font-size: .71rem; line-height: 1.55; }
 .availability ul { display: grid; gap: .3rem; margin: .65rem 0 0; padding-left: 1.05rem; color: var(--c-ink-2); font-size: .68rem; line-height: 1.45; }
 .availability button, .error button { margin-top: .65rem; border: 0; border-bottom: 1px solid currentColor; padding: .25rem 0; background: transparent; color: var(--cacao); font: inherit; font-size: .7rem; cursor: pointer; }
-.marketNote { margin: .9rem 0 0; color: var(--c-ink-3); font-size: .68rem; }
 .continueButton { width: 100%; min-height: 3rem; margin-top: 1rem; border: 1px solid var(--cacao); border-radius: 0; padding: .75rem 1rem; background: var(--cacao); color: var(--ivory-cream); font: inherit; font-size: .76rem; font-weight: 650; }
 .continueButton:disabled { border-color: rgb(78 5 25 / 25%); background: #ddd6d4; color: #675b5d; cursor: not-allowed; }
 .backLink { display: inline-flex; margin-top: .9rem; color: var(--cacao); font-size: .7rem; text-decoration: underline; text-underline-offset: .2rem; }

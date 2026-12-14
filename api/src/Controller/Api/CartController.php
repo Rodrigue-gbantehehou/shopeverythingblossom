@@ -11,7 +11,6 @@ use App\Exception\CartOperationException;
 use App\Service\ApiResponseFactory;
 use App\Service\CartService;
 use App\Service\CommerceSettingsService;
-use App\Service\SalesMarketManagementService;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -24,278 +23,74 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/api/v1/cart', name: 'api_v1_cart_')]
 final class CartController
 {
-    public function __construct(private readonly Security $security)
-    {
-    }
+    public function __construct(private readonly Security $security) {}
 
     #[Route('', name: 'show', methods: ['GET'])]
-    #[OA\Get(
-        path: '/api/v1/cart',
-        operationId: 'getCart',
-        summary: 'Get the current customer or guest cart',
-        tags: ['Cart'],
-        security: [['Bearer' => []], ['GuestCartCookie' => []]],
-        parameters: [new OA\Parameter(name: 'lang', in: 'query', schema: new OA\Schema(type: 'string', enum: ['en', 'fr'])), new OA\Parameter(name: 'market', in: 'query', description: 'Selected active sales market UUID', schema: new OA\Schema(type: 'string', format: 'uuid'))],
-        responses: [new OA\Response(response: 200, description: 'Current cart and totals grouped by currency')],
-    )]
-    public function show(Request $request, CartService $carts, SalesMarketManagementService $markets, ApiResponseFactory $responses): JsonResponse
+    #[OA\Get(path: '/api/v1/cart', operationId: 'getCart', summary: 'Get the current cart and checkout readiness', tags: ['Cart'], security: [['Bearer'=>[]],['GuestCartCookie'=>[]]], parameters: [new OA\Parameter(name:'lang',in:'query',schema:new OA\Schema(type:'string',enum:['en','fr']))], responses:[new OA\Response(response:200,description:'Cart and checkout status')])]
+    public function show(Request $request, CartService $carts, CommerceSettingsService $commerce, ApiResponseFactory $responses): JsonResponse
     {
-        try {
-        $session = $carts->getOrCreate($this->currentUser(), $this->guestToken($request), $this->selectedMarket($request, $markets));
-        $locale = (string) $request->attributes->get('_api_locale', 'en');
-        $response = $responses->success($carts->serializeForApi($session['cart'], $locale));
-
-        return $this->applyCookie($response, $session['cart'], $session['cookieToken'], $session['clearGuestCookie']);
-        } catch (CartOperationException $exception) { return $this->cartError($responses, $exception); }
+        try { $session=$carts->getOrCreate($this->currentUser(),$this->guestToken($request)); $cart=$carts->serializeForApi($session['cart'],$this->locale($request)); $response=$responses->success(['cart'=>$cart,'checkout'=>$this->checkout($cart,$commerce)]); return $this->applyCookie($response,$session['cart'],$session['cookieToken'],$session['clearGuestCookie']); }
+        catch(CartOperationException $e){return $this->cartError($responses,$e);}
     }
 
-    #[Route('/checkout-quote', name: 'checkout_quote', methods: ['GET'])]
-    #[OA\Get(
-        path: '/api/v1/cart/checkout-quote',
-        operationId: 'getCartCheckoutQuote',
-        summary: 'Read a checkout quote from the current cart without creating an order or payment',
-        tags: ['Checkout'],
-        security: [['Bearer' => []], ['GuestCartCookie' => []]],
-        parameters: [new OA\Parameter(name: 'lang', in: 'query', schema: new OA\Schema(type: 'string', enum: ['en', 'fr']))],
-        responses: [new OA\Response(response: 200, description: 'Cart snapshot and unresolved checkout blockers')],
-    )]
-    public function checkoutQuote(Request $request, CartService $carts, CommerceSettingsService $commerce, ApiResponseFactory $responses): JsonResponse
+    #[Route('/checkout-quote',name:'checkout_quote',methods:['GET'])]
+    #[OA\Get(path:'/api/v1/cart/checkout-quote',operationId:'getCartCheckoutQuote',summary:'Read a checkout quote without creating an order',tags:['Checkout'],security:[['Bearer'=>[]],['GuestCartCookie'=>[]]],responses:[new OA\Response(response:200,description:'Cart and checkout blockers')])]
+    public function checkoutQuote(Request $request,CartService $carts,CommerceSettingsService $commerce,ApiResponseFactory $responses):JsonResponse
     {
-        $cartEntity = $carts->findCurrent($this->currentUser(), $this->guestToken($request));
-        $cart = $cartEntity === null ? null : $carts->serializeForApi($cartEntity, (string) $request->attributes->get('_api_locale', 'en'));
-        $items = $cart['items'] ?? [];
-        $itemsValid = $items !== [] && array_filter($items, static fn (array $item): bool => !$item['available']) === [];
-        $blockers = [];
-        if ($cart === null) {
-            $blockers[] = 'cart_not_found';
-        } elseif ($items === []) {
-            $blockers[] = 'cart_empty';
-        }
-        if ($items !== [] && !$itemsValid) {
-            $blockers[] = 'cart_item_unavailable';
-        }
-        if (count($cart['totalsByCurrency'] ?? []) > 1) {
-            $blockers[] = 'cart_multiple_currencies';
-        }
-        $marketId = $cartEntity?->getMarket()?->getId();
-        $shipping = $commerce->shippingQuote();
-        $blockers = array_merge($blockers, $commerce->checkoutBlockers($marketId));
-        $paymentMethods = $commerce->publicPaymentOptions();
-        if (count($cart['totalsByCurrency'] ?? []) === 1) {
-            $currency = $cart['totalsByCurrency'][0]['currency'];
-            if ($paymentMethods !== [] && count(array_filter($paymentMethods, static fn (array $method): bool => in_array($currency, $method['currencies'], true))) === 0) {
-                $blockers[] = 'payment_currency_unsupported';
-            }
-        }
-
-        $payableTotals = null;
-        if ($cart !== null && count($cart['totalsByCurrency'] ?? []) === 1) {
-            $total = $cart['totalsByCurrency'][0];
-            $payableTotals = [['currency' => $total['currency'], 'amountMinor' => $total['totalMinor']]];
-        }
-
-        $response = $responses->success([
-            'cart' => $cart,
-            'checkout' => [
-                'available' => $blockers === [],
-                'itemsValid' => $itemsValid,
-                'shipping' => $shipping,
-                'paymentMethods' => array_map(static fn (array $method): array => ['code' => $method['code'], 'publicKey' => $method['publicKey'], 'sandbox' => $method['sandbox'], 'currencies' => $method['currencies']], $paymentMethods),
-                'payableTotals' => $payableTotals,
-                'blockers' => array_values(array_unique($blockers)),
-            ],
-        ]);
-        $response->headers->set('Cache-Control', 'private, no-store');
-
-        return $response;
+        $entity=$carts->findCurrent($this->currentUser(),$this->guestToken($request)); $cart=$entity===null?null:$carts->serializeForApi($entity,$this->locale($request));
+        $response=$responses->success(['cart'=>$cart,'checkout'=>$this->checkout($cart,$commerce)]); $response->headers->set('Cache-Control','private, no-store'); return $response;
     }
 
-    #[Route('/items', name: 'add_item', methods: ['POST'])]
-    #[OA\Post(
-        path: '/api/v1/cart/items',
-        operationId: 'addCartItem',
-        summary: 'Add a product variant to the current cart',
-        tags: ['Cart'],
-        security: [['Bearer' => []], ['GuestCartCookie' => []]],
-        parameters: [new OA\Parameter(name: 'lang', in: 'query', schema: new OA\Schema(type: 'string', enum: ['en', 'fr'])), new OA\Parameter(name: 'market', in: 'query', description: 'Selected active sales market UUID', schema: new OA\Schema(type: 'string', format: 'uuid'))],
-        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AddCartItemInput')),
-        responses: [new OA\Response(response: 200, description: 'Updated cart'), new OA\Response(response: 409, description: 'Variant unavailable or stock insufficient'), new OA\Response(response: 422, description: 'Validation errors')],
-    )]
-    public function addItem(
-        Request $request,
-        #[MapRequestPayload(acceptFormat: 'json', validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)] AddCartItemInput $input,
-        CartService $carts,
-        SalesMarketManagementService $markets,
-        ApiResponseFactory $responses,
-    ): JsonResponse {
-        try {
-            $session = $carts->getOrCreate($this->currentUser(), $this->guestToken($request), $this->selectedMarket($request, $markets));
-            $carts->addItem($session['cart'], strtolower($input->variantId), $input->quantity);
-            $response = $responses->success($carts->serializeForApi($session['cart'], (string) $request->attributes->get('_api_locale', 'en')));
-        } catch (CartOperationException $exception) {
-            $response = $this->cartError($responses, $exception);
-        }
-
-        return $this->applyCookie($response, $session['cart'], $session['cookieToken'], $session['clearGuestCookie']);
-    }
-
-    #[Route('/items/{variantId}', name: 'update_item', requirements: ['variantId' => '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'], methods: ['PUT'])]
-    #[OA\Put(
-        path: '/api/v1/cart/items/{variantId}',
-        operationId: 'updateCartItem',
-        summary: 'Set the quantity for a variant already in the cart',
-        tags: ['Cart'],
-        security: [['Bearer' => []], ['GuestCartCookie' => []]],
-        parameters: [
-            new OA\Parameter(name: 'variantId', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')),
-            new OA\Parameter(name: 'lang', in: 'query', schema: new OA\Schema(type: 'string', enum: ['en', 'fr'])),
-            new OA\Parameter(name: 'market', in: 'query', description: 'Selected active sales market UUID', schema: new OA\Schema(type: 'string', format: 'uuid')),
-        ],
-        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/UpdateCartItemInput')),
-        responses: [new OA\Response(response: 200, description: 'Updated cart'), new OA\Response(response: 404, description: 'Cart item not found'), new OA\Response(response: 409, description: 'Variant unavailable or stock insufficient'), new OA\Response(response: 422, description: 'Validation errors')],
-    )]
-    public function updateItem(
-        string $variantId,
-        Request $request,
-        #[MapRequestPayload(acceptFormat: 'json', validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)] UpdateCartItemInput $input,
-        CartService $carts,
-        SalesMarketManagementService $markets,
-        ApiResponseFactory $responses,
-    ): JsonResponse {
-        try {
-            $session = $carts->getOrCreate($this->currentUser(), $this->guestToken($request), $this->selectedMarket($request, $markets));
-            $carts->updateItem($session['cart'], strtolower($variantId), $input->quantity);
-            $response = $responses->success($carts->serializeForApi($session['cart'], (string) $request->attributes->get('_api_locale', 'en')));
-        } catch (CartOperationException $exception) {
-            $response = $this->cartError($responses, $exception);
-        }
-
-        return $this->applyCookie($response, $session['cart'], $session['cookieToken'], $session['clearGuestCookie']);
-    }
-
-    #[Route('/items/{variantId}', name: 'remove_item', requirements: ['variantId' => '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'], methods: ['DELETE'])]
-    #[OA\Delete(
-        path: '/api/v1/cart/items/{variantId}',
-        operationId: 'removeCartItem',
-        summary: 'Remove a product variant from the current cart',
-        tags: ['Cart'],
-        security: [['Bearer' => []], ['GuestCartCookie' => []]],
-        parameters: [
-            new OA\Parameter(name: 'variantId', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')),
-            new OA\Parameter(name: 'lang', in: 'query', schema: new OA\Schema(type: 'string', enum: ['en', 'fr'])),
-            new OA\Parameter(name: 'market', in: 'query', description: 'Selected active sales market UUID', schema: new OA\Schema(type: 'string', format: 'uuid')),
-        ],
-        responses: [new OA\Response(response: 200, description: 'Updated cart')],
-    )]
-    public function removeItem(string $variantId, Request $request, CartService $carts, SalesMarketManagementService $markets, ApiResponseFactory $responses): JsonResponse
+    #[Route('/items',name:'add_item',methods:['POST'])]
+    #[OA\Post(path:'/api/v1/cart/items',operationId:'addCartItem',summary:'Add a product to the cart',tags:['Cart'],security:[['Bearer'=>[]],['GuestCartCookie'=>[]]],requestBody:new OA\RequestBody(required:true,content:new OA\JsonContent(ref:'#/components/schemas/AddCartItemInput')),responses:[new OA\Response(response:200,description:'Updated cart'),new OA\Response(response:409,description:'Product unavailable or stock insufficient')])]
+    public function addItem(Request $request,#[MapRequestPayload(acceptFormat:'json',validationFailedStatusCode:422)] AddCartItemInput $input,CartService $carts,ApiResponseFactory $responses):JsonResponse
     {
-        try {
-        $session = $carts->getOrCreate($this->currentUser(), $this->guestToken($request), $this->selectedMarket($request, $markets));
-        $carts->removeItem($session['cart'], strtolower($variantId));
-        $response = $responses->success($carts->serializeForApi($session['cart'], (string) $request->attributes->get('_api_locale', 'en')));
-
-        return $this->applyCookie($response, $session['cart'], $session['cookieToken'], $session['clearGuestCookie']);
-        } catch (CartOperationException $exception) { return $this->cartError($responses, $exception); }
+        $session=$carts->getOrCreate($this->currentUser(),$this->guestToken($request));
+        try{$carts->addItem($session['cart'],strtolower($input->productId),$input->quantity);$response=$responses->success($carts->serializeForApi($session['cart'],$this->locale($request)));}catch(CartOperationException $e){$response=$this->cartError($responses,$e);}
+        return $this->applyCookie($response,$session['cart'],$session['cookieToken'],$session['clearGuestCookie']);
     }
 
-    #[Route('/coupon', name: 'apply_coupon', methods: ['POST'])]
-    #[OA\Post(
-        path: '/api/v1/cart/coupon',
-        operationId: 'applyCartCoupon',
-        summary: 'Validate and apply a coupon to the current cart',
-        tags: ['Cart'],
-        security: [['Bearer' => []], ['GuestCartCookie' => []]],
-        parameters: [new OA\Parameter(name: 'lang', in: 'query', schema: new OA\Schema(type: 'string', enum: ['en', 'fr'])), new OA\Parameter(name: 'market', in: 'query', description: 'Selected active sales market UUID', schema: new OA\Schema(type: 'string', format: 'uuid'))],
-        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ApplyCartCouponInput')),
-        responses: [new OA\Response(response: 200, description: 'Updated cart with the calculated coupon discount'), new OA\Response(response: 422, description: 'Coupon invalid or unavailable')],
-    )]
-    public function applyCoupon(
-        Request $request,
-        #[MapRequestPayload(acceptFormat: 'json', validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)] ApplyCartCouponInput $input,
-        CartService $carts,
-        SalesMarketManagementService $markets,
-        ApiResponseFactory $responses,
-    ): JsonResponse {
-        try {
-            $session = $carts->getOrCreate($this->currentUser(), $this->guestToken($request), $this->selectedMarket($request, $markets));
-            $carts->applyCoupon($session['cart'], $input->code);
-            $response = $responses->success($carts->serializeForApi($session['cart'], (string) $request->attributes->get('_api_locale', 'en')));
-        } catch (CartOperationException $exception) {
-            $response = $this->cartError($responses, $exception);
-            if (!isset($session)) {
-                return $response;
-            }
-        }
-
-        return $this->applyCookie($response, $session['cart'], $session['cookieToken'], $session['clearGuestCookie']);
-    }
-
-    #[Route('/coupon', name: 'remove_coupon', methods: ['DELETE'])]
-    #[OA\Delete(
-        path: '/api/v1/cart/coupon',
-        operationId: 'removeCartCoupon',
-        summary: 'Remove the coupon from the current cart',
-        tags: ['Cart'],
-        security: [['Bearer' => []], ['GuestCartCookie' => []]],
-        parameters: [new OA\Parameter(name: 'lang', in: 'query', schema: new OA\Schema(type: 'string', enum: ['en', 'fr'])), new OA\Parameter(name: 'market', in: 'query', description: 'Selected active sales market UUID', schema: new OA\Schema(type: 'string', format: 'uuid'))],
-        responses: [new OA\Response(response: 200, description: 'Updated cart without a coupon')],
-    )]
-    public function removeCoupon(Request $request, CartService $carts, SalesMarketManagementService $markets, ApiResponseFactory $responses): JsonResponse
+    #[Route('/items/{productId}',name:'update_item',requirements:['productId'=>'[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'],methods:['PUT'])]
+    #[OA\Put(path:'/api/v1/cart/items/{productId}',operationId:'updateCartItem',summary:'Set a cart product quantity',tags:['Cart'],security:[['Bearer'=>[]],['GuestCartCookie'=>[]]],parameters:[new OA\Parameter(name:'productId',in:'path',required:true,schema:new OA\Schema(type:'string',format:'uuid'))],requestBody:new OA\RequestBody(required:true,content:new OA\JsonContent(ref:'#/components/schemas/UpdateCartItemInput')),responses:[new OA\Response(response:200,description:'Updated cart'),new OA\Response(response:404,description:'Cart item not found')])]
+    public function updateItem(string $productId,Request $request,#[MapRequestPayload(acceptFormat:'json',validationFailedStatusCode:422)] UpdateCartItemInput $input,CartService $carts,ApiResponseFactory $responses):JsonResponse
     {
-        try {
-            $session = $carts->getOrCreate($this->currentUser(), $this->guestToken($request), $this->selectedMarket($request, $markets));
-            $carts->removeCoupon($session['cart']);
-            $response = $responses->success($carts->serializeForApi($session['cart'], (string) $request->attributes->get('_api_locale', 'en')));
-        } catch (CartOperationException $exception) {
-            $response = $this->cartError($responses, $exception);
-            if (!isset($session)) {
-                return $response;
-            }
-        }
-
-        return $this->applyCookie($response, $session['cart'], $session['cookieToken'], $session['clearGuestCookie']);
+        $session=$carts->getOrCreate($this->currentUser(),$this->guestToken($request)); try{$carts->updateItem($session['cart'],strtolower($productId),$input->quantity);$response=$responses->success($carts->serializeForApi($session['cart'],$this->locale($request)));}catch(CartOperationException $e){$response=$this->cartError($responses,$e);} return $this->applyCookie($response,$session['cart'],$session['cookieToken'],$session['clearGuestCookie']);
     }
 
-    private function currentUser(): ?User
+    #[Route('/items/{productId}',name:'remove_item',requirements:['productId'=>'[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'],methods:['DELETE'])]
+    #[OA\Delete(path:'/api/v1/cart/items/{productId}',operationId:'removeCartItem',summary:'Remove a product from the cart',tags:['Cart'],security:[['Bearer'=>[]],['GuestCartCookie'=>[]]],parameters:[new OA\Parameter(name:'productId',in:'path',required:true,schema:new OA\Schema(type:'string',format:'uuid'))],responses:[new OA\Response(response:200,description:'Updated cart')])]
+    public function removeItem(string $productId,Request $request,CartService $carts,ApiResponseFactory $responses):JsonResponse
     {
-        $user = $this->security->getUser();
-        return $user instanceof User ? $user : null;
+        $session=$carts->getOrCreate($this->currentUser(),$this->guestToken($request));try{$carts->removeItem($session['cart'],strtolower($productId));$response=$responses->success($carts->serializeForApi($session['cart'],$this->locale($request)));}catch(CartOperationException $e){$response=$this->cartError($responses,$e);}return $this->applyCookie($response,$session['cart'],$session['cookieToken'],$session['clearGuestCookie']);
     }
 
-    private function guestToken(Request $request): ?string
+    #[Route('/coupon',name:'apply_coupon',methods:['POST'])]
+    #[OA\Post(path:'/api/v1/cart/coupon',operationId:'applyCartCoupon',summary:'Apply a coupon to eligible cart lines',tags:['Cart'],security:[['Bearer'=>[]],['GuestCartCookie'=>[]]],requestBody:new OA\RequestBody(required:true,content:new OA\JsonContent(ref:'#/components/schemas/ApplyCartCouponInput')),responses:[new OA\Response(response:200,description:'Updated cart'),new OA\Response(response:422,description:'Coupon unavailable')])]
+    public function applyCoupon(Request $request,#[MapRequestPayload(acceptFormat:'json',validationFailedStatusCode:422)] ApplyCartCouponInput $input,CartService $carts,ApiResponseFactory $responses):JsonResponse
     {
-        $token = $request->cookies->get('cart_token');
-        return is_string($token) && $token !== '' ? $token : null;
+        $session=$carts->getOrCreate($this->currentUser(),$this->guestToken($request));try{$carts->applyCoupon($session['cart'],$input->code);$response=$responses->success($carts->serializeForApi($session['cart'],$this->locale($request)));}catch(CartOperationException $e){$response=$this->cartError($responses,$e);}return $this->applyCookie($response,$session['cart'],$session['cookieToken'],$session['clearGuestCookie']);
     }
 
-    private function selectedMarket(Request $request, SalesMarketManagementService $markets): ?\App\Entity\SalesMarket
+    #[Route('/coupon',name:'remove_coupon',methods:['DELETE'])]
+    #[OA\Delete(path:'/api/v1/cart/coupon',operationId:'removeCartCoupon',summary:'Remove the cart coupon',tags:['Cart'],security:[['Bearer'=>[]],['GuestCartCookie'=>[]]],responses:[new OA\Response(response:200,description:'Updated cart')])]
+    public function removeCoupon(Request $request,CartService $carts,ApiResponseFactory $responses):JsonResponse
     {
-        $id = $request->query->get('market');
-        if (!is_string($id) || $id === '') return null;
-        $market = $markets->getActive(strtolower($id));
-        if ($market === null) throw new CartOperationException('market_not_found', 'The selected market is unavailable.', 404);
-        return $market;
+        $session=$carts->getOrCreate($this->currentUser(),$this->guestToken($request));try{$carts->removeCoupon($session['cart']);$response=$responses->success($carts->serializeForApi($session['cart'],$this->locale($request)));}catch(CartOperationException $e){$response=$this->cartError($responses,$e);}return $this->applyCookie($response,$session['cart'],$session['cookieToken'],$session['clearGuestCookie']);
     }
 
-    private function cartError(ApiResponseFactory $responses, CartOperationException $exception): JsonResponse
+    /** @param array<string,mixed>|null $cart @return array<string,mixed> */
+    private function checkout(?array $cart,CommerceSettingsService $commerce):array
     {
-        return $responses->failure([[
-            'status' => (string) $exception->httpStatus,
-            'code' => $exception->errorCode,
-            'message' => $exception->getMessage(),
-        ]], $exception->httpStatus);
+        $items=$cart['items']??[];$valid=$items!==[]&&array_filter($items,static fn(array $i):bool=>!$i['available'])===[];$blockers=[];
+        if($cart===null)$blockers[]='cart_not_found';elseif($items===[])$blockers[]='cart_empty';if($items!==[]&&!$valid)$blockers[]='cart_item_unavailable';
+        $blockers=array_merge($blockers,$commerce->checkoutBlockers());$methods=$commerce->publicPaymentOptions();if($methods!==[]&&count(array_filter($methods,static fn(array $m):bool=>in_array('XOF',$m['currencies'],true)))===0)$blockers[]='payment_currency_unsupported';
+        $total=$cart['totalsByCurrency'][0]['totalMinor']??null;
+        return ['available'=>$blockers===[],'itemsValid'=>$valid,'shipping'=>$commerce->shippingQuote(),'paymentMethods'=>array_map(static fn(array $m):array=>['code'=>$m['code'],'publicKey'=>$m['publicKey'],'sandbox'=>$m['sandbox'],'currencies'=>$m['currencies']],$methods),'payableTotals'=>$cart===null?null:[['currency'=>'XOF','amountMinor'=>$total]],'blockers'=>array_values(array_unique($blockers))];
     }
-
-    /** @param array{cart: ShoppingCart, cookieToken: ?string, clearGuestCookie: bool} $session */
-    private function applyCookie(JsonResponse $response, ShoppingCart $cart, ?string $cookieToken, bool $clearGuestCookie): JsonResponse
-    {
-        if ($clearGuestCookie) {
-            $response->headers->setCookie(Cookie::create('cart_token', '', 1, '/api/v1', null, true, true, false, Cookie::SAMESITE_LAX));
-        } elseif ($cookieToken !== null) {
-            $response->headers->setCookie(Cookie::create('cart_token', $cookieToken, $cart->getExpiresAt(), '/api/v1', null, true, true, false, Cookie::SAMESITE_LAX));
-        }
-
-        $response->headers->set('Cache-Control', 'private, no-store');
-        return $response;
-    }
+    private function currentUser():?User{$u=$this->security->getUser();return $u instanceof User?$u:null;}
+    private function guestToken(Request $r):?string{$v=$r->cookies->get('cart_token');return is_string($v)&&$v!==''?$v:null;}
+    private function locale(Request $r):string{return (string)$r->attributes->get('_api_locale','en');}
+    private function cartError(ApiResponseFactory $r,CartOperationException $e):JsonResponse{return $r->failure([['status'=>(string)$e->httpStatus,'code'=>$e->errorCode,'message'=>$e->getMessage()]],$e->httpStatus);}
+    private function applyCookie(JsonResponse $response,ShoppingCart $cart,?string $token,bool $clear):JsonResponse
+    { if($clear)$response->headers->setCookie(Cookie::create('cart_token','',1,'/api/v1',null,true,true,false,Cookie::SAMESITE_LAX));elseif($token!==null)$response->headers->setCookie(Cookie::create('cart_token',$token,$cart->getExpiresAt(),'/api/v1',null,true,true,false,Cookie::SAMESITE_LAX));$response->headers->set('Cache-Control','private, no-store');return $response; }
 }

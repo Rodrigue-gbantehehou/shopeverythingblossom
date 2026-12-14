@@ -121,14 +121,14 @@ export function PrimaryNavigation({ locale, contactEmail, whatsappHref, categori
           const image = [...spotlightProduct.images].sort((a, b) => Number(b.cover) - Number(a.cover) || a.position - b.position)[0];
           const imageUrl = image ? resolveProductImage(image.path) : null;
           if (!imageUrl) return null;
-          const hasPromotion = spotlightProduct.variants.some((variant) => variant.promotion);
+          const hasPromotion = Boolean(spotlightProduct.promotionPrice);
           const productHref = `/${locale}/products/${encodeURIComponent(spotlightProduct.slug)}/${encodeURIComponent(spotlightProduct.id)}`;
-          const price = Object.values(spotlightProduct.pricesFrom)[0];
+          const price = spotlightProduct.promotionPrice ?? spotlightProduct.price;
           return <Link className={styles.departmentSpotlight} href={productHref} onClick={closeMenu}>
             <span className={styles.spotlightEyebrow}>{hasPromotion ? messages.storePromoBadge : messages.featured}</span>
             <span className={styles.spotlightImage}><Image src={imageUrl} alt={image.altText ?? spotlightProduct.name ?? ""} fill sizes="(max-width: 1200px) 28vw, 18vw" unoptimized /></span>
             <span className={styles.spotlightName}>{spotlightProduct.name ?? spotlightProduct.slug}</span>
-            {price && <span className={styles.spotlightPrice}>{formatPrice(price.amountMinor, price.currency, locale)}</span>}
+            {price && <span className={styles.spotlightPrice}>{formatPrice(price.amountMinor, "XOF", locale)}</span>}
           </Link>;
         })()}
       </div>

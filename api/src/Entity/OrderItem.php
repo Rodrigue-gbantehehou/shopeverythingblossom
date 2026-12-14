@@ -27,8 +27,8 @@ class OrderItem
     #[ORM\Column(length: 180, nullable: true)]
     private ?string $variantLabel;
 
-    #[ORM\Column(length: 80)]
-    private string $sku;
+    #[ORM\Column(length: 80, nullable: true)]
+    private ?string $sku;
 
     #[ORM\Column(type: 'json')]
     private array $variantOptions;
@@ -49,7 +49,7 @@ class OrderItem
     private int $reservedQuantity = 0;
 
     /** @param array<string, scalar|null> $variantOptions */
-    public function __construct(string $productName, string $sku, int $unitPriceMinor, int $quantity, string $currency, ?string $productId = null, ?string $variantId = null, array $variantOptions = [], ?string $variantLabel = null)
+    public function __construct(string $productName, ?string $sku, int $unitPriceMinor, int $quantity, string $currency, ?string $productId = null, ?string $variantId = null, array $variantOptions = [], ?string $variantLabel = null)
     {
         $this->initializeUuid();
         $this->productName = $productName;
@@ -72,7 +72,7 @@ class OrderItem
     public function setOrder(CustomerOrder $order): self { $this->order = $order; return $this; }
     public function getProductName(): string { return $this->productName; }
     public function getVariantLabel(): ?string { return $this->variantLabel; }
-    public function getSku(): string { return $this->sku; }
+    public function getSku(): ?string { return $this->sku; }
     public function getUnitPriceMinor(): int { return $this->unitPriceMinor; }
     public function getQuantity(): int { return $this->quantity; }
     public function getLineTotalMinor(): int { return $this->lineTotalMinor; }

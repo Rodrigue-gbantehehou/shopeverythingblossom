@@ -11,9 +11,6 @@ import { getMessages, isLocale, type Locale } from "@/lib/i18n";
 import { SessionProvider } from "@/lib/session";
 import { WishlistProvider } from "@/lib/wishlist";
 import { getSiteUrl } from "@/lib/site-url";
-import { cookies } from "next/headers";
-import { MarketProvider } from "@/lib/market";
-import { loadActiveMarkets } from "@/lib/market-server";
 import { getPublishedCmsPage } from "@/lib/content";
 import "@/app/globals.css";
 import "@/app/template-animate.css";
@@ -49,17 +46,13 @@ export default async function LocaleLayout({
   const contactEmail = emailLine?.replace(/^.*?e-?mail\s*:?\s*/i, "").trim() || null;
   const whatsappNumber = contactPage?.body.match(/WhatsApp\s*:?\s*([+\d][\d\s().-]+)/i)?.[1]?.replace(/\D/g, "");
   const whatsappHref = whatsappNumber ? `https://wa.me/${whatsappNumber}` : null;
-  const cookieStore = await cookies();
-  const markets = await loadActiveMarkets(locale);
-  const requestedMarketId = cookieStore.get("sales_market")?.value ?? null;
-  const initialMarketId = markets.some((market) => market.id === requestedMarketId) ? requestedMarketId : null;
+
 
   return (
     <html lang={locale} data-theme-color="blossom-burgundy-amber" data-scroll-behavior="smooth">
       <body>
         <TemplateMotion />
         <SessionProvider>
-          <MarketProvider initialMarketId={initialMarketId} markets={markets}>
           <WishlistProvider>
           <CartProvider locale={locale}>
             <StoreChrome
@@ -74,7 +67,6 @@ export default async function LocaleLayout({
             <NewsletterModal locale={locale} />
           </CartProvider>
           </WishlistProvider>
-          </MarketProvider>
         </SessionProvider>
       </body>
     </html>

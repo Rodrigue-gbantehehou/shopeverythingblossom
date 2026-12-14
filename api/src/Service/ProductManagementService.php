@@ -49,6 +49,7 @@ final class ProductManagementService
 
         $categories = $this->resolveCategories($input->categoryIds);
         $this->validateTranslations($input->translations);
+        $this->validatePriceFields($input);
         $product = new Product($input->slug);
         $this->assertBarcodeAvailable($input->barcode);
         $product->setActive($input->active)
@@ -56,6 +57,9 @@ final class ProductManagementService
             ->setBrand($this->nullableTrim($input->brand))
             ->setBarcode($this->nullableTrim($input->barcode))
             ->setPackageQuantity($this->nullableTrim($input->packageQuantity))
+            ->setPriceMinor($input->priceMinor)
+            ->setPromotionPriceMinor($input->promotionPriceMinor)
+            ->setStockQuantity($input->stockQuantity)
             ->replaceCategories($categories);
         $this->applyTranslations($product, $input->translations);
         $this->replaceManagedImage($product, $input->imagePath, $input->translations, $input->removeImage);
@@ -79,6 +83,7 @@ final class ProductManagementService
 
         $categories = $this->resolveCategories($input->categoryIds);
         $this->validateTranslations($input->translations);
+        $this->validatePriceFields($input);
         $this->assertBarcodeAvailable($input->barcode, $product);
         $product->setSlug($input->slug)
             ->setActive($input->active)
@@ -86,6 +91,9 @@ final class ProductManagementService
             ->setBrand($this->nullableTrim($input->brand))
             ->setBarcode($this->nullableTrim($input->barcode))
             ->setPackageQuantity($this->nullableTrim($input->packageQuantity))
+            ->setPriceMinor($input->priceMinor)
+            ->setPromotionPriceMinor($input->promotionPriceMinor)
+            ->setStockQuantity($input->stockQuantity)
             ->replaceCategories($categories);
         $this->applyTranslations($product, $input->translations);
         $this->replaceManagedImage($product, $input->imagePath, $input->translations, $input->removeImage);
@@ -135,6 +143,13 @@ final class ProductManagementService
             if (array_diff(array_keys($fields), ['name', 'description', 'seoTitle', 'seoDescription']) !== []) {
                 throw new CatalogManagementException('invalid_product_translation', 'A translation contains unsupported fields.', 422, sprintf('translations.%s', $locale));
             }
+        }
+    }
+
+    private function validatePriceFields(SaveProductInput $input): void
+    {
+        if ($input->promotionPriceMinor !== null && ($input->priceMinor === null || $input->promotionPriceMinor >= $input->priceMinor)) {
+            throw new CatalogManagementException('invalid_product_promotion_price', 'A promotion price must be lower than a configured sale price.', 422, 'promotionPriceMinor');
         }
     }
 
@@ -235,26 +250,15 @@ final class ProductManagementService
             'slug' => $category->getSlug(),
         ], $product->getCategories()->toArray());
         usort($categories, static fn (array $a, array $b): int => $a['slug'] <=> $b['slug']);
-        $variants = array_map(static fn ($variant): array => [
-            'id' => $variant->getId(),
-            'sku' => $variant->getSku(),
-            'options' => $variant->getOptions(),
-            'price' => ['amountMinor' => $variant->getPriceMinor(), 'currency' => $variant->getCurrency()],
-            'active' => $variant->isActive(),
-            'allowBackorder' => $variant->isBackorderAllowed(),
-            'inventory' => $variant->getInventory() === null ? null : [
-                'onHand' => $variant->getInventory()->getOnHand(),
-                'reserved' => $variant->getInventory()->getReserved(),
-                'available' => $variant->getInventory()->getAvailable(),
-            ],
-        ], $product->getVariants()->toArray());
-
         return [
             'id' => $product->getId(),
             'slug' => $product->getSlug(),
             'brand' => $product->getBrand(),
             'barcode' => $product->getBarcode(),
             'packageQuantity' => $product->getPackageQuantity(),
+            'priceMinor' => $product->getPriceMinor(),
+            'promotionPriceMinor' => $product->getPromotionPriceMinor(),
+            'stockQuantity' => $product->getStockQuantity(),
             'dataSource' => $product->getDataSourceName() === null ? null : [
                 'name' => $product->getDataSourceName(),
                 'url' => $product->getDataSourceUrl(),
@@ -267,7 +271,6 @@ final class ProductManagementService
             'managedImagePath' => $this->managedImagePath($product),
             'translations' => $translations,
             'categories' => $categories,
-            'variants' => $variants,
             'updatedAt' => $product->getUpdatedAt()->format(DATE_ATOM),
         ];
     }

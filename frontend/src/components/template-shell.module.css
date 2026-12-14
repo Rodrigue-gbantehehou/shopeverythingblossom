@@ -10,7 +10,6 @@
 .headerSearch button { display: grid; place-items: center; border: 0; background: var(--cacao); color: var(--ivory-cream); cursor: pointer; }
 .headerSearch button svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 .headerActions { display: flex; align-items: center; justify-content: flex-end; gap: clamp(.55rem, 1.3vw, 1.25rem); }
-.headerActions :global(.market-selector) { max-width: 10.5rem; }
 .accountAction { display: grid; width: 2.5rem; height: 2.5rem; flex: 0 0 2.5rem; place-items: center; border: 1px solid var(--c-line); color: var(--cacao); transition: background-color 150ms ease; }
 .accountAction:hover { background: rgb(130 3 43 / 24%); }
 .accountAction svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
@@ -134,7 +133,7 @@
   .headerMain { position: relative; z-index: 10; min-height: 5.4rem; grid-template-columns: minmax(0, 1fr) auto; gap: .65rem 1rem; padding: .8rem 1rem; }
   .headerMain :global(.wordmark) { position: absolute; top: .35rem; left: 50%; width: clamp(6.25rem, 28vw, 7.25rem); max-width: calc(100% - 8.5rem); justify-content: center; transform: translateX(-50%); text-align: center; }
   .headerSearch { grid-column: 1 / -1; grid-row: 2; height: 2.65rem; }
-  .headerActions :global(.market-selector), .headerActions :global(.language-switcher), .headerActions .accountAction { display: none; }
+  .headerActions :global(.language-switcher), .headerActions .accountAction { display: none; }
   .headerNav { display: contents; }
   .headerNav > .sidebarToggle { display: none; }
   .menuToggle { position: absolute; z-index: 12; top: .8rem; left: 1rem; display: inline-flex; }

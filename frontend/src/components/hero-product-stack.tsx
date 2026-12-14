@@ -48,7 +48,7 @@ export function HeroProductStack({
   const activeProduct = products[activeIndex];
   const activeCover = activeProduct.images.find((image) => image.cover) ?? activeProduct.images[0];
   const activeImage = activeCover ? resolveProductImage(activeCover.path) : null;
-  const prices = Object.values(activeProduct.pricesFrom);
+  const price = activeProduct.promotionPrice ?? activeProduct.price;
 
   return (
     <div className="hero-product-stack" aria-label={label} onFocusCapture={() => setIsPaused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsPaused(false); }}>
@@ -71,7 +71,7 @@ export function HeroProductStack({
         <span className="hero-stack-copy">
           <span className="hero-stack-kicker">{activeProduct.brand ?? featuredLabel}</span>
           <strong>{activeProduct.name ?? activeProduct.slug}</strong>
-          <span className="hero-stack-price">{prices.length > 0 ? prices.map((price) => <span key={price.currency}>{prices.length > 1 ? `${price.currency} ` : ""}{formatPrice(price.amountMinor, price.currency, locale)}</span>) : <span>{priceMissingLabel}</span>}</span>
+          <span className="hero-stack-price">{price ? <span>{formatPrice(price.amountMinor, "XOF", locale)}</span> : <span>{priceMissingLabel}</span>}</span>
         </span>
       </Link>
       {products.length > 1 && <div className="hero-stack-controls">

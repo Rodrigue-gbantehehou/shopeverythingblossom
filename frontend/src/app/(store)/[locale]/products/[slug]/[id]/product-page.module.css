@@ -24,9 +24,9 @@
 .productPriceStock > :global(.detail-prices) > span { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .5rem; }
 .promoPrice del { color: var(--c-ink-3, #75696B); font-size: .8em; font-weight: 450; }
 .promoPrice strong { color: var(--brand-burgundy); font: inherit; }
-.productCopy :global(.selected-variant-prices) { display: inline-flex; align-items: baseline; gap: .35rem .65rem; }
-.productCopy :global(.selected-variant-prices del) { color: var(--c-ink-3, #75696B); font-size: .85rem; font-weight: 450; }
-.productCopy :global(.selected-variant-prices small) { padding: .2rem .35rem; background: rgb(238 159 168 / 22%); color: var(--brand-burgundy-deep); font-size: .6rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.productCopy :global(.selected-product-prices) { display: inline-flex; align-items: baseline; gap: .35rem .65rem; }
+.productCopy :global(.selected-product-prices del) { color: var(--c-ink-3, #75696B); font-size: .85rem; font-weight: 450; }
+.productCopy :global(.selected-product-prices small) { padding: .2rem .35rem; background: rgb(238 159 168 / 22%); color: var(--brand-burgundy-deep); font-size: .6rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .productPriceStock > :global(.stock-status) { margin: 0; padding: 0; border: 0; color: var(--c-ink-2, #625456); font-size: .65rem; letter-spacing: .1em; }
 .productPriceStock > :global(.stock-status[data-available="true"]) { color: #37664A; }
 .productPriceStock > :global(.stock-status[data-available="false"]) { padding: .45rem .6rem; background: rgb(238 159 168 / 22%); color: var(--brand-burgundy-deep); font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
@@ -35,15 +35,15 @@
 .productDescription { max-width: 52rem; margin: .8rem 0 0; color: var(--c-ink-2, #625456); font-size: .91rem; line-height: 1.8; white-space: pre-line; }
 .productCopy :global(.purchase-panel) { max-width: none; grid-template-columns: minmax(0, 1fr) 6.5rem; gap: .75rem 1rem; margin-top: 1.6rem; padding-top: 1.35rem; border-top: 1px solid var(--c-line, rgb(78 5 25 / 16%)); }
 .productCopy :global(.purchase-panel .field-label:first-child) { grid-column: 1 / -1; }
-.productCopy :global(.purchase-panel .selected-variant-summary) { display: grid; grid-column: 1; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-self: stretch; gap: .3rem .75rem; min-height: 4rem; margin: 0; padding: .45rem 0; border-bottom: 0; }
+.productCopy :global(.purchase-panel .selected-product-summary) { display: grid; grid-column: 1; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-self: stretch; gap: .3rem .75rem; min-height: 4rem; margin: 0; padding: .45rem 0; border-bottom: 0; }
 .productCopy :global(.purchase-panel .quantity-field) { grid-column: 2; align-self: end; }
 .productCopy :global(.purchase-panel .field-label input),
 .productCopy :global(.purchase-panel .field-label select) { min-height: 3.2rem; border-radius: 0; border-color: rgb(78 5 25 / 35%); background: var(--bs-body-bg, #fff); }
-.productCopy :global(.selected-variant-summary) { display: flex; grid-column: 1 / -1; align-items: baseline; gap: .55rem .85rem; margin: 0; padding: .2rem 0 .7rem; border-bottom: 1px solid var(--c-line, rgb(78 5 25 / 16%)); color: var(--c-ink-2, #625456); font-size: .7rem; }
-.productCopy :global(.selected-variant-summary > span:first-child) { grid-column: 1 / -1; color: var(--c-ink-3, #75696B); font-size: .63rem; letter-spacing: .05em; text-transform: uppercase; }
-.productCopy :global(.selected-variant-summary strong) { color: var(--cacao); font-size: 1.05rem; font-weight: 650; }
-.productCopy :global(.selected-variant-summary [data-available="true"]) { grid-column: 1 / -1; margin-left: 0; color: #37664A; font-size: .65rem; }
-.productCopy :global(.selected-variant-summary [data-available="false"]) { grid-column: 1 / -1; justify-self: start; margin-left: 0; padding: .2rem .4rem; background: rgb(238 159 168 / 22%); color: var(--brand-burgundy-deep); font-size: .65rem; }
+.productCopy :global(.selected-product-summary) { display: flex; grid-column: 1 / -1; align-items: baseline; gap: .55rem .85rem; margin: 0; padding: .2rem 0 .7rem; border-bottom: 1px solid var(--c-line, rgb(78 5 25 / 16%)); color: var(--c-ink-2, #625456); font-size: .7rem; }
+.productCopy :global(.selected-product-summary > span:first-child) { grid-column: 1 / -1; color: var(--c-ink-3, #75696B); font-size: .63rem; letter-spacing: .05em; text-transform: uppercase; }
+.productCopy :global(.selected-product-summary strong) { color: var(--cacao); font-size: 1.05rem; font-weight: 650; }
+.productCopy :global(.selected-product-summary [data-available="true"]) { grid-column: 1 / -1; margin-left: 0; color: #37664A; font-size: .65rem; }
+.productCopy :global(.selected-product-summary [data-available="false"]) { grid-column: 1 / -1; justify-self: start; margin-left: 0; padding: .2rem .4rem; background: rgb(238 159 168 / 22%); color: var(--brand-burgundy-deep); font-size: .65rem; }
 .productCopy :global(.purchase-button) { grid-column: 1 / -1; min-height: 3.5rem; align-self: end; border-radius: 0; font-size: .72rem; letter-spacing: .09em; }
 .productCopy :global(.purchase-panel .form-status) { grid-column: 1 / -1; margin: 0; }
 .productCopy > :global(.offer-pending) { margin-top: 1.5rem; border-left-width: 2px; padding: .9rem 1rem; }

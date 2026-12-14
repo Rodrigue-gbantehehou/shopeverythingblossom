@@ -75,7 +75,7 @@ final class AdminProductController
     #[OA\Get(
         path: '/api/v1/admin/products/{id}',
         operationId: 'getAdminProduct',
-        summary: 'Get a product with translations, categories and variants',
+        summary: 'Get a product with translations, categories, price and stock',
         tags: ['Administration'],
         security: [['Bearer' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid'))],

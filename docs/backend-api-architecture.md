@@ -2,6 +2,8 @@
 
 **Statut : règles de base proposées pour cadrage ; les choix marqués « à décider » ne sont pas validés.**
 
+> **Décision approuvée le 2026-12-14 :** Le catalogue est sans variantes ni marchés. Le produit porte le prix courant XOF, le prix promotionnel XOF facultatif et une quantité simple de stock. Les catégories restent. Cette décision remplace les règles historiques de variantes, marchés et prix par marché ci-dessous. Le modèle cible et la procédure de migration sont dans [`database-model.md`](database-model.md) et [`decisions/2026-12-14-catalogue-sans-variantes-ni-marches.md`](decisions/2026-12-14-catalogue-sans-variantes-ni-marches.md).
+
 ## 1. Rôle et frontières
 
 - Le backend est une application Symfony indépendante qui expose une API REST JSON au frontend Next.js.
@@ -21,7 +23,7 @@
 
 ## 3. Catalogue et URLs de produits
 
-- Liste, détail, catégories, variantes, images, prix, disponibilité et données de routage sont servis par l'API.
+- Liste, détail, catégories, images, prix XOF, disponibilité et données de routage sont servis par l'API. Le prix et le stock résident directement sur le produit.
 - Le frontend ne code en dur aucun produit, slug, identifiant ni URL de destination produit.
 - L'API fournit un UUID stable et un slug lisible pour chaque produit. Le frontend construit sa route locale avec ces valeurs selon le contrat documenté ; l'identité du produit reste l'UUID, même si son slug change.
 - La résolution d'un produit inconnu ou indisponible est explicite et utilise une réponse HTTP appropriée.
@@ -53,14 +55,13 @@
 
 - Toute évolution de schéma persisté passe par une migration versionnée et relue ; pas de mise à jour de schéma implicite en production.
 - Utiliser contraintes, index et relations cohérents avec les accès attendus. Configurer InnoDB pour les tables MySQL afin de prendre en charge les clés étrangères et les transactions métier.
-- Les commandes conservent un instantané des informations de ligne nécessaires à l'historique (nom, variante, prix et devise au moment de l'achat), même si le catalogue évolue ensuite.
-- Les montants sont représentés sans calcul flottant imprécis et toujours associés à une devise.
+- Les commandes conservent un instantané des informations de ligne nécessaires à l'historique (nom, éventuels SKU/options/variantId historiques, prix et devise au moment de l'achat), même si le catalogue évolue ensuite. Les nouvelles commandes peuvent ne pas avoir de SKU ni d'options.
+- Les prix catalogue et panier sont entiers en unités mineures XOF; l'API retourne toujours `currency: 'XOF'` lorsqu'un prix est présent. Les autres montants historiques gardent la devise de leur instantané.
 - Définir explicitement transactions et invariants pour la création de commande, réservation/décrément de stock et confirmation de paiement.
 - MySQL est le moteur de base de données choisi et Doctrine ORM est confirmé. L'environnement local contient MySQL et MariaDB, mais l'application devra être configurée pour MySQL.
-- Les marchés de vente sont configurables en base : code pays ISO 3166-1 alpha-2, devise ISO 4217 et état actif. Aucun pays commercial n'est imposé dans le code.
-- Un prix de variante par marché est stocké séparément du prix de référence de la variante. Les prix sont saisis explicitement, sans conversion automatique ni taux de change supposé.
-- La boutique demande le catalogue avec `market=<UUID>` ; seules les variantes ayant un tarif pour ce marché sont proposées à l'achat. Un panier conserve le marché choisi et refuse son changement tant qu'il contient des articles.
-- L'extension PHP `intl` sert à nommer les pays et JavaScript `Intl.NumberFormat` à formater les devises. Il n'y a pas de géolocalisation ni de service de change intégré ; le visiteur choisit un marché actif servi par l'API.
+- Décision approuvée le 2026-12-14 : XOF est l'unique devise catalogue; aucune entité marché ni prix de marché.
+- Le produit a un prix courant nullable, un prix promotionnel nullable sans période et un entier de stock direct non négatif. Une promo doit être strictement inférieure au prix courant.
+- Le panier identifie les lignes par `productId`, sans marché ni variante. À la création d'une tentative de paiement, le backend décrémente le stock sous transaction et restaure la quantité une seule fois en cas d'échec ou d'expiration.
 
 ## 7. Sécurité et accès
 
@@ -85,7 +86,7 @@
 
 - La cible est le produit e-commerce complet décrit dans la spécification, pas un MVP limité au catalogue.
 - Le périmètre comprend le catalogue, catégories, recherche/filtres, panier, checkout, commandes, comptes clients, historique/suivi, administration, stocks, promotions, avis, newsletter et contenus/configuration du site.
-- Intégrer paiements et livraisons après confirmation des prestataires, marchés, devises, règles et conditions commerciales ; ces inconnues ne réduisent pas le périmètre produit, elles conditionnent les intégrations réelles.
+- Intégrer paiements et livraisons selon les prestataires et conditions commerciales confirmés ; XOF est la devise globale décidée.
 - Le produit est construit par domaines et étapes vérifiables, mais les décisions d'architecture doivent viser la solution complète et éviter les choix temporaires propres à un MVP.
 
 ## 10. Points à préciser à l'implémentation
@@ -95,4 +96,4 @@
 
 ## 11. État actuel du code
 
-Au 2026-12-05, `api/` est un projet Symfony 8.1 avec Doctrine ORM/MySQL, migrations Doctrine, sécurité JWT, CORS et contrat OpenAPI JSON configurés. Les migrations incluent la prise en charge d’une nouvelle adresse e-mail en attente de vérification. Les routes comprennent santé, catalogue/catégories, marchés et tarifs par variante, panier invité/client, adresses, profil avec changement d’e-mail confirmé par mot de passe et lien de vérification, inscription et vérification d'e-mail, récupération de mot de passe, lecture privée des commandes, administration des expéditions et inscription/désinscription newsletter. Les e-mails de vérification, récupération et expédition utilisent le service partagé Mailer/Twig. Une commande locale crée le premier compte administrateur à partir des permissions choisies par l'opérateur. Le checkout Kkiapay et son webhook vérifié sont implémentés. La livraison n'est pas un prérequis : sans tarif applicable, aucun frais n'est inclus et la commande indique à l'admin d'organiser la livraison après paiement. Un marché est facultatif si les variantes du panier portent des prix cohérents dans une devise prise en charge. Les secrets réels doivent être configurés avant les transactions de production. Le contrat observé est détaillé dans `docs/api-contract.md`.
+État architectural constaté le 2026-12-14 : `api/` utilise Symfony, Doctrine ORM/MySQL, migrations Doctrine, JWT, CORS et OpenAPI JSON. Les routes métier couvrent le catalogue/catégories, panier invité/client, comptes, commandes, administration, newsletter, contenus CMS et paiement Kkiapay avec webhook vérifié. Le catalogue produit est sans variantes ni marchés et fixe XOF. Toute divergence résiduelle entre le code et ces règles doit être corrigée avant migration de base. Les secrets de paiement doivent être configurés côté serveur avant un déploiement transactionnel. Le contrat est détaillé dans `docs/api-contract.md`.

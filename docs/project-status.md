@@ -1,6 +1,11 @@
 # État du projet
 
-Dernière mise à jour : 2026-12-09
+Dernière mise à jour : 2026-12-14
+
+## Changement de modèle demandé — 2026-12-14
+
+- Le propriétaire confirme la suppression des variantes et marchés, le XOF comme devise unique, une quantité simple par produit, et le prix promotionnel actif tant qu'il est renseigné. Le code backend/frontend et la migration vers l'avant sont préparés; le précontrôle doit être vérifié sur les données de production avant migration. Voir [`decisions/2026-12-14-catalogue-sans-variantes-ni-marches.md`](decisions/2026-12-14-catalogue-sans-variantes-ni-marches.md).
+- Les notes d'état datées ci-dessous décrivent l'historique au moment de leur rédaction. Toute mention antérieure de variantes, marchés, tarifs par variante ou de plusieurs devises est remplacée par la décision du 2026-12-14.
 
 ## Mise à jour de préparation — 2026-12-09
 

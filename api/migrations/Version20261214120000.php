@@ -47,7 +47,8 @@ final class Version20261214120000 extends AbstractMigration
         $this->addSql('DROP INDEX uniq_cart_variant ON cart_item');
         $this->addSql('ALTER TABLE cart_item DROP variant_id, CHANGE product_id product_id CHAR(36) NOT NULL');
         $this->addSql('CREATE UNIQUE INDEX uniq_cart_product ON cart_item (cart_id, product_id)');
-        $this->addSql('ALTER TABLE cart_item ADD CONSTRAINT FK_CART_ITEM_PRODUCT FOREIGN KEY (product_id) REFERENCES product (id) ON DELETE RESTRICT');
+        $this->addSql('CREATE INDEX IDX_F0FE25274584665A ON cart_item (product_id)');
+        $this->addSql('ALTER TABLE cart_item ADD CONSTRAINT FK_F0FE25274584665A FOREIGN KEY (product_id) REFERENCES product (id) ON DELETE RESTRICT');
 
         $this->addSql('ALTER TABLE shopping_cart DROP FOREIGN KEY FK_72AAD4F6622F3F37');
         $this->addSql('DROP INDEX IDX_72AAD4F6622F3F37 ON shopping_cart');

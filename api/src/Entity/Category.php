@@ -6,6 +6,7 @@ use App\Repository\CategoryRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use SortDirection;
 use App\Util\UuidGenerator;
 
 #[ORM\Entity(repositoryClass: CategoryRepository::class)]
@@ -43,7 +44,7 @@ class Category
 
     /** @var Collection<int, Category> */
     #[ORM\OneToMany(targetEntity: self::class, mappedBy: 'parent')]
-    #[ORM\OrderBy(['slug' => 'ASC'])]
+    #[ORM\OrderBy(['slug' => SortDirection::Ascending])]
     private Collection $children;
 
     public function __construct(string $slug)

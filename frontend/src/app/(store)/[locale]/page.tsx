@@ -4,6 +4,7 @@ import { ProductCard } from "@/components/product-card";
 import { ProductCarousel } from "@/components/product-carousel";
 import { HeroProductStack } from "@/components/hero-product-stack";
 import { getProducts, type Product } from "@/lib/catalog";
+import { getPublishedFaqs } from "@/lib/content";
 import { getMessages, isLocale, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 
@@ -17,13 +18,14 @@ export default async function HomePage({
 
   const locale: Locale = localeParam;
   const messages = getMessages(locale);
-  let products: Product[] = [];
-  let apiUnavailable = false;
-  try {
-    products = (await getProducts(locale, 1, 23)).data;
-  } catch {
-    apiUnavailable = true;
-  }
+  const [catalog, faqs] = await Promise.all([
+    getProducts(locale, 1, 23).then(
+      (result) => ({ products: result.data, apiUnavailable: false }),
+      () => ({ products: [] as Product[], apiUnavailable: true }),
+    ),
+    getPublishedFaqs(locale),
+  ]);
+  const { products, apiUnavailable } = catalog;
   const heroProducts = products
     .filter((product) => product.images.length > 0)
     .sort((a, b) => Number(b.featured) - Number(a.featured))
@@ -98,6 +100,25 @@ export default async function HomePage({
             <p>{messages.noProductsDescription}</p>
           </div>
         )}
+      </section>}
+
+      {faqs.length > 0 && <section className="home-faq-section" aria-labelledby="home-faq-title">
+        <div className="home-faq-section-inner">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">{messages.homeFaqEyebrow}</p>
+              <h2 id="home-faq-title">{messages.homeFaqTitle}</h2>
+              <p className="section-description">{messages.homeFaqDescription}</p>
+            </div>
+            <Link className="text-link" href={`/${locale}/faq`}>{messages.homeFaqViewAll}</Link>
+          </div>
+          <div className="home-faq-list">
+            {faqs.slice(0, 5).map((faq) => <details className="home-faq-item" key={faq.id}>
+              <summary>{faq.question}</summary>
+              <p>{faq.answer}</p>
+            </details>)}
+          </div>
+        </div>
       </section>}
 
       <section className="treatment-comparisons" aria-label={messages.homeEditorialEyebrow}>

@@ -535,6 +535,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--cacao); outline
 .admin-media-picker-selection > img { width: 3.25rem; height: 3.25rem; border: 1px solid var(--admin-line); object-fit: cover; background: var(--ivory-cream); }
 .admin-media-picker-selection > span { min-width: 0; flex: 1; overflow: hidden; color: var(--admin-muted); font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
 .admin-media-picker-selection > .button { margin: 0; }
+.admin-media-picker-selection { flex-wrap: wrap; }
+.product-form-section { gap: .9rem; padding: .9rem; }
+.product-form-section > summary { cursor: pointer; color: var(--admin-muted); font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.product-secondary-fields { display: grid; gap: .8rem; padding-top: .8rem; }
+.product-form-section .translation-fields { border-color: var(--admin-line); }
 .admin-media-modal-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgba(35, 20, 24, .62); }
 .admin-media-modal { display: grid; width: min(62rem, 100%); max-height: min(90dvh, 52rem); grid-template-rows: auto auto minmax(0, 1fr); gap: .85rem; overflow: hidden; padding: clamp(1rem, 2.5vw, 1.5rem); background: #fff; box-shadow: 0 1rem 4rem rgba(0,0,0,.24); }
 .admin-media-modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }

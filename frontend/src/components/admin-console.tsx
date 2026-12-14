@@ -451,7 +451,8 @@ function ProductManager({ locale, products, categories, canManageImages, canUplo
   useEffect(() => { if (!canManageImages) return; let current = true; void request<Media[] | { items: Media[] }>("/api/v1/admin/media", {}, { requiresAuth: true }).then((result) => { if (current) setMedia(recordList(result)); }).catch(() => { if (current) setMedia([]); }); return () => { current = false; }; }, [canManageImages, request]);
   function choose(value: string) { setId(value); const item = managedProducts.find((product) => product.id === value); setSlug(item?.slug ?? ""); setBrand(item?.brand ?? ""); setBarcode(item?.barcode ?? ""); setPackageQuantity(item?.packageQuantity ?? ""); setPriceMinor(item?.price ? String(item.price.amountMinor) : ""); setPromotionPriceMinor(item?.promotionPrice ? String(item.promotionPrice.amountMinor) : ""); setStockQuantity(String(item?.stockQuantity ?? 0)); setActive(item?.active ?? true); setFeatured(item?.featured ?? false); setCategoryIds(item?.categories.map((c) => c.id) ?? []); setImagePath(item?.managedImagePath ?? ""); setInitialImagePath(item?.managedImagePath ?? ""); setEn(item?.translations.en ?? emptyTranslation); setFr(item?.translations.fr ?? emptyTranslation); setIncludeFr(Boolean(item?.translations.fr)); }
   useEffect(() => {
-    if (!showForm || !formRecord || formRecord === "new") return;
+    if (!showForm || !formRecord) return;
+    if (formRecord === "new") { choose(""); setRecordError(""); setRecordLoading(false); return; }
     const listedProduct = products.find((product) => product.id === formRecord) ?? (loadedProduct?.id === formRecord ? loadedProduct : undefined);
     if (listedProduct) {
       choose(formRecord);
@@ -475,26 +476,31 @@ function ProductManager({ locale, products, categories, canManageImages, canUplo
   }, [showForm, formRecord, products, loadedProduct, request, m.requestFailed]);
   function save(event: FormEvent) { event.preventDefault(); const translations: Record<string, Translation> = { en: en.name ? en : { ...en, name: "" } }; if (includeFr) translations.fr = fr; const generatedSlug = slug || `${(en.name || fr.name || "product").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}-${crypto.randomUUID().slice(0, 8)}`; const data = { slug: generatedSlug, brand: brand.trim() || null, barcode: barcode.trim() || null, packageQuantity: packageQuantity.trim() || null, priceMinor: priceMinor === "" ? null : Number(priceMinor), promotionPriceMinor: promotionPriceMinor === "" ? null : Number(promotionPriceMinor), stockQuantity: Number(stockQuantity), active, featured, categoryIds, translations, imagePath: imagePath || null, removeImage: Boolean(id && initialImagePath && !imagePath) }; void submit(id ? `/api/v1/admin/products/${encodeURIComponent(id)}` : "/api/v1/admin/products", id ? "PUT" : "POST", data, m.adminSaved, () => choose("")); }
   function renderCategory(category: Category) { return <label className="checkbox-field" key={category.id}><input type="checkbox" checked={categoryIds.includes(category.id)} onChange={(event) => setCategoryIds(event.target.checked ? [...categoryIds, category.id] : categoryIds.filter((value) => value !== category.id))} /><span>{category.translations[locale]?.name ?? category.translations.en?.name ?? category.slug}</span></label>; }
-  return <section className="admin-section"><AdminSectionHeader title={m.adminProducts} note={m.productAdminNote} m={m} />
-    <AdminTable headers={[m.product, m.adminCategories, m.adminInventory, m.adminPrice, m.adminStatus, m.edit]} emptyLabel={m.noAdminRecords} rows={products.map((item) => { const names = item.translations[locale]?.name ?? item.translations.en?.name ?? item.slug; const stock = item.stockQuantity ?? 0; const cover = item.coverImagePath ? resolveProductImage(item.coverImagePath) : null; return { id: item.id, label: names, visualLabel: <span className="admin-product-thumb">{cover ? <img src={cover} alt="" loading="lazy" /> : <span aria-hidden="true">—</span>}</span>, cells: [item.categories.map((category) => { const record = categories.find((candidate) => candidate.id === category.id); return record?.translations[locale]?.name ?? record?.translations.en?.name ?? category.slug; }).join(", ") || "—", stock, item.price ? formatPrice(item.promotionPrice?.amountMinor ?? item.price.amountMinor, "XOF") : "—", item.active ? m.active : m.inactive, m.edit], selected: id === item.id, onSelect: () => choose(item.id) }; })} /><LoadMoreButton resource="products" props={{ ...listProps, m }} />
-    <form className="admin-form admin-form-complex" onSubmit={save}><AdminFormTitle title={id ? m.editProduct : m.createProduct} m={m} />
-      <div className="form-grid"><label className="field-label"><span>{m.productPriceXof}</span><input type="number" min="0" step="1" value={priceMinor} onChange={(event) => setPriceMinor(event.target.value)} /></label><label className="field-label"><span>{m.productPromotionPriceXof}</span><input type="number" min="0" step="1" value={promotionPriceMinor} onChange={(event) => setPromotionPriceMinor(event.target.value)} /><small className="form-hint">{m.productPromotionPriceHint}</small></label><label className="field-label"><span>{m.stockQuantity}</span><input required type="number" min="0" step="1" value={stockQuantity} onChange={(event) => setStockQuantity(event.target.value)} /></label></div>
-      <div className="form-grid"><label className="field-label"><span>{m.productBrand}</span><input maxLength={180} value={brand} onChange={(event) => setBrand(event.target.value)} /></label><label className="field-label"><span>{m.productPackageQuantity}</span><input maxLength={80} value={packageQuantity} onChange={(event) => setPackageQuantity(event.target.value)} /></label></div>
-      <div className="admin-checkboxes"><Toggle label={m.active} checked={active} set={setActive} /><Toggle label={m.featured} checked={featured} set={setFeatured} /></div>
-      <fieldset className="admin-form-group"><legend>{m.adminCategories}</legend><div className="admin-category-groups">{categories.filter((category) => category.active && category.parentId === null).map((department) => {
+  return <section className="admin-section" data-admin-form-resource="products"><AdminSectionHeader title={m.adminProducts} note={m.productAdminNote} m={m} canCreate={!showForm} formResource="products" />
+    {!showForm && <><AdminTable formResource="products" headers={[m.product, m.adminCategories, m.adminInventory, m.adminPrice, m.adminStatus, m.edit]} emptyLabel={m.noAdminRecords} rows={products.map((item) => { const names = item.translations[locale]?.name ?? item.translations.en?.name ?? item.slug; const stock = item.stockQuantity ?? 0; const cover = item.coverImagePath ? resolveProductImage(item.coverImagePath) : null; return { id: item.id, label: names, visualLabel: <span className="admin-product-thumb">{cover ? <img src={cover} alt="" loading="lazy" /> : <span aria-hidden="true">—</span>}</span>, cells: [item.categories.map((category) => { const record = categories.find((candidate) => candidate.id === category.id); return record?.translations[locale]?.name ?? record?.translations.en?.name ?? category.slug; }).join(", ") || "—", stock, item.price ? formatPrice(item.promotionPrice?.amountMinor ?? item.price.amountMinor, "XOF") : "—", item.active ? m.active : m.inactive, m.edit], selected: id === item.id, onSelect: () => choose(item.id) }; })} /><LoadMoreButton resource="products" props={{ ...listProps, m }} /></>}
+    {(!showForm || (formRecord === "new" || id)) && <form className="admin-form admin-form-complex" onSubmit={save}><AdminFormTitle title={id ? m.editProduct : m.createProduct} m={m} />
+      <fieldset className="admin-form-group product-form-section"><legend>{m.productDetailsSection}</legend>
+        <TranslationFields locale="en" value={en} set={setEn} m={m} required includeSeo={false} />
+        <label className="checkbox-field"><input type="checkbox" checked={includeFr} onChange={(e) => setIncludeFr(e.target.checked)} /><span>{m.addFrenchTranslation}</span></label>
+        {includeFr && <TranslationFields locale="fr" value={fr} set={setFr} m={m} required includeSeo={false} />}
+        <div className="admin-checkboxes"><Toggle label={m.active} checked={active} set={setActive} /></div>
+      </fieldset>
+      <fieldset className="admin-form-group product-form-section"><legend>{m.productPriceStockSection}</legend>
+        <div className="form-grid"><label className="field-label"><span>{m.productPriceXof}</span><input required type="number" min="0" step="1" value={priceMinor} onChange={(event) => setPriceMinor(event.target.value)} /></label><label className="field-label"><span>{m.productPromotionPriceXof}</span><input type="number" min="0" step="1" value={promotionPriceMinor} onChange={(event) => setPromotionPriceMinor(event.target.value)} /><small className="form-hint">{m.productPromotionPriceHint}</small></label><label className="field-label"><span>{m.stockQuantity}</span><input required type="number" min="0" step="1" value={stockQuantity} onChange={(event) => setStockQuantity(event.target.value)} /></label></div>
+      </fieldset>
+      <fieldset className="admin-form-group product-form-section"><legend>{m.adminCategories}</legend><div className="admin-category-groups">{categories.filter((category) => category.active && category.parentId === null).map((department) => {
         const departmentName = department.translations[locale]?.name ?? department.translations.en?.name ?? department.slug;
         const children = categories.filter((category) => category.active && category.parentId === department.id);
         return <section className="admin-category-group" key={department.id}><h4>{departmentName}</h4>{renderCategory(department)}{children.length > 0 && <div>{children.map(renderCategory)}</div>}</section>;
       })}{categories.filter((category) => category.active && category.parentId !== null && !categories.some((parent) => parent.id === category.parentId)).map((category) => <section className="admin-category-group" key={category.id}><h4>{category.translations[locale]?.name ?? category.translations.en?.name ?? category.slug}</h4>{categories.filter((child) => child.active && child.parentId === category.id).map(renderCategory)}</section>)}</div></fieldset>
-      {canManageImages && <AdminMediaPicker label={m.coverImage} media={media} value={imagePath} onChange={setImagePath} onUploaded={(uploaded) => setMedia((items) => [uploaded, ...items.filter((item) => item.path !== uploaded.path)])} canUpload={canUploadMedia} m={m} allowNone />}
-      <TranslationFields locale="en" value={en} set={setEn} m={m} required />
-      <label className="checkbox-field"><input type="checkbox" checked={includeFr} onChange={(e) => setIncludeFr(e.target.checked)} /><span>{m.addFrenchTranslation}</span></label>
-      {includeFr && <TranslationFields locale="fr" value={fr} set={setFr} m={m} required />}
+      {canManageImages && <fieldset className="admin-form-group product-form-section"><legend>{m.coverImage}</legend><AdminMediaPicker label={m.coverImage} media={media} value={imagePath} onChange={setImagePath} onUploaded={(uploaded) => setMedia((items) => [uploaded, ...items.filter((item) => item.path !== uploaded.path)])} canUpload={canUploadMedia} m={m} allowNone /></fieldset>}
+      <details className="admin-form-group product-form-section"><summary>{m.productMoreSettings}</summary><div className="product-secondary-fields"><div className="form-grid"><label className="field-label"><span>{m.productBrand}</span><input maxLength={180} value={brand} onChange={(event) => setBrand(event.target.value)} /></label><label className="field-label"><span>{m.productBarcode}</span><input maxLength={120} value={barcode} onChange={(event) => setBarcode(event.target.value)} /></label><label className="field-label"><span>{m.productPackageQuantity}</span><input maxLength={80} value={packageQuantity} onChange={(event) => setPackageQuantity(event.target.value)} /></label></div><label className="field-label"><span>{m.featured}</span><input type="checkbox" checked={featured} onChange={(event) => setFeatured(event.target.checked)} /></label><label className="field-label"><span>Slug</span><input maxLength={180} value={slug} onChange={(event) => setSlug(event.target.value)} /></label></div></details>
+      <details className="admin-form-group product-form-section"><summary>{m.productSeoSettings}</summary><TranslationFields locale="en" value={en} set={setEn} m={m} includeSeoOnly />{includeFr && <TranslationFields locale="fr" value={fr} set={setFr} m={m} includeSeoOnly />}</details>
       <FormActions busy={busy} m={m} reset={() => choose("")} editing={Boolean(id)} />
-    </form>
+    </form>}
     {showForm && recordLoading && <p className="admin-loading-inline" role="status">{m.loading}</p>}
     {showForm && recordError && <p className="form-status" role="alert">{recordError}</p>}
-    {showForm && id && canManageImages && <details className="admin-product-images-disclosure"><summary>{m.productImages}</summary><ProductImageManager key={id} productId={id} locale={locale} canUploadMedia={canUploadMedia} m={m} /></details>}
+    {showForm && id && canManageImages && <details className="admin-product-images-disclosure" open><summary>{m.productImages}</summary><p>{m.productImageGalleryHint}</p><ProductImageManager key={id} productId={id} locale={locale} canUploadMedia={canUploadMedia} m={m} /></details>}
   </section>;
 }
 
@@ -523,11 +529,13 @@ function ProductImageManager({ productId, locale, canUploadMedia, m }: { product
       request<ProductImageRecord[] | { items: ProductImageRecord[] }>(`/api/v1/admin/products/${encodeURIComponent(productId)}/images`, {}, { requiresAuth: true }),
       request<Media[] | { items: Media[] }>("/api/v1/admin/media", {}, { requiresAuth: true }),
     ]);
-    setImages(recordList(imageResult));
+    const nextImages = recordList(imageResult);
+    setImages(nextImages);
     setMedia(recordList(mediaResult));
+    return nextImages;
   }, [productId, request]);
 
-  useEffect(() => { void refresh().catch((reason) => setError(reason instanceof Error ? reason.message : m.requestFailed)); }, [m.requestFailed, refresh]);
+  useEffect(() => { void refresh().then((records) => setPosition(String(records.length))).catch((reason) => setError(reason instanceof Error ? reason.message : m.requestFailed)); }, [m.requestFailed, refresh]);
 
   function choose(imageId: string) {
     setSelectedId(imageId);
@@ -554,7 +562,8 @@ function ProductImageManager({ productId, locale, canUploadMedia, m }: { product
     setBusy(true); setError(""); setNotice("");
     try {
       await request<ProductImageRecord>(selectedId ? `/api/v1/admin/product-images/${encodeURIComponent(selectedId)}` : `/api/v1/admin/products/${encodeURIComponent(productId)}/images`, { method: selectedId ? "PUT" : "POST", body: JSON.stringify(payload) }, { requiresAuth: true });
-      await refresh(); choose(""); setNotice(m.adminSaved);
+      const refreshedImages = await refresh();
+      setSelectedId(""); setPath(""); setPosition(String(refreshedImages.length)); setCover(refreshedImages.length === 0); setAltEn(""); setAltFr(""); setIncludeFr(false); setAttribution(""); setSourceUrl(""); setLicense(""); setLicenseUrl(""); setNotice(m.adminSaved);
     } catch (reason) { setError(reason instanceof Error ? reason.message : m.requestFailed); }
     finally { setBusy(false); }
   }
@@ -572,13 +581,10 @@ function ProductImageManager({ productId, locale, canUploadMedia, m }: { product
     <div className="admin-record-list">{images.map((image) => <article className="admin-record" key={image.id}><img src={`${apiBase}${image.path}`} alt={image.translations[locale]?.altText ?? image.translations.en?.altText ?? ""} width="76" height="76" loading="lazy" /><strong>{image.translations[locale]?.altText ?? image.translations.en?.altText}</strong><span>{image.cover ? m.coverImage : `${m.position}: ${image.position}`}</span><button type="button" className="admin-table-action" aria-pressed={selectedId === image.id} onClick={() => choose(image.id)}>{m.edit}</button></article>)}</div>
     <form className="admin-form" onSubmit={(event) => void save(event)}><h4>{selectedId ? m.editProductImage : m.addProductImage}</h4>
       <AdminMediaPicker label={m.productImageFile} media={media} value={path} onChange={setPath} onUploaded={(item) => setMedia((items) => [item, ...items.filter((row) => row.path !== item.path)])} canUpload={canUploadMedia} m={m} />
-      <div className="form-grid"><label className="field-label"><span>{m.position}</span><input required type="number" min="0" step="1" value={position} onChange={(event) => setPosition(event.target.value)} /></label><Toggle label={m.coverImage} checked={cover} set={setCover} /></div>
+      <Toggle label={m.coverImage} checked={cover} set={setCover} />
       <label className="field-label"><span>{m.altTextEnglish}</span><input required maxLength={250} value={altEn} onChange={(event) => setAltEn(event.target.value)} /></label>
       <Toggle label={m.addFrenchTranslation} checked={includeFr} set={setIncludeFr} />{includeFr && <label className="field-label"><span>{m.altTextFrench}</span><input required maxLength={250} value={altFr} onChange={(event) => setAltFr(event.target.value)} /></label>}
-      <label className="field-label"><span>{m.imageAttribution}</span><input maxLength={255} value={attribution} onChange={(event) => setAttribution(event.target.value)} /></label>
-      <label className="field-label"><span>{m.imageSourceUrl}</span><input type="url" maxLength={500} value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} /></label>
-      <label className="field-label"><span>{m.imageLicense}</span><input maxLength={80} value={license} onChange={(event) => setLicense(event.target.value)} /></label>
-      <label className="field-label"><span>{m.imageLicenseUrl}</span><input type="url" maxLength={500} value={licenseUrl} onChange={(event) => setLicenseUrl(event.target.value)} /></label>
+      <details className="admin-form-group product-form-section"><summary>{m.imageAdvancedSettings}</summary><div className="product-secondary-fields"><label className="field-label"><span>{m.position}</span><input required type="number" min="0" step="1" value={position} onChange={(event) => setPosition(event.target.value)} /></label><label className="field-label"><span>{m.imageAttribution}</span><input maxLength={255} value={attribution} onChange={(event) => setAttribution(event.target.value)} /></label><label className="field-label"><span>{m.imageSourceUrl}</span><input type="url" maxLength={500} value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} /></label><label className="field-label"><span>{m.imageLicense}</span><input maxLength={80} value={license} onChange={(event) => setLicense(event.target.value)} /></label><label className="field-label"><span>{m.imageLicenseUrl}</span><input type="url" maxLength={500} value={licenseUrl} onChange={(event) => setLicenseUrl(event.target.value)} /></label></div></details>
       <FormActions busy={busy} m={m} reset={() => choose("")} editing={Boolean(selectedId)} />{selectedId && <button type="button" className="text-button" disabled={busy} onClick={() => void remove()}>{m.delete}</button>}
     </form>
   </section>;
@@ -698,6 +704,7 @@ function AdminMediaPicker({ label, media, value, onChange, onUploaded, m, allowN
   const { request } = useSession();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const directUploadRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const [view, setView] = useState<"library" | "upload">("library");
   const [search, setSearch] = useState("");
@@ -723,17 +730,17 @@ function AdminMediaPicker({ label, media, value, onChange, onUploaded, m, allowN
     return () => { window.removeEventListener("keydown", manageDialogKeys); triggerRef.current?.focus(); };
   }, [open]);
 
-  async function upload() {
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) { setError(m.mediaTooLarge); return; }
+  async function uploadFile(selectedFile: File, closeDialog: boolean) {
+    if (selectedFile.size > 5 * 1024 * 1024) { setError(m.mediaTooLarge); return; }
     setBusy(true); setError("");
-    const body = new FormData(); body.append("file", file);
+    const body = new FormData(); body.append("file", selectedFile);
     try {
       const uploaded = await request<Media>("/api/v1/admin/media", { method: "POST", body }, { requiresAuth: true });
-      onUploaded(uploaded); onChange(uploaded.path); setFile(null); setView("library"); setOpen(false);
+      onUploaded(uploaded); onChange(uploaded.path); setFile(null); setView("library"); if (closeDialog) setOpen(false);
     } catch (reason) { setError(reason instanceof Error ? reason.message : m.requestFailed); }
     finally { setBusy(false); }
   }
+  async function upload() { if (file) await uploadFile(file, true); }
 
   function choose(path: string) { onChange(path); setOpen(false); setError(""); }
   return <div className="admin-media-picker">
@@ -741,8 +748,10 @@ function AdminMediaPicker({ label, media, value, onChange, onUploaded, m, allowN
     <div className="admin-media-picker-selection">
       {selected ? <><img src={resolveProductImage(selected.path) ?? ""} alt="" /><span title={fileName(selected.path)}>{fileName(selected.path)}</span></> : <span className="admin-media-picker-placeholder">{noneLabel ?? m.noProductImage}</span>}
       <button ref={triggerRef} className="button button-secondary" type="button" onClick={() => { setOpen(true); setView("library"); }}>{m.selectMedia}</button>
+      {canUpload && <><input ref={directUploadRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { const selectedFile = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (selectedFile) void uploadFile(selectedFile, false); }} /><button className="button button-primary" type="button" disabled={busy} onClick={() => directUploadRef.current?.click()}>{busy ? m.loading : m.uploadAndUseImage}</button></>}
       {value && allowNone && <button className="text-button" type="button" onClick={() => choose("")}>{noneLabel ?? m.noProductImage}</button>}
     </div>
+    {error && !open && <p role="alert" className="form-status">{error}</p>}
     {open && <div className="admin-media-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
       <section ref={dialogRef} className="admin-media-modal" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
         <header className="admin-media-modal-header"><div><h3>{label}</h3><p>{m.mediaAdminNote}</p></div><button className="text-button" type="button" onClick={() => setOpen(false)}>{m.cancel}</button></header>
@@ -933,9 +942,9 @@ function CouponManager({ coupons, locale, busy, m, submit }: ContentManagerProps
   return <section className="admin-section"><AdminSectionHeader title={m.adminCoupons} note={m.couponAdminNote} m={m} /><AdminTable headers={[m.couponCode, m.discountValue, m.usage, m.adminStatus, m.edit]} emptyLabel={m.noAdminRecords} rows={coupons.map((row) => ({ id: row.id, label: row.code, cells: [row.discountType === "percent" ? `${row.discountValue}%` : `${row.discountValue} ${row.currency ?? ""}`, row.usageLimit === null ? String(row.usageCount) : `${row.usageCount} / ${row.usageLimit}`, row.active ? m.active : m.inactive, m.edit], selected: id === row.id, onSelect: () => choose(row.id) }))} /><form className="admin-form" onSubmit={save}><h3>{id ? m.editCoupon : m.createCoupon}</h3><label className="field-label"><span>{m.couponCode}</span><input required maxLength={80} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /></label><div className="form-grid"><label className="field-label"><span>{m.discountType}</span><select value={discountType} onChange={(e) => setDiscountType(e.target.value as "percent" | "fixed")}><option value="percent">{m.percentDiscount}</option><option value="fixed">{m.fixedDiscount}</option></select></label><label className="field-label"><span>{m.discountValue}</span><input required type="number" min={1} max={discountType === "percent" ? 100 : undefined} step={1} value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} /></label>{discountType === "fixed" && <p className="form-hint">XOF</p>}<label className="field-label"><span>{m.startsAt}</span><input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} /></label><label className="field-label"><span>{m.endsAt}</span><input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} /></label><label className="field-label"><span>{m.couponUsageLimit}</span><input type="number" min={1} step={1} value={usageLimit} onChange={(e) => setUsageLimit(e.target.value)} /></label></div><Toggle label={m.active} checked={active} set={setActive} /><fieldset className="translation-fields"><legend>{m.languageEnglish}</legend><label className="field-label"><span>{m.couponLabel}</span><input required value={en.label} onChange={(e) => setEn({ ...en, label: e.target.value })} /></label><label className="field-label"><span>{m.couponDescription}</span><textarea rows={3} value={en.description} onChange={(e) => setEn({ ...en, description: e.target.value })} /></label></fieldset><Toggle label={m.addFrenchTranslation} checked={includeFr} set={setIncludeFr} />{includeFr && <fieldset className="translation-fields"><legend>{m.languageFrench}</legend><label className="field-label"><span>{m.couponLabel}</span><input required value={fr.label} onChange={(e) => setFr({ ...fr, label: e.target.value })} /></label><label className="field-label"><span>{m.couponDescription}</span><textarea rows={3} value={fr.description} onChange={(e) => setFr({ ...fr, description: e.target.value })} /></label></fieldset>}<FormActions busy={busy} m={m} reset={() => choose("")} editing={Boolean(id)} /></form></section>;
 }
 
-function TranslationFields({ locale, value, set, m, required = false }: { locale: "en" | "fr"; value: Translation; set: (value: Translation) => void; m: Copy; required?: boolean }) {
+function TranslationFields({ locale, value, set, m, required = false, includeSeo = true, includeSeoOnly = false }: { locale: "en" | "fr"; value: Translation; set: (value: Translation) => void; m: Copy; required?: boolean; includeSeo?: boolean; includeSeoOnly?: boolean }) {
   const field = (key: keyof Translation, label: string, max?: number) => <label className="field-label" key={key}><span>{label}</span>{key === "description" || key === "seoDescription" ? <textarea rows={key === "description" ? 4 : 3} maxLength={max} value={value[key] ?? ""} onChange={(e) => set({ ...value, [key]: e.target.value })} /> : <input required={required && key === "name"} maxLength={max} value={value[key] ?? ""} onChange={(e) => set({ ...value, [key]: e.target.value })} />}</label>;
-  return <fieldset className="translation-fields"><legend>{locale === "en" ? m.languageEnglish : m.languageFrench}</legend>{field("name", locale === "en" ? m.nameEnglish : m.nameFrench, 180)}{field("description", locale === "en" ? m.descriptionEnglish : m.descriptionFrench)}{field("seoTitle", m.seoTitle, 180)}{field("seoDescription", m.seoDescription, 320)}</fieldset>;
+  return <fieldset className="translation-fields"><legend>{locale === "en" ? m.languageEnglish : m.languageFrench}</legend>{!includeSeoOnly && <>{field("name", locale === "en" ? m.nameEnglish : m.nameFrench, 180)}{field("description", locale === "en" ? m.descriptionEnglish : m.descriptionFrench)}</>}{(includeSeo || includeSeoOnly) && <>{field("seoTitle", m.seoTitle, 180)}{field("seoDescription", m.seoDescription, 320)}</>}</fieldset>;
 }
 
 function Toggle({ label, checked, set }: { label: string; checked: boolean; set: (value: boolean) => void }) {

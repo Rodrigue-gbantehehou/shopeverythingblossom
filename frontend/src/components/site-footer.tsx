@@ -6,7 +6,6 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import styles from "./site-footer.module.css";
 import { CookieSettingsTrigger } from "./cookie-settings-trigger";
 import { FooterNewsletterForm } from "./footer-newsletter-form";
-import { categoriesWithProducts, getCategories, getProducts, type Category } from "@/lib/catalog";
 
 type FooterLink = { label: string; href: string };
 
@@ -26,13 +25,6 @@ function FooterLinks({ title, links }: { title: string; links: FooterLink[] }) {
 export async function SiteFooter({ locale }: { locale: Locale }) {
   const messages = getMessages(locale);
   const localized = (path: string) => `/${locale}${path}`;
-  let categories: Category[] = [];
-  try {
-    const [allCategories, catalogue] = await Promise.all([getCategories(locale, 1, 100), getProducts(locale, 1, 100)]);
-    categories = categoriesWithProducts(allCategories.data, catalogue.data);
-  } catch {
-    // Keep the rest of the footer available if the catalogue API is offline.
-  }
   const columns = [
     {
       title: messages.footerExplore,
@@ -88,14 +80,6 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
 
       <div className={styles.footerTop}>
         <div className={styles.container}>
-          {categories.length > 0 && <nav className={styles.departmentLinks} aria-label={messages.footerCategories}>
-            <h2 className={styles.footerTitle}>{messages.footerCategories}</h2>
-            <ul>
-              {categories.map((category) => <li key={category.id}>
-                <Link href={localized(`/shop?category=${encodeURIComponent(category.id)}`)}>{category.name ?? category.slug}</Link>
-              </li>)}
-            </ul>
-          </nav>}
           <div className={styles.footerColumns}>
             <section className={styles.updatesWidget}>
               <h2 className={styles.footerTitle}>{messages.footerUpdatesTitle}</h2>

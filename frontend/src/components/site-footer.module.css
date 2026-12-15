@@ -22,12 +22,6 @@
 .footerTitle { position: relative; margin: 0 0 1.25rem; color: var(--cacao); font-size: 1.15rem; font-weight: 600; line-height: 1.25; }
 .updatesWidget > p { margin: 0 0 1rem; font-size: 0.88rem; line-height: 1.7; }
 .unavailableNote { color: var(--bs-body-color); font-size: 0.78rem !important; }
-.departmentLinks { margin-bottom: 2.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--c-line); }
-.departmentLinks .footerTitle { margin-bottom: .8rem; }
-.departmentLinks ul { display: flex; flex-wrap: wrap; gap: .7rem 1.2rem; margin: 0; padding: 0; list-style: none; }
-.departmentLinks a { display: inline-flex; padding-block: .2rem; color: var(--bs-body-color); font-size: .82rem; line-height: 1.5; }
-.departmentLinks a:hover { color: #82032B; text-decoration: underline; text-underline-offset: .2rem; }
-.departmentLinks a:focus-visible { outline: 2px solid var(--cacao); outline-offset: 3px; }
 .linkColumns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem 1.35rem; }
 .linkGroup { min-width: 0; }
 .linkGroup .footerTitle { margin-bottom: 1rem; font-size: 1rem; }

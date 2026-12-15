@@ -27,7 +27,7 @@
 .desktopApply { min-height: 2.7rem; border: 1px solid var(--cacao); padding: 0.55rem 0.8rem; background: var(--cacao); color: var(--ivory-cream); font: inherit; font-size: 0.68rem; font-weight: 650; cursor: pointer; }
 .desktopApply:focus-visible { outline: 2px solid var(--cacao); outline-offset: 3px; }
 .drawerClose { display: none; }
-.resultsMeta { display: flex; min-height: 2.7rem; align-items: center; justify-content: space-between; margin-bottom: 1.15rem; padding-block: 0.65rem; border-bottom: 1px solid rgb(78 5 25 / 14%); color: var(--bs-body-color); font-size: var(--font-size-caption, 0.75rem); font-weight: 600; }
+.resultsMeta { display: flex; min-height: 0; align-items: center; justify-content: space-between; margin-bottom: .9rem; padding-block: 0; border-bottom: 0; color: var(--bs-body-color); font-size: var(--font-size-caption, 0.75rem); font-weight: 600; }
 .productGrid:global(.product-grid) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(1rem, 1.5vw, 1.5rem) clamp(0.65rem, 1.2vw, 1rem); }
 .emptyResults { margin: 0; padding: 2.5rem 1rem; border: 1px solid rgb(78 5 25 / 16%); color: var(--bs-body-color); text-align: center; }
 
@@ -46,6 +46,8 @@
   .filterTrigger:focus-visible, .drawerClose:focus-visible, .drawerFooter button:focus-visible { outline: 2px solid var(--cacao); outline-offset: 3px; }
   .activeCount { display: grid; width: 1.25rem; height: 1.25rem; place-items: center; border-radius: 50%; background: var(--ivory-cream); color: var(--cacao); font-size: 0.67rem; }
   .mobileResultCount { color: var(--bs-body-color); font-size: 0.75rem; font-weight: 600; }
+  .resultsMeta { display: none; }
+  .mobileToolbar { padding-bottom: .9rem; border-bottom: 1px solid rgb(78 5 25 / 14%); }
   .drawerBackdrop { position: fixed; z-index: 1000; inset: 0; display: block; border: 0; padding: 0; background: rgb(29 24 25 / 48%); }
   .filterPanel { position: fixed; z-index: 1001; inset: 0 0 0 auto; display: flex; width: min(88vw, 24rem); height: 100dvh; max-height: 100dvh; align-items: stretch; flex-direction: column; flex-wrap: nowrap; gap: 1rem; overflow-y: auto; margin: 0; border: 0; border-left: 1px solid rgb(78 5 25 / 15%); padding: 1.1rem 1rem max(1rem, env(safe-area-inset-bottom)); background: var(--ivory-cream); box-shadow: -1rem 0 2.5rem rgb(78 5 25 / 18%); transform: translateX(105%); visibility: hidden; transition: transform 220ms ease, visibility 220ms ease; }
   .filterPanelOpen { transform: translateX(0); visibility: visible; }

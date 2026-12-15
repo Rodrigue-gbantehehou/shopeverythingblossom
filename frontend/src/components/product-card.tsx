@@ -8,9 +8,10 @@ import { getMessages } from "@/lib/i18n";
 import { formatPrice, resolveProductImage, type Product } from "@/lib/catalog";
 import { useWishlist } from "@/lib/wishlist";
 import { useCart } from "@/lib/cart";
+import { StarRating } from "@/components/star-rating";
 import styles from "./product-card.module.css";
 
-export function ProductCard({ product, locale, actionsBelowPriceOnMobile = false, squareCorners = false, eagerImage = false }: { product: Product; locale: Locale; actionsBelowPriceOnMobile?: boolean; squareCorners?: boolean; eagerImage?: boolean }) {
+export function ProductCard({ product, locale, eagerImage = false }: { product: Product; locale: Locale; eagerImage?: boolean }) {
   const messages = getMessages(locale);
   const isDemoListing = product.dataSource?.name === "DEMO: Open Products Facts";
   const images = [...product.images].sort((a, b) => Number(b.cover) - Number(a.cover) || a.position - b.position).flatMap((image) => {
@@ -65,7 +66,7 @@ export function ProductCard({ product, locale, actionsBelowPriceOnMobile = false
   );
 
   return (
-    <article className={`shop-card ${styles.card}${squareCorners ? " shop-card-square" : ""}`}>
+    <article className={`shop-card shop-card-square ${styles.card}`}>
       <div className={`dz-media ${styles.media}`} role="group" aria-label={`${product.name ?? product.slug} · ${messages.productGalleryLabel}`} onTouchStart={(event) => { touchStartX.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={(event) => {
         const start = touchStartX.current;
         const end = event.changedTouches[0]?.clientX;
@@ -87,12 +88,13 @@ export function ProductCard({ product, locale, actionsBelowPriceOnMobile = false
           <span className={styles.galleryCount} aria-hidden="true">{currentImageIndex + 1} / {images.length}</span>
           <span className="visually-hidden" aria-live="polite" aria-atomic="true">{imageCounter}</span>
         </>}
-        {renderActions(actionsBelowPriceOnMobile ? "shop-meta shop-meta-mobile-hidden" : "shop-meta")}
+        {renderActions("shop-meta")}
         <span className="visually-hidden" aria-live="polite">{cartMessage}</span>
       </div>
       <div className={`dz-content ${styles.content}`}>
         <div className="inner-content">
           <h3 className={`title ${styles.title}`}><Link href={productHref}>{product.name ?? product.slug}</Link></h3>
+          <StarRating rating={product.rating} label={messages.ratingSummary} />
           {product.categories[0]?.name && <p className={styles.categories}>{product.categories[0].name}</p>}
           <div className={`price ${styles.price}`}>
             {displayPrice ? <span className={product.promotionPrice ? styles.promoPrice : undefined}>
@@ -101,7 +103,6 @@ export function ProductCard({ product, locale, actionsBelowPriceOnMobile = false
             </span> : <span>{messages.priceToBeConfirmed}</span>}
           </div>
         </div>
-        {actionsBelowPriceOnMobile && renderActions("product-card-mobile-actions")}
         <button className={styles.addButton} type="button" disabled={!canBuy || adding} aria-busy={adding} data-added={cartMessage === messages.addedToBag || undefined} onClick={() => void addToCart()}>
           {!product.price ? messages.priceToBeConfirmed : !canBuy ? messages.outOfStock : adding ? messages.loading : cartMessage === messages.addedToBag ? messages.addedToBag : messages.addToBag}
         </button>

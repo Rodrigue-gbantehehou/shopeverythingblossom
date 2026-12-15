@@ -40,6 +40,22 @@ final class ProductManagementService
         return $product === null ? null : $this->serialize($product);
     }
 
+    /** Quick stock change from the admin Stock page. @return array<string, mixed>|null */
+    public function updateStock(string $id, int $stockQuantity): ?array
+    {
+        if ($stockQuantity < 0 || $stockQuantity > 1000000) {
+            throw new CatalogManagementException('invalid_stock_quantity', 'The stock quantity must be between 0 and 1,000,000.', 422, 'stockQuantity');
+        }
+        $product = $this->products->findForAdministration($id);
+        if ($product === null) {
+            return null;
+        }
+        $product->setStockQuantity($stockQuantity);
+        $this->entityManager->flush();
+
+        return $this->serialize($product);
+    }
+
     /** @return array<string, mixed> */
     public function create(SaveProductInput $input): array
     {
@@ -173,10 +189,48 @@ final class ProductManagementService
             } else {
                 $translation->setName(trim($fields['name']));
             }
-            $translation->setDescription($fields['description'] ?? null)
-                ->setSeoTitle($fields['seoTitle'] ?? null)
-                ->setSeoDescription($fields['seoDescription'] ?? null);
+            $name = trim($fields['name']);
+            $description = isset($fields['description']) && is_string($fields['description']) ? trim($fields['description']) : null;
+            $seoTitle = isset($fields['seoTitle']) && is_string($fields['seoTitle']) && trim($fields['seoTitle']) !== '' ? trim($fields['seoTitle']) : null;
+            $seoDescription = isset($fields['seoDescription']) && is_string($fields['seoDescription']) && trim($fields['seoDescription']) !== '' ? trim($fields['seoDescription']) : null;
+            $translation->setDescription($description !== '' ? $description : null)
+                ->setSeoTitle($seoTitle ?? self::automaticSeoTitle($name))
+                ->setSeoDescription($seoDescription ?? self::automaticSeoDescription($locale, $name, $description));
         }
+    }
+
+    private const SEO_BRAND = 'Blossom Treasure Cosmetics';
+
+    /** Google shows about 60 characters: product name first, brand when it fits. */
+    private static function automaticSeoTitle(string $name): string
+    {
+        $withBrand = $name.' | '.self::SEO_BRAND;
+
+        return mb_strlen($withBrand) <= 65 ? $withBrand : self::cut($name, 65);
+    }
+
+    /** About 155 characters from the description, or a short sentence when there is none. */
+    private static function automaticSeoDescription(string $locale, string $name, ?string $description): string
+    {
+        $text = $description !== null ? trim((string) preg_replace('/\s+/u', ' ', strip_tags($description))) : '';
+        if ($text === '') {
+            $text = $locale === 'fr'
+                ? sprintf('Découvrez %s chez %s.', $name, self::SEO_BRAND)
+                : sprintf('Discover %s at %s.', $name, self::SEO_BRAND);
+        }
+
+        return self::cut($text, 155);
+    }
+
+    private static function cut(string $text, int $max): string
+    {
+        if (mb_strlen($text) <= $max) {
+            return $text;
+        }
+        $short = mb_substr($text, 0, $max - 1);
+        $space = mb_strrpos($short, ' ');
+
+        return rtrim($space !== false && $space > $max / 2 ? mb_substr($short, 0, $space) : $short, " ,.;:-").'…';
     }
 
     /** @param array<string, array<string, mixed>> $translations */

@@ -18,9 +18,9 @@
 }
 
 .media {
-  aspect-ratio: 0.9;
+  aspect-ratio: 1;
   border-radius: 0;
-  padding: clamp(0.75rem, 2vw, 1.5rem);
+  padding: 0;
   background: var(--ivory-cream);
   touch-action: pan-y;
 }
@@ -136,7 +136,6 @@
 
 @media (max-width: 700px) {
   .card:hover { transform: none; }
-  .media { padding: 0.55rem; }
   .galleryControl { width: 1.8rem; height: 1.8rem; opacity: 1; pointer-events: auto; }
   .galleryPrevious { left: .25rem; }
   .galleryNext { right: .25rem; }
@@ -171,3 +170,6 @@
 .addButton:focus-visible { outline: 2px solid var(--cacao, #4E0519); outline-offset: 2px; }
 .addButton:disabled:not([aria-busy="true"]) { border-color: rgb(78 5 25 / 22%); color: rgb(78 5 25 / 50%); cursor: default; }
 .card .content { flex: 1 1 auto; }
+/* Same card everywhere: shop, home grid, collection rail, wishlist, recommendations. */
+.card.card, .card .media, .card .content { border-radius: 0; }
+.card .content .inner-content { width: 100%; min-width: 0; }

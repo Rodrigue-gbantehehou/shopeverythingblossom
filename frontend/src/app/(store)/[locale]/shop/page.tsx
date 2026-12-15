@@ -71,20 +71,18 @@ export default async function ShopPage({
     <main id="main-content" className={`page-shell ${styles.shopPage}`}>
       <header className={styles.shopIntro}>
         <nav aria-label={messages.navigationLabel}>
-          <ol className={styles.breadcrumb}>
-            <li><Link href={`/${locale}`}>{messages.homeLabel}</Link></li>
+          <ol className="ds-breadcrumb">
+            <li><Link href={`/${locale}`}>{messages.breadcrumbHome}</Link></li>
             <li aria-current="page">{messages.shop}</li>
           </ol>
         </nav>
         <div className={styles.introMain}>
           <div className={styles.introCopy}>
-            <p className={styles.eyebrow}>{messages.heroEyebrow}</p>
-            <h1 id="shop-title">{messages.shop}</h1>
-            <p className={styles.introDescription}>{messages.heroDescription}</p>
+            <h1 id="shop-title" className="ds-h1">{messages.shop}</h1>
           </div>
           <nav className={styles.shopLinks} aria-label={messages.navigationLabel}>
-            <Link href={`/${locale}/categories`}>{messages.categories}</Link>
-            <Link href={`/${locale}/wishlist`}>{messages.wishlistTitle}</Link>
+            <Link className="ds-link" href={`/${locale}/categories`}>{messages.categories}</Link>
+            <Link className="ds-link" href={`/${locale}/wishlist`}>{messages.wishlistTitle}</Link>
           </nav>
         </div>
       </header>
@@ -96,12 +94,12 @@ export default async function ShopPage({
         </div>
       ) : totalItems > 0 ? (
         <section className={styles.catalogue} aria-label={messages.shop}>
-          <CatalogProductList products={products} locale={locale} squareCorners brands={brands} categories={categories} filters={filters} totalItems={totalItems} />
+          <CatalogProductList products={products} locale={locale} brands={brands} categories={categories} filters={filters} totalItems={totalItems} />
           <CatalogPagination locale={locale} pathname={`/${locale}/shop`} page={page} totalPages={totalPages} query={filters} />
         </section>
       ) : (filters.q || filters.category || filters.brand || filters.inStock) ? (
         <section className={styles.catalogue} aria-label={messages.shop}>
-          <CatalogProductList products={[]} locale={locale} squareCorners brands={brands} categories={categories} filters={filters} totalItems={0} />
+          <CatalogProductList products={[]} locale={locale} brands={brands} categories={categories} filters={filters} totalItems={0} />
         </section>
       ) : (
         <div className={`catalogue-message ${styles.catalogueMessage}`} role="status">

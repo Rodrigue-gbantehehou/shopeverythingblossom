@@ -31,6 +31,8 @@ export type Product = {
   inStock: boolean;
   images: ProductImage[];
   featured: boolean;
+  /** Approved reviews only; null when the product has none (older APIs omit it). */
+  rating?: { average: number; count: number } | null;
 };
 
 export type ProductReview = {
@@ -65,6 +67,17 @@ export type Category = {
   contentLocale: Locale | null;
   parentId: string | null;
 };
+
+/** Keeps only categories that hold at least one product, directly or through a subcategory, so empty departments never show in menus. */
+export function categoriesWithProducts(categories: Category[], products: Product[]): Category[] {
+  const used = new Set(products.flatMap((product) => product.categories.map((category) => category.id)));
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  for (const id of [...used]) {
+    let parentId = byId.get(id)?.parentId ?? null;
+    while (parentId && !used.has(parentId)) { used.add(parentId); parentId = byId.get(parentId)?.parentId ?? null; }
+  }
+  return categories.filter((category) => used.has(category.id));
+}
 
 export function withCategoryImages(categories: Category[], products: Product[]): Category[] {
   return categories.map((category) => {

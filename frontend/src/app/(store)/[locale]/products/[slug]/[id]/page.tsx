@@ -10,6 +10,7 @@ import { ProductGallery } from "@/components/product-gallery";
 import { ProductCard } from "@/components/product-card";
 import { ProductReviewList } from "@/components/product-review-list";
 import { ProductReviewForm } from "@/components/product-review-form";
+import { StarRating } from "@/components/star-rating";
 import styles from "./product-page.module.css";
 
 function structuredOffer(product: Product): Record<string, string> | null {
@@ -121,10 +122,10 @@ export default async function ProductPage({
   };
 
   return (
-    <main id="main-content" className={`page-shell product-page ${styles.productPage}`}>
+    <main id="main-content" className={`ds-page product-page ${styles.productPage}`}>
       <nav className={styles.breadcrumbs} aria-label={messages.breadcrumbNavigationLabel}>
-        <ol>
-          <li><Link href={`/${locale}`}>{messages.homeNavigation}</Link></li>
+        <ol className="ds-breadcrumb">
+          <li><Link href={`/${locale}`}>{messages.breadcrumbHome}</Link></li>
           <li><Link href={`/${locale}/shop`}>{messages.shop}</Link></li>
           <li aria-current="page">{product.name ?? product.slug}</li>
         </ol>
@@ -138,9 +139,10 @@ export default async function ProductPage({
           {product.dataSource?.name === "DEMO: Open Products Facts" && <p className="offer-pending" role="status">{messages.demoCatalogNotice}</p>}
           {product.brand && <p className={`eyebrow ${styles.productBrandLabel}`}>{product.brand}</p>}
           <div className={styles.productTitleRow}>
-            <h1>{product.name ?? product.slug}</h1>
+            <h1 className="ds-h1">{product.name ?? product.slug}</h1>
             <WishlistToggle productId={product.id} locale={locale} />
           </div>
+          <StarRating rating={product.rating} label={messages.ratingSummary} className="star-rating-large" />
           <div className={styles.productPriceStock}>
             {product.price ? <p className="detail-prices">
               {product.promotionPrice && product.promotionPrice.amountMinor < product.price.amountMinor && <del><span className="visually-hidden">{messages.storePromoOriginalPrice}: </span>{formatPrice(product.price.amountMinor, "XOF", locale)}</del>}
@@ -150,7 +152,7 @@ export default async function ProductPage({
           </div>
           <ProductPurchasePanel product={product} locale={locale} />
           {(product.packageQuantity || product.barcode || product.categories.length > 0) && <section className={styles.productFacts} aria-labelledby="product-facts-title">
-            <h2 id="product-facts-title">{messages.productDetailsLabel}</h2>
+            <h2 id="product-facts-title" className="ds-h3">{messages.productDetailsLabel}</h2>
             <dl>
               {product.packageQuantity && <div><dt>{messages.productQuantityLabel}</dt><dd>{product.packageQuantity}</dd></div>}
               {product.barcode && <div><dt>{messages.productBarcodeLabel}</dt><dd>{product.barcode}</dd></div>}
@@ -159,8 +161,8 @@ export default async function ProductPage({
           </section>}
         </div>
       </article>
-      {product.description && <section className={styles.descriptionSection} aria-labelledby="product-description-title">
-        <h2 id="product-description-title">{messages.productDescriptionLabel}</h2>
+      {product.description && <section className={`ds-section ${styles.descriptionSection}`} aria-labelledby="product-description-title">
+        <h2 id="product-description-title" className="ds-h2">{messages.productDescriptionLabel}</h2>
         <p className={styles.productDescription}>{product.description}</p>
       </section>}
       {(product.dataSource || product.images.some((image) => image.attribution)) && <details className={styles.sourceCredits}>
@@ -176,20 +178,19 @@ export default async function ProductPage({
           </li>)}
         </ul></div>}
       </details>}
-      {recommendations.length > 0 && <section className={styles.recommendations} aria-labelledby="related-products-title">
-        <div className={styles.recommendationsHeading}>
-          <div><p className="eyebrow">{messages.collectionEyebrow}</p><h2 id="related-products-title">{messages.relatedProductsTitle}</h2></div>
-          <Link href={`/${locale}/shop`}>{messages.shop}</Link>
+      {recommendations.length > 0 && <section className="ds-section" aria-labelledby="related-products-title">
+        <div className="ds-section-head">
+          <h2 id="related-products-title" className="ds-h2">{messages.relatedProductsTitle}</h2>
+          <Link className="ds-link" href={`/${locale}/shop`}>{messages.shop}</Link>
         </div>
         <div className={`product-grid ${styles.recommendationsGrid}`}>
-          {recommendations.map((related) => <ProductCard key={related.id} product={related} locale={locale} squareCorners actionsBelowPriceOnMobile />)}
+          {recommendations.map((related) => <ProductCard key={related.id} product={related} locale={locale} />)}
         </div>
       </section>}
-      <section className={`product-reviews ${styles.reviews}`} aria-labelledby="product-reviews-title">
-        <div className="section-heading">
-          <p className="eyebrow">{messages.customerFeedback}</p>
-          <h2 id="product-reviews-title">{messages.productReviews}</h2>
-          {reviewTotal > 0 && <p>{messages.reviewCount.replace("{count}", String(reviewTotal))}</p>}
+      <section className={`ds-section product-reviews ${styles.reviews}`} aria-labelledby="product-reviews-title">
+        <div className="ds-section-head">
+          <h2 id="product-reviews-title" className="ds-h2">{messages.productReviews}</h2>
+          {reviewTotal > 0 && <p className={styles.reviewCount}>{messages.reviewCount.replace("{count}", String(reviewTotal))}</p>}
         </div>
         {reviews.length === 0 ? <p>{messages.noProductReviews}</p> : <ProductReviewList productId={product.id} initialReviews={reviews} total={reviewTotal} locale={locale} className={styles.reviewList} />}
         <ProductReviewForm productId={product.id} locale={locale} />

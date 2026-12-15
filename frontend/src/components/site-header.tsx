@@ -7,7 +7,7 @@ import { PrimaryNavigation } from "@/components/primary-navigation";
 import { CartPanel } from "@/components/cart-panel";
 import { AccountLink } from "@/components/account-link";
 import { HeaderSearch } from "@/components/header-search";
-import { getCategories, getProducts, type Category, type Product } from "@/lib/catalog";
+import { categoriesWithProducts, getCategories, getProducts, type Category, type Product } from "@/lib/catalog";
 import styles from "@/components/template-shell.module.css";
 
 export async function SiteHeader({ locale, contactEmail, whatsappHref }: { locale: Locale; contactEmail: string | null; whatsappHref: string | null }) {
@@ -24,6 +24,7 @@ export async function SiteHeader({ locale, contactEmail, whatsappHref }: { local
   } catch {
     // The product spotlight is optional; category navigation remains available.
   }
+  if (products.length > 0) categories = categoriesWithProducts(categories, products);
   const spotlightProduct = products.find((product) => Boolean(product.promotionPrice) && product.images.length > 0)
     ?? products.find((product) => product.featured && product.images.length > 0)
     ?? null;

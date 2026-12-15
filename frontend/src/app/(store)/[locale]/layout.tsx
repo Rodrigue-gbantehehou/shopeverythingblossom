@@ -16,6 +16,7 @@ import { getPublishedCmsPage } from "@/lib/content";
 import "@/app/globals.css";
 import "@/app/template-animate.css";
 import "@/app/home-hero.css";
+import "@/app/design-system.css";
 
 // Headings font (client reference: hairsbydinma.com). Body text stays in Open Sans for readability on small screens.
 const cormorant = Cormorant({ subsets: ["latin", "latin-ext"], weight: ["500", "600", "700"], variable: "--font-cormorant", display: "swap" });

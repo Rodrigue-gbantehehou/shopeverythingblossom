@@ -121,6 +121,41 @@ final class AdminProductController
         return $this->privateResponse($responses->success($product));
     }
 
+    #[Route('/{id}/stock', name: 'stock', requirements: ['id' => '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'], methods: ['PATCH'])]
+    #[IsGranted('permission.catalog.manage', statusCode: Response::HTTP_FORBIDDEN)]
+    #[OA\Patch(
+        path: '/api/v1/admin/products/{id}/stock',
+        operationId: 'updateAdminProductStock',
+        summary: 'Set the stock quantity of a product',
+        tags: ['Administration'],
+        security: [['Bearer' => []]],
+        parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid'))],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(required: ['stockQuantity'], properties: [new OA\Property(property: 'stockQuantity', type: 'integer', minimum: 0)])),
+        responses: [new OA\Response(response: 200, description: 'Stock updated'), new OA\Response(response: 404, description: 'Product not found'), new OA\Response(response: 422, description: 'Invalid quantity')],
+    )]
+    public function updateStock(string $id, Request $request, ProductManagementService $products, ApiResponseFactory $responses): JsonResponse
+    {
+        try {
+            $payload = json_decode($request->getContent(), true, 8, \JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            $payload = null;
+        }
+        $quantity = is_array($payload) ? ($payload['stockQuantity'] ?? null) : null;
+        if (!is_int($quantity)) {
+            return $this->managementError($responses, new CatalogManagementException('invalid_stock_quantity', 'Send stockQuantity as a whole number.', 422, 'stockQuantity'));
+        }
+        try {
+            $product = $products->updateStock(strtolower($id), $quantity);
+        } catch (CatalogManagementException $exception) {
+            return $this->managementError($responses, $exception);
+        }
+        if ($product === null) {
+            return $this->notFound($responses);
+        }
+
+        return $this->privateResponse($responses->success($product));
+    }
+
     private function managementError(ApiResponseFactory $responses, CatalogManagementException $exception): JsonResponse
     {
         $error = [

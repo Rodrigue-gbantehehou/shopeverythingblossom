@@ -1,0 +1,72 @@
+/*
+ * Blossom Treasure Cosmetics: shared design rules.
+ * One source for page headers, titles, buttons, links and fields.
+ * Loaded after globals.css, so these rules win over older per-page styles.
+ *
+ * Rules
+ * - Corners: square everywhere (radius 0), except round icon badges.
+ * - Titles: Cormorant (--font-editorial), weight 500. Three sizes only: --ds-h1, --ds-h2, --ds-h3.
+ * - Eyebrows (small uppercase line above a title): home page only, never on inner pages.
+ * - Buttons: .button-primary (filled burgundy) or .button-outline. Same height, same text style.
+ * - Lines: --ds-line for separators, --ds-line-strong for fields.
+ * - Spacing: inner pages start with .ds-page-intro; sections are separated by --ds-section.
+ */
+:root {
+  --ds-ink: #4E0519;
+  --ds-ink-soft: #6E5A5E;
+  --ds-accent: #82032B;
+  --ds-bg-soft: #F8F5F1;
+  --ds-line: rgb(78 5 25 / 14%);
+  --ds-line-strong: rgb(78 5 25 / 24%);
+  --ds-focus: 0 0 0 3px rgb(130 3 43 / 14%);
+  --ds-h1: clamp(1.75rem, 1.35rem + 1.6vw, 2.5rem);
+  --ds-h2: clamp(1.45rem, 1.2rem + 1vw, 2rem);
+  --ds-h3: clamp(1.1rem, 1rem + .4vw, 1.3rem);
+  --ds-text: 1rem;
+  --ds-small: .82rem;
+  --ds-label: .72rem;
+  --ds-gutter: clamp(1rem, 4.5vw, 4.5rem);
+  --ds-section: clamp(3rem, 6vw, 5rem);
+  --ds-control-h: 3rem;
+}
+
+/* Page container and intro (breadcrumb + title + optional sentence) */
+.ds-page { width: min(100%, 90rem); margin-inline: auto; padding: clamp(1rem, 2vw, 1.75rem) var(--ds-gutter) clamp(3.5rem, 6vw, 6rem); }
+.ds-page-intro { display: grid; gap: .35rem; margin-bottom: clamp(1.25rem, 2.5vw, 2.25rem); padding-bottom: .9rem; border-bottom: 1px solid var(--ds-line-strong); }
+.ds-page-intro h1, h1.ds-h1, .ds-h1 { margin: 0; color: var(--ds-ink); font-family: var(--font-editorial); font-size: var(--ds-h1); font-weight: 500; letter-spacing: -.02em; line-height: 1.1; }
+.ds-page-intro p { max-width: 42rem; margin: .25rem 0 0; color: var(--ds-ink-soft); font-size: .92rem; line-height: 1.6; }
+h2.ds-h2, .ds-h2 { margin: 0 0 1rem; color: var(--ds-ink); font-family: var(--font-editorial); font-size: var(--ds-h2); font-weight: 500; letter-spacing: -.015em; line-height: 1.15; }
+h3.ds-h3, h2.ds-h3, .ds-h3 { margin: 0 0 .5rem; color: var(--ds-ink); font-family: var(--font-editorial); font-size: var(--ds-h3); font-weight: 600; line-height: 1.25; }
+.ds-section { margin-top: var(--ds-section); padding-top: clamp(1.25rem, 2.5vw, 2rem); border-top: 1px solid var(--ds-line-strong); }
+.ds-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.ds-section-head .ds-h2 { margin: 0; }
+
+/* Breadcrumb */
+.ds-breadcrumb { display: flex; flex-wrap: wrap; gap: .3rem .55rem; margin: 0; padding: 0; color: var(--ds-ink-soft); list-style: none; font-size: .72rem; line-height: 1.5; }
+.ds-breadcrumb li + li::before { margin-right: .55rem; color: rgb(78 5 25 / 40%); content: "/"; }
+.ds-breadcrumb a { color: var(--ds-ink); text-decoration: underline; text-decoration-color: rgb(78 5 25 / 30%); text-underline-offset: .2rem; }
+.ds-breadcrumb a:hover { text-decoration-color: currentColor; }
+.ds-breadcrumb li:last-child { max-width: min(55vw, 28rem); overflow: hidden; color: var(--ds-ink); text-overflow: ellipsis; white-space: nowrap; }
+
+/* Text link (underlined, small caps style) */
+.ds-link { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--ds-ink); font-size: var(--ds-label); font-weight: 650; letter-spacing: .06em; text-decoration: underline; text-decoration-color: rgb(78 5 25 / 35%); text-transform: uppercase; text-underline-offset: .3rem; }
+.ds-link:hover { text-decoration-color: currentColor; }
+
+/* Buttons: one shape for the whole site */
+.button, .button-outline { display: inline-flex; min-height: var(--ds-control-h); align-items: center; justify-content: center; gap: .6rem; padding: .75rem 1.4rem; border: 1px solid var(--ds-ink); border-radius: 0; font: inherit; font-size: var(--ds-label); font-weight: 650; letter-spacing: .08em; text-decoration: none; text-transform: uppercase; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+.button-primary { background: var(--ds-ink); color: #fff; }
+.button-primary:hover { background: var(--ds-accent); border-color: var(--ds-accent); color: #fff; }
+.button-outline { background: transparent; color: var(--ds-ink); }
+.button-outline:hover { background: var(--ds-ink); color: #fff; }
+.button:focus-visible, .button-outline:focus-visible, .ds-link:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 3px; }
+.button:disabled, .button-outline:disabled { cursor: not-allowed; opacity: .6; }
+
+/* Form fields */
+.ds-field { display: grid; gap: .4rem; min-width: 0; }
+.ds-field > span { color: var(--ds-ink); font-size: var(--ds-label); font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
+.ds-input, .ds-field input, .ds-field select, .ds-field textarea { width: 100%; min-height: var(--ds-control-h); border: 1px solid var(--ds-line-strong); border-radius: 0; padding: .7rem .85rem; background: #fff; color: var(--ds-ink); font: inherit; font-size: 16px; }
+.ds-input:focus, .ds-field input:focus, .ds-field select:focus, .ds-field textarea:focus { border-color: var(--ds-ink); outline: none; box-shadow: var(--ds-focus); }
+
+@media (prefers-reduced-motion: reduce) {
+  .button, .button-outline { transition: none; }
+}

@@ -186,3 +186,19 @@
 @media (max-width: 991px) {
   .headerMain { grid-template-rows: auto; min-height: 4.1rem; }
 }
+
+/* Mobile header: menu, search and cart share one icon style (same size, no filled block). */
+@media (max-width: 991px) {
+  .headerMain { min-height: 4rem; padding: .5rem .75rem; }
+  .headerMain :global(.wordmark) { top: 50%; width: clamp(5.75rem, 26vw, 6.75rem); transform: translate(-50%, -50%); }
+  .menuToggle { top: 50%; left: .5rem; width: 2.75rem; height: 2.75rem; border-radius: 0; background: transparent; transform: translateY(-50%); }
+  .menuToggle .navIcon { width: 2.75rem; height: 2.75rem; }
+  .navIcon span { left: 50%; background: var(--cacao); transform-origin: center; translate: -50% 0; }
+  .navIcon span:nth-child(1) { top: 14px; width: 20px; }
+  .navIcon span:nth-child(2) { top: 21px; width: 20px; }
+  .navIcon span:nth-child(3) { top: 28px; width: 20px; }
+  .headerActions { gap: .15rem; }
+  .navIcon.menuIconOpen span:nth-child(1), .navIcon.menuIconOpen span:nth-child(3) { top: 21px; width: 20px; }
+  .searchToggle { width: 2.75rem; height: 2.75rem; flex-basis: 2.75rem; border: 0; }
+  .searchToggle svg { width: 1.35rem; height: 1.35rem; }
+}

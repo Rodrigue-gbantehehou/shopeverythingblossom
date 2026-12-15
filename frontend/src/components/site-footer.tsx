@@ -5,7 +5,8 @@ import { getMessages } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import styles from "./site-footer.module.css";
 import { CookieSettingsTrigger } from "./cookie-settings-trigger";
-import { getCategories, type Category } from "@/lib/catalog";
+import { FooterNewsletterForm } from "./footer-newsletter-form";
+import { categoriesWithProducts, getCategories, getProducts, type Category } from "@/lib/catalog";
 
 type FooterLink = { label: string; href: string };
 
@@ -27,7 +28,8 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
   const localized = (path: string) => `/${locale}${path}`;
   let categories: Category[] = [];
   try {
-    categories = (await getCategories(locale, 1, 50)).data;
+    const [allCategories, catalogue] = await Promise.all([getCategories(locale, 1, 100), getProducts(locale, 1, 100)]);
+    categories = categoriesWithProducts(allCategories.data, catalogue.data);
   } catch {
     // Keep the rest of the footer available if the catalogue API is offline.
   }
@@ -98,7 +100,7 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
             <section className={styles.updatesWidget}>
               <h2 className={styles.footerTitle}>{messages.footerUpdatesTitle}</h2>
               <p>{messages.footerUpdatesDescription}</p>
-              <p className={styles.unavailableNote} role="status">{messages.footerUpdatesUnavailable}</p>
+              <FooterNewsletterForm locale={locale} />
             </section>
             <nav className={styles.linkColumns} aria-label={messages.footerNavigationLabel}>
               {columns.map((column) => <FooterLinks key={column.title} title={column.title} links={column.links} />)}

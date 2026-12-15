@@ -53,29 +53,19 @@ export function ContactForm({ locale }: { locale: Locale }) {
     <form className={pageStyles.contactFieldset} onSubmit={submit} aria-busy={status === "sending"}>
       <label className={pageStyles.formField}>
         <span>{messages.contactName}</span>
-        <div className="floating-underline underline-1 input-icon-left">
-          <span className="input-group-text"><i className="feather icon-user" aria-hidden="true" /></span>
-          <input name="name" type="text" className="form-control" autoComplete="name" maxLength={160} required />
-        </div>
+        <input name="name" type="text" autoComplete="name" maxLength={160} required />
       </label>
       <label className={pageStyles.formField}>
         <span>{messages.email}</span>
-        <div className="floating-underline underline-1 input-icon-left">
-          <span className="input-group-text"><i className="feather icon-mail" aria-hidden="true" /></span>
-          <input name="email" type="email" className="form-control" autoComplete="email" maxLength={190} required />
-        </div>
+        <input name="email" type="email" autoComplete="email" maxLength={190} required />
       </label>
-      <label className={pageStyles.formField}>
+      <label className={`${pageStyles.formField} ${pageStyles.formFieldWide}`}>
         <span>{messages.contactSubject}</span>
-        <div className="floating-underline underline-1">
-          <input name="subject" type="text" className="form-control" maxLength={180} required />
-        </div>
+        <input name="subject" type="text" maxLength={180} required />
       </label>
-      <label className={pageStyles.formField}>
+      <label className={`${pageStyles.formField} ${pageStyles.formFieldWide}`}>
         <span>{messages.message}</span>
-        <div className="floating-underline underline-1">
-          <textarea name="message" className="form-control" rows={5} maxLength={20000} required />
-        </div>
+        <textarea name="message" rows={5} maxLength={20000} required />
       </label>
       <div className={styles.honeypot} aria-hidden="true">
         <label>Leave this field empty<input name="website" type="text" tabIndex={-1} autoComplete="off" /></label>

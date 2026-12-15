@@ -18,7 +18,7 @@ final class AdminOrderController
 {
     #[Route('', name: 'list', methods: ['GET'])]
     #[IsGranted('permission.orders.read', statusCode: Response::HTTP_FORBIDDEN)]
-    #[OA\Get(path: '/api/v1/admin/orders', operationId: 'listAdminOrders', summary: 'List orders without personal address data', tags: ['Administration'], security: [['Bearer' => []]], parameters: [new OA\Parameter(name: 'page', in: 'query', schema: new OA\Schema(type: 'integer', minimum: 1, default: 1)), new OA\Parameter(name: 'size', in: 'query', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 100, default: 50))], responses: [new OA\Response(response: 200, description: 'Paginated order snapshots')])]
+    #[OA\Get(path: '/api/v1/admin/orders', operationId: 'listAdminOrders', summary: 'List orders with the recipient name (full address in the order detail)', tags: ['Administration'], security: [['Bearer' => []]], parameters: [new OA\Parameter(name: 'page', in: 'query', schema: new OA\Schema(type: 'integer', minimum: 1, default: 1)), new OA\Parameter(name: 'size', in: 'query', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 100, default: 50))], responses: [new OA\Response(response: 200, description: 'Paginated order snapshots')])]
     public function list(Request $request, EntityManagerInterface $em, ApiResponseFactory $responses): JsonResponse
     {
         $page=max(1,$request->query->getInt('page',1));$size=min(100,max(1,$request->query->getInt('size',50)));$repo=$em->getRepository(CustomerOrder::class);
@@ -40,8 +40,11 @@ final class AdminOrderController
     /** @return array<string,mixed> */
     private function data(CustomerOrder $order,bool $includeItems): array
     {
-        $result=['id'=>$order->getId(),'orderNumber'=>$order->getOrderNumber(),'customerId'=>$order->getCustomer()?->getId(),'status'=>$order->getStatus(),'currency'=>$order->getCurrency(),'subtotalMinor'=>$order->getSubtotalMinor(),'discountMinor'=>$order->getDiscountMinor(),'shippingMinor'=>$order->getShippingMinor(),'totalMinor'=>$order->getTotalMinor(),'createdAt'=>$order->getCreatedAt()->format(DATE_ATOM)];
+        $result=['id'=>$order->getId(),'orderNumber'=>$order->getOrderNumber(),'customerId'=>$order->getCustomer()?->getId(),'status'=>$order->getStatus(),'currency'=>$order->getCurrency(),'subtotalMinor'=>$order->getSubtotalMinor(),'discountMinor'=>$order->getDiscountMinor(),'shippingMinor'=>$order->getShippingMinor(),'totalMinor'=>$order->getTotalMinor(),'createdAt'=>$order->getCreatedAt()->format(DATE_ATOM),'customerName'=>$order->getShippingAddress()?->getRecipientName()];
         if($includeItems) {
+            $address=$order->getShippingAddress();
+            $result['email']=$order->getEmail();
+            $result['shippingAddress']=$address===null?null:['recipientName'=>$address->getRecipientName(),'phone'=>$address->getPhone(),'countryCode'=>$address->getCountryCode(),'city'=>$address->getCity(),'region'=>$address->getRegion(),'addressLine1'=>$address->getAddressLine1(),'addressLine2'=>$address->getAddressLine2(),'postalCode'=>$address->getPostalCode()];
             $result['items']=array_map(static fn(OrderItem $i)=>['productId'=>$i->getProductId(),'variantId'=>$i->getVariantId(),'productName'=>$i->getProductName(),'variantLabel'=>$i->getVariantLabel(),'sku'=>$i->getSku(),'variantOptions'=>$i->getVariantOptions(),'unitPriceMinor'=>$i->getUnitPriceMinor(),'quantity'=>$i->getQuantity(),'lineTotalMinor'=>$i->getLineTotalMinor(),'currency'=>$i->getCurrency()],$order->getItems()->toArray());
             $result['statusHistory']=array_map(static fn($entry)=>['status'=>$entry->getStatus(),'note'=>$entry->getNote(),'createdAt'=>$entry->getCreatedAt()->format(DATE_ATOM)],$order->getStatusHistory()->toArray());
         }

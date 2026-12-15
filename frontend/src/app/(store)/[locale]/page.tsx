@@ -77,6 +77,13 @@ export default async function HomePage({
         </div>
       </section>
 
+      <div className="home-marquee" role="region" aria-label={messages.announcement}>
+        <ul className="visually-hidden">{messages.marqueeItems.split("|").map((item) => <li key={item}>{item}</li>)}</ul>
+        <div className="home-marquee-track" aria-hidden="true">
+          {[0, 1].map((copy) => <div className="home-marquee-group" key={copy}>{messages.marqueeItems.split("|").map((item) => <span key={item}>{item}</span>)}</div>)}
+        </div>
+      </div>
+
       {homeGridProducts.length > 0 && <section className="home-product-section" aria-labelledby="home-products-title">
         <div className="section-heading">
           <div>
@@ -87,7 +94,7 @@ export default async function HomePage({
           <Link className="text-link" href={`/${locale}/shop`}>{messages.shop}</Link>
         </div>
         <div className="product-grid home-static-product-grid">
-          {homeGridProducts.map((product, index) => <ProductCard key={product.id} product={product} locale={locale} squareCorners eagerImage={index < 5} />)}
+          {homeGridProducts.map((product, index) => <ProductCard key={product.id} product={product} locale={locale} eagerImage={index < 5} />)}
         </div>
       </section>}
 
@@ -110,7 +117,7 @@ export default async function HomePage({
           </div>
         ) : collectionProducts.length > 0 ? (
           <ProductCarousel label={messages.collectionTitle} previousLabel={messages.previousProducts} nextLabel={messages.nextProducts}>
-            {collectionProducts.map((product) => <ProductCard key={product.id} product={product} locale={locale} actionsBelowPriceOnMobile />)}
+            {collectionProducts.map((product) => <ProductCard key={product.id} product={product} locale={locale} />)}
           </ProductCarousel>
         ) : (
           <div className="catalogue-message" role="status">

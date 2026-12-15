@@ -58,4 +58,13 @@ class OrderAddress
 
     public function getOrder(): CustomerOrder { return $this->order; }
     public function setOrder(CustomerOrder $order): self { $this->order = $order; return $this; }
+    public function getType(): string { return $this->type; }
+    public function getRecipientName(): string { return $this->recipientName; }
+    public function getPhone(): string { return $this->phone; }
+    public function getCountryCode(): string { return $this->countryCode; }
+    public function getCity(): string { return $this->city; }
+    public function getRegion(): ?string { return $this->region; }
+    public function getAddressLine1(): string { return $this->addressLine1; }
+    public function getAddressLine2(): ?string { return $this->addressLine2; }
+    public function getPostalCode(): ?string { return $this->postalCode; }
 }

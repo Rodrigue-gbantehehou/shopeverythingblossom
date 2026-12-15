@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { AdminConsole } from "@/components/admin-console";
+import "@/app/admin-theme.css";
 import { isLocale, type Locale } from "@/lib/i18n";
 import type { ReactNode } from "react";
 

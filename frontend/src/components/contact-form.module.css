@@ -9,16 +9,22 @@
 .submit {
   min-height: 3.2rem;
   margin-top: 0.25rem;
-  border: 0;
-  border-radius: 0.4rem;
+  border: 1px solid var(--cacao);
+  border-radius: 0;
   padding: 0.8rem 1rem;
-  background: var(--bs-primary, #82032B);
+  background: var(--cacao);
   color: var(--bs-body-bg, #FFF8F7);
   font: inherit;
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   cursor: pointer;
+  transition: background-color 150ms ease;
 }
+
+.submit:hover:not(:disabled) { background: var(--brand-burgundy-deep, #4E0519); }
+.submit:focus-visible { outline: 2px solid var(--cacao); outline-offset: 3px; }
 
 .submit:disabled { cursor: wait; opacity: 0.7; }
 .error { color: #9b1c31; }

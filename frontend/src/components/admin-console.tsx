@@ -7,73 +7,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { getMessages, type Locale } from "@/lib/i18n";
 import { resolveProductImage } from "@/lib/catalog";
 import { ApiRequestError, useSession } from "@/lib/session";
-
-type Translation = { name: string; description: string | null; seoTitle: string | null; seoDescription: string | null };
-type Product = { id: string; slug: string; brand: string | null; barcode: string | null; packageQuantity: string | null; price: { amountMinor: number; currency: "XOF" } | null; promotionPrice: { amountMinor: number; currency: "XOF" } | null; stockQuantity: number; active: boolean; featured: boolean; coverImagePath?: string | null; managedImagePath?: string | null; translations: Record<string, Translation>; categories: { id: string; slug: string }[] };
-type Category = { id: string; slug: string; imagePath: string | null; active: boolean; parentId: string | null; translations: Record<string, Translation> };
-type Permission = { id: string; module: string; action: string; code: string; label: string; active: boolean };
-type Role = { id: string; code: string; name: string; active: boolean; permissions: Permission[] };
-type TeamMember = { id: string; email: string; active: boolean; roles: { id: string; code: string; name: string; active: boolean }[] };
-type CmsPage = { id: string; key: string; published: boolean; translations: Record<string, { title: string; slug: string | null; body: string; seoTitle: string | null; seoDescription: string | null }> };
-type FaqItem = { id: string; position: number; published: boolean; translations: Record<string, { question: string; answer: string }> };
-type Customer = { id: string; email: string; active: boolean; emailVerified: boolean; createdAt: string };
-type OrderItem = { productId: string | null; productName: string; unitPriceMinor: number; quantity: number; lineTotalMinor: number; currency: string };
-type Order = { id: string; orderNumber: string; customerId: string | null; status: string; currency: string; subtotalMinor: number; discountMinor: number; shippingMinor: number; totalMinor: number; createdAt: string; items?: OrderItem[]; statusHistory?: { status: string; note: string | null; createdAt: string }[] };
-type Media = { path: string; size: number };
-type ProductImageRecord = { id: string; productId: string; path: string; position: number; cover: boolean; sourceAttribution: string | null; sourceUrl: string | null; license: string | null; licenseUrl: string | null; translations: Record<string, { altText: string }> };
-type Banner = { id: string; imagePath: string; mobileImagePath: string | null; position: number; active: boolean; startsAt: string | null; endsAt: string | null; translations: Record<string, { heading: string; body: string | null }> };
-type Coupon = { id: string; code: string; discountType: "percent" | "fixed"; discountValue: number; currency: string | null; startsAt: string | null; endsAt: string | null; usageLimit: number | null; usageCount: number; active: boolean; translations: Record<string, { label: string; description: string | null }> };
-type DashboardData = { ordersByStatus: { status: string; count: number }[]; salesByCurrency: { currency: string; totalMinor: number; orderCount: number }[]; customerCount: number; activeProductCount: number; bestSellers: { productId: string | null; productName: string; quantitySold: number }[] };
-type NewsletterRecord = { id: string; email: string; locale: string; consentAt: string; confirmedAt: string | null; unsubscribedAt: string | null };
-type NewsletterCampaign = { id: string; name: string; status: "draft"; sendEnabled: false; translations: Record<string, { subject: string; body: string }>; createdAt: string; updatedAt: string };
-type NewsletterAudiencePreview = { campaign: NewsletterCampaign; sendEnabled: false; eligibleRecipients: number; eligibleByLocale: Record<"en" | "fr", number> };
-type ContactRecord = { id: string; name: string; email: string; subject: string; message: string; locale: string; status: string; createdAt: string };
-type ReviewRecord = { id: string; productId: string; authorId: string | null; rating: number; locale: string; title: string | null; content: string; status: string; createdAt: string };
-type Shipment = { id: string; orderId: string; orderNumber: string; methodCode: string; carrier: string | null; trackingNumber: string | null; status: "pending" | "shipped" | "delivered"; cost: { amountMinor: number; currency: string }; shippedAt: string | null; deliveredAt: string | null };
-type Tab = "dashboard" | "products" | "categories" | "roles" | "permissions" | "users" | "pages" | "faqs" | "customers" | "orders" | "media" | "banners" | "coupons" | "newsletter" | "contacts" | "reviews";
-type ListResource = "products" | "categories" | "roles" | "permissions" | "team" | "customers" | "orders" | "newsletter" | "contacts" | "reviews" | "pages";
-type Copy = ReturnType<typeof getMessages>;
-
-const formResourceByTab: Partial<Record<Tab, string>> = { products: "products", categories: "categories", roles: "roles", permissions: "permissions", users: "users", pages: "pages", faqs: "faqs", media: "media", banners: "banners", coupons: "coupons", newsletter: "newsletter" };
-const tabByFormResource = { ...Object.fromEntries(Object.entries(formResourceByTab).map(([tab, resource]) => [resource, tab])), roles: "users", permissions: "users" } as Record<string, Tab>;
-
-function adminRootPath(pathname: string): string {
-  const match = pathname.match(/^\/(en|fr)\/admin/);
-  return match ? match[0] : "/en/admin";
-}
-
-function adminFormPath(pathname: string, tab: Tab, record: string): string | null {
-  const resource = formResourceByTab[tab];
-  return resource ? `${adminRootPath(pathname)}/forms/${resource}/${record}` : null;
-}
-function adminResourceFormPath(pathname: string, resource: string, record: string): string {
-  return `${adminRootPath(pathname)}/forms/${resource}/${record}`;
-}
-const adminNavGroups: { label: keyof Copy; items: Tab[] }[] = [
-  { label: "adminGroupOverview", items: ["dashboard"] },
-  { label: "adminGroupCatalog", items: ["products", "categories"] },
-  { label: "adminGroupSales", items: ["orders", "customers", "coupons"] },
-  { label: "adminGroupContent", items: ["pages", "faqs", "banners", "media", "newsletter", "contacts", "reviews"] },
-  { label: "adminGroupAccess", items: ["users"] },
-];
-const tabPermissionCodes: Record<Tab, string[]> = {
-  dashboard: ["dashboard.read"],
-  products: ["catalog.read", "catalog.manage"], categories: ["catalog.read", "catalog.manage"],
-  roles: ["roles.read", "roles.manage"], permissions: ["permissions.read", "permissions.manage"], users: ["users.assign_roles", "roles.read", "roles.manage", "permissions.read", "permissions.manage"],
-  pages: ["content.read", "content.manage"], faqs: ["content.read", "content.manage"], banners: ["content.read", "content.manage"],
-  customers: ["customers.read", "customers.manage"], orders: ["orders.read", "orders.manage"], media: ["media.read", "media.manage"], coupons: ["coupons.read", "coupons.manage"],
-  newsletter: ["newsletter.read", "newsletter.manage"], contacts: ["contact.read", "contact.manage"], reviews: ["reviews.read", "reviews.manage"],
-};
-function canAccessAdminTab(tab: Tab, permissions: string[]): boolean {
-  if (tab === "users") return permissions.includes("roles.read") || permissions.includes("permissions.read");
-  return tabPermissionCodes[tab].some((permission) => permissions.includes(permission));
-}
-const emptyTranslation: Translation = { name: "", description: "", seoTitle: "", seoDescription: "" };
-
-function recordList<T>(value: T[] | { items?: T[] } | null): T[] {
-  if (Array.isArray(value)) return value;
-  return value?.items ?? [];
-}
+import { UserAccessManager } from "./admin/access";
+import { ProductManager, CategoryManager } from "./admin/catalog";
+import { NewsletterSubscriberExport, CmsPageManager, FaqManager, NewsletterCampaignManager } from "./admin/content";
+import { DashboardManager } from "./admin/dashboard";
+import { StockManager } from "./admin/stock";
+import { MediaManager, BannerManager } from "./admin/media";
+import { CustomerManager, OrderManager, CouponManager } from "./admin/sales";
+import { Product, Category, Permission, Role, TeamMember, CmsPage, FaqItem, Customer, Order, Media, Banner, Coupon, DashboardData, NewsletterRecord, NewsletterCampaign, ContactRecord, ReviewRecord, Tab, ListResource, Copy, tabByFormResource, adminRootPath, adminResourceFormPath, adminNavGroups, canAccessAdminTab, recordList, ReadOnlyRecords } from "./admin/shared";
 
 export function AdminConsole({ locale }: { locale: Locale }) {
   const pathname = usePathname();
@@ -102,6 +43,7 @@ export function AdminConsole({ locale }: { locale: Locale }) {
   const [banners, setBanners] = useState<Banner[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [navSummary, setNavSummary] = useState<DashboardData | null>(null);
   const [dashboardAccessDenied, setDashboardAccessDenied] = useState(false);
   const [newsletterRecords, setNewsletterRecords] = useState<NewsletterRecord[]>([]);
   const [newsletterCampaigns, setNewsletterCampaigns] = useState<NewsletterCampaign[]>([]);
@@ -122,7 +64,7 @@ export function AdminConsole({ locale }: { locale: Locale }) {
     setHasMore({ products: false, categories: false, roles: false, permissions: false, team: false, customers: false, orders: false, newsletter: false, contacts: false, reviews: false, pages: false });
     try {
       if (target === "dashboard") setDashboard(await request<DashboardData>("/api/v1/admin/dashboard", {}, { requiresAuth: true }));
-      if (target === "products") {
+      if (target === "products" || target === "stock") {
         const result = await request<Product[] | { items: Product[] }>("/api/v1/admin/products?page=1&size=100", {}, { requiresAuth: true });
         const items = recordList(result); setProducts(items); setHasMore((current) => ({ ...current, products: items.length === 100 }));
       }
@@ -210,6 +152,18 @@ export function AdminConsole({ locale }: { locale: Locale }) {
   useEffect(() => { if (!isRestoring && isAuthenticated) void load(tab); }, [isAuthenticated, isRestoring, load, tab]);
 
   useEffect(() => { if (formTab && formTab !== tab) setTab(formTab); }, [formTab, tab]);
+  useEffect(() => {
+    if (isRestoring || !isAuthenticated || !accountPermissions?.includes("dashboard.read")) return;
+    let current = true;
+    void request<DashboardData>("/api/v1/admin/dashboard", {}, { requiresAuth: true }).then((summary) => { if (current) setNavSummary(summary); }).catch(() => undefined);
+    return () => { current = false; };
+  }, [isRestoring, isAuthenticated, accountPermissions, request, tab]);
+  const navCounts: Partial<Record<Tab, number>> = (() => {
+    const summary = dashboard ?? navSummary;
+    if (!summary) return {};
+    const toPrepare = summary.ordersByStatus.filter((row) => row.status === "processing" || row.status === "paid_stock_review").reduce((total, row) => total + row.count, 0);
+    return { orders: toPrepare, stock: summary.lowStock?.length ?? 0, contacts: summary.pending?.contacts ?? 0, reviews: summary.pending?.reviews ?? 0 };
+  })();
 
   useEffect(() => {
     if (!isAuthenticated || !formTab || !formRecord || formRecord === "new" || formRecord === "edit" || loading) return;
@@ -260,21 +214,22 @@ export function AdminConsole({ locale }: { locale: Locale }) {
       <nav className="admin-nav" aria-label={m.adminSections}>{adminNavGroups.map((group) => {
         const visibleItems = accountPermissions === null ? [] : group.items.filter((key) => canAccessAdminTab(key, accountPermissions));
         if (!visibleItems.length) return null;
-        return <div className="admin-nav-group" key={group.label}><p className="admin-nav-heading">{m[group.label]}</p>{visibleItems.map((key) => <button type="button" key={key} aria-current={tab === key ? "page" : undefined} onClick={() => { if (isAdminFormPage) router.push(adminRootPath(pathname)); setTab(key); setError(""); setNotice(""); setSidebarOpen(false); }}><AdminNavIcon tab={key} />{m[tabMessageKey[key]]}</button>)}</div>;
+        return <div className="admin-nav-group" key={group.label}><p className="admin-nav-heading">{m[group.label]}</p>{visibleItems.map((key) => <button type="button" key={key} aria-current={tab === key ? "page" : undefined} onClick={() => { if (isAdminFormPage) router.push(adminRootPath(pathname)); setTab(key); setError(""); setNotice(""); setSidebarOpen(false); }}><AdminNavIcon tab={key} />{m[tabMessageKey[key]]}{(navCounts[key] ?? 0) > 0 && <span className="adm-pill">{navCounts[key]}</span>}</button>)}</div>;
       })}</nav>
       <div className="admin-sidebar-footer"><Link className="admin-store-link" href={`/${locale}`}>{m.viewStore}</Link><button type="button" className="admin-signout" onClick={() => void signOut()}><span aria-hidden="true">⏻</span>{m.signOut}</button></div>
     </aside>
     <section className="admin-main-column">
-      <header className="admin-topbar"><button className="admin-menu-toggle" type="button" aria-label={sidebarOpen ? m.closeAdminMenu : m.adminSections} aria-expanded={sidebarOpen} aria-controls="admin-sidebar" onClick={() => setSidebarOpen((open) => !open)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button><div><span className="admin-topbar-label">{m.admin}</span></div><Link href={`/${locale}`} className="admin-topbar-store">{m.viewStore}</Link></header>
+      <header className="admin-topbar"><button className="admin-menu-toggle" type="button" aria-label={sidebarOpen ? m.closeAdminMenu : m.adminSections} aria-expanded={sidebarOpen} aria-controls="admin-sidebar" onClick={() => setSidebarOpen((open) => !open)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button><div><span className="admin-topbar-title">{m[tabMessageKey[tab]]}</span></div><Link href={`/${locale}`} className="admin-topbar-store">{m.viewStore}</Link></header>
       <div className="admin-content">
-    {tab === "dashboard" && <div className="admin-page-heading"><p className="eyebrow">{m.admin}</p><h1>{m[tabMessageKey[tab]]}</h1><p>{m.dashboardAdminNote}</p></div>}
+    {tab === "dashboard" && <div className="admin-page-heading adm-head"><div><h1>{m.dashHello}</h1><p>{m.dashHelloNote.replace("{date}", new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(new Date()))}</p></div>{accountPermissions?.includes("catalog.manage") && <button type="button" className="button button-primary" onClick={() => router.push(adminResourceFormPath(pathname, "products", "new"))}>+ {m.quickAddProduct}</button>}</div>}
     {error && tab !== "dashboard" && <p role="alert" className="form-status">{error}</p>}{notice && <p role="status" className="form-success">{notice}</p>}
     {isAdminFormPage && <Link className="admin-form-return" href={adminRootPath(pathname)}>{m.adminBackToList}</Link>}
     {loading ? <p className="admin-loading-inline">{m.loading}</p> : <div className="admin-workspace" data-admin-tab={tab}>
-      {tab === "dashboard" && dashboard && <DashboardManager data={dashboard} locale={locale} m={m} canManageCatalog={accountPermissions?.includes("catalog.manage") === true} canViewOrders={accountPermissions?.some((permission) => permission === "orders.read" || permission === "orders.manage") === true} onCreateProduct={() => router.push(adminResourceFormPath(pathname, "products", "new"))} onNavigate={(target) => { if (isAdminFormPage) router.push(adminRootPath(pathname)); setTab(target); setError(""); setNotice(""); }} />}
+      {tab === "dashboard" && dashboard && <DashboardManager data={dashboard} locale={locale} m={m} canManageCatalog={accountPermissions?.includes("catalog.manage") === true} canViewOrders={accountPermissions?.some((permission) => permission === "orders.read" || permission === "orders.manage") === true} onCreateProduct={() => router.push(adminResourceFormPath(pathname, "products", "new"))} onOpenProduct={(id) => router.push(adminResourceFormPath(pathname, "products", id))} onNavigate={(target) => { if (isAdminFormPage) router.push(adminRootPath(pathname)); setTab(target); setError(""); setNotice(""); }} />}
       {tab === "dashboard" && !dashboard && error && <section className="admin-dashboard-state" role="alert"><h2>{m.adminDashboard}</h2><p>{error}</p>{dashboardAccessDenied && <p>{m.adminDashboardPermissionHint}</p>}<button type="button" className="admin-dashboard-retry" disabled={loading} onClick={() => void load("dashboard")}>{loading ? m.loading : m.retry}</button></section>}
       {tab === "dashboard" && !dashboard && !error && <p className="admin-loading-inline" role="status">{m.loading}</p>}
       {tab === "products" && <ProductManager locale={locale} products={products} categories={categories} canManageImages={accountPermissions?.includes("catalog.manage") === true && accountPermissions.includes("media.read")} canUploadMedia={accountPermissions?.includes("media.manage") === true} showForm={isAdminFormPage} formRecord={formRecord} busy={busy} m={m} submit={submit} hasMore={hasMore} loadingMore={loadingMore} loadMore={loadMore} />}
+      {tab === "stock" && <StockManager locale={locale} products={products} m={m} onUpdated={(updated) => setProducts((items) => items.map((item) => item.id === updated.id ? { ...item, stockQuantity: updated.stockQuantity } : item))} onOpenProduct={(id) => router.push(adminResourceFormPath(pathname, "products", id))} />}
       {tab === "categories" && <CategoryManager locale={locale} categories={categories} canUploadMedia={accountPermissions?.includes("media.manage") === true} busy={busy} m={m} submit={submit} hasMore={hasMore} loadingMore={loadingMore} loadMore={loadMore} />}
     {tab === "users" && <UserAccessManager locale={locale} initialView={formSegments?.[1] === "roles" ? "roles" : formSegments?.[1] === "permissions" ? "permissions" : "members"} formRecord={formRecord} teamMembers={teamMembers} roles={roles} permissions={permissions} canAssignRoles={accountPermissions?.includes("users.assign_roles") === true} canReadRoles={accountPermissions?.includes("roles.read") === true} canManageRoles={accountPermissions?.includes("roles.manage") === true} canReadPermissions={accountPermissions?.includes("permissions.read") === true} canManagePermissions={accountPermissions?.includes("permissions.manage") === true} busy={busy} m={m} submit={submit} hasMore={hasMore} loadingMore={loadingMore} loadMore={loadMore} />}
       {tab === "pages" && <CmsPageManager locale={locale} pages={pages} busy={busy} m={m} submit={submit} listProps={{ hasMore, loadingMore, loadMore, m }} />}
@@ -293,10 +248,12 @@ export function AdminConsole({ locale }: { locale: Locale }) {
   </main>;
 }
 
-const tabMessageKey: Record<Tab, keyof Copy> = { dashboard: "adminDashboard", products: "adminProducts", categories: "adminCategories", roles: "adminRoles", permissions: "adminPermissions", users: "teamSectionLabel", pages: "adminContentPages", faqs: "adminFaqs", customers: "adminCustomers", orders: "adminOrders", media: "adminMedia", banners: "adminBanners", coupons: "adminCoupons", newsletter: "adminNewsletter", contacts: "adminContacts", reviews: "adminReviews" };
-function AdminNavIcon({ tab }: { tab: Tab }) {
+export const tabMessageKey: Record<Tab, keyof Copy> = { dashboard: "adminDashboard", stock: "adminStock", products: "adminProducts", categories: "adminCategories", roles: "adminRoles", permissions: "adminPermissions", users: "teamSectionLabel", pages: "adminContentPages", faqs: "adminFaqs", customers: "adminCustomers", orders: "adminOrders", media: "adminMedia", banners: "adminBanners", coupons: "adminCoupons", newsletter: "adminNewsletter", contacts: "adminContacts", reviews: "adminReviews" };
+
+export function AdminNavIcon({ tab }: { tab: Tab }) {
   const shared = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   const icon: Record<Tab, ReactNode> = {
+    stock: <><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></>,
     dashboard: <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="4" rx="1"/><rect x="14" y="10" width="7" height="11" rx="1"/><rect x="3" y="13" width="7" height="8" rx="1"/></>,
     products: <><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4.5 7.5 7.5 4 7.5-4M12 12v9"/></>,
     categories: <><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></>,
@@ -315,648 +272,4 @@ function AdminNavIcon({ tab }: { tab: Tab }) {
     reviews: <><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></>,
   };
   return <svg className="admin-nav-icon" viewBox="0 0 24 24" aria-hidden="true" {...shared}>{icon[tab]}</svg>;
-}
-
-function DashboardManager({ data, locale, m, onNavigate, onCreateProduct, canManageCatalog, canViewOrders }: { data: DashboardData; locale: Locale; m: Copy; onNavigate: (tab: Tab) => void; onCreateProduct: () => void; canManageCatalog: boolean; canViewOrders: boolean }) {
-  const format = (minor: number, currency: string) => { const formatter = new Intl.NumberFormat(locale, { style: "currency", currency }); const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2; return formatter.format(minor / (10 ** digits)); };
-  const orderCount = data.ordersByStatus.reduce((total, row) => total + row.count, 0);
-  return <section className="admin-section admin-dashboard">
-    <section className="admin-quick-actions" aria-labelledby="admin-quick-actions-title">
-      <h2 id="admin-quick-actions-title">{m.adminQuickActions}</h2>
-      <div>
-        {canManageCatalog && <button type="button" onClick={onCreateProduct}>{m.quickAddProduct}</button>}
-        {canViewOrders && <button type="button" onClick={() => onNavigate("orders")}>{m.quickViewOrders}</button>}
-      </div>
-    </section>
-    <div className="admin-metric-grid"><article className="admin-metric-card"><span>{m.orderCount}</span><strong>{orderCount}</strong></article><article className="admin-metric-card"><span>{m.customerCount}</span><strong>{data.customerCount}</strong></article><article className="admin-metric-card"><span>{m.activeProductsCount}</span><strong>{data.activeProductCount}</strong></article></div>
-    <div className="admin-dashboard-table-grid"><AdminTable headers={[m.orderStatus, m.orderCount]} emptyLabel={m.noAdminRecords} rows={data.ordersByStatus.map((row) => ({ id: row.status, label: row.status, cells: [row.count] }))} />
-    <AdminTable headers={[m.salesByCurrency, m.orderCount]} emptyLabel={m.noAdminRecords} rows={data.salesByCurrency.map((row) => ({ id: row.currency, label: row.currency, cells: [format(row.totalMinor, row.currency), row.orderCount] }))} />
-    <AdminTable headers={[m.bestSellingProducts, m.quantitySold]} emptyLabel={m.noAdminRecords} rows={data.bestSellers.map((row) => ({ id: row.productId ?? row.productName, label: row.productName, cells: [row.quantitySold] }))} /></div>
-  </section>;
-}
-
-function ReadOnlyRecords({ title, note, headers, empty, rows, loadMoreProps, resource, action }: { title: string; note: string; headers: string[]; empty: string; rows: { id: string; label: string; cells: React.ReactNode[] }[]; loadMoreProps: Pick<ManagerProps, "hasMore" | "loadingMore" | "loadMore" | "m">; resource: ListResource; action?: React.ReactNode }) {
-  return <section className="admin-section"><header className="admin-section-heading"><div><h2>{title}</h2><p>{note}</p></div>{action}</header><AdminTable headers={headers} emptyLabel={empty} rows={rows} /><LoadMoreButton resource={resource} props={loadMoreProps} /></section>;
-}
-
-function NewsletterSubscriberExport({ locale, m }: { locale: Locale; m: Copy }) {
-  const { request } = useSession();
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("");
-
-  async function exportSubscribers() {
-    if (busy) return;
-    setBusy(true);
-    setStatus("");
-    try {
-      const records: NewsletterRecord[] = [];
-      for (let page = 1; ; page += 1) {
-        const result = await request<NewsletterRecord[] | { items?: NewsletterRecord[] }>(`/api/v1/admin/newsletter/subscribers?page=${page}&size=100`, {}, { requiresAuth: true });
-        const items = recordList(result);
-        records.push(...items);
-        if (items.length < 100) break;
-      }
-
-      const active = records.filter((record) => Boolean(record.consentAt) && record.unsubscribedAt === null);
-      if (active.length === 0) {
-        setStatus(m.newsletterExportEmpty);
-        return;
-      }
-
-      const csvCell = (value: string) => {
-        const safeValue = /^[=+\-@]/.test(value) ? `'${value}` : value;
-        return `"${safeValue.replace(/"/g, '""')}"`;
-      };
-      const lines = [
-        ["email", "language", "consent_recorded_at", "email_confirmed_at"].map(csvCell).join(","),
-        ...active.map((record) => [record.email, record.locale, record.consentAt, record.confirmedAt ?? ""].map(csvCell).join(",")),
-      ];
-      const blob = new Blob([`\uFEFF${lines.join("\r\n")}`], { type: "text/csv;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `newsletter-subscribers-${new Date().toISOString().slice(0, 10)}.csv`;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setStatus(m.newsletterExportComplete.replace("{count}", String(active.length)));
-    } catch (reason) {
-      setStatus(reason instanceof Error ? reason.message : m.requestFailed);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return <div className="newsletter-export-control"><button className="text-button" type="button" onClick={() => void exportSubscribers()} disabled={busy}>{busy ? m.loading : m.newsletterExportSubscribers}</button><p>{m.newsletterExportNote}</p>{status && <span role="status">{status}</span>}</div>;
-}
-type ManagerProps = { locale: Locale; busy: boolean; m: Copy; submit: (path: string, method: "POST" | "PUT", payload: unknown, success: string, after?: () => void) => Promise<void>; hasMore: Record<ListResource, boolean>; loadingMore: ListResource | null; loadMore: (resource: ListResource) => Promise<void> };
-
-function LoadMoreButton({ resource, props }: { resource: ListResource; props: Pick<ManagerProps, "hasMore" | "loadingMore" | "loadMore" | "m"> }) {
-  if (!props.hasMore[resource]) return null;
-  return <button className="text-button load-more" type="button" disabled={props.loadingMore !== null} onClick={() => void props.loadMore(resource)}>{props.loadingMore === resource ? props.m.loading : props.m.loadMore}</button>;
-}
-
-type AdminTableRow = { id: string; label: string; visualLabel?: ReactNode; cells: ReactNode[]; selected?: boolean; onSelect?: () => void };
-function revealAdminForm() {
-  requestAnimationFrame(() => {
-    const form = document.querySelector<HTMLElement>(".admin-section > .admin-form");
-    if (!form) return;
-    form.scrollIntoView({ behavior: "smooth", block: "start" });
-    form.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)")?.focus({ preventScroll: true });
-  });
-}
-
-function AdminTable({ headers, rows, emptyLabel, formResource }: { headers: string[]; rows: AdminTableRow[]; emptyLabel: string; formResource?: string }) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const locale = pathname.split("/")[1] === "fr" ? "fr" : "en";
-  const m = getMessages(locale);
-  const [search, setSearch] = useState("");
-  const actionColumn = headers.at(-1) === m.edit;
-  const filteredRows = rows.filter((row) => `${row.label} ${row.cells.filter((cell) => typeof cell === "string" || typeof cell === "number").join(" ")}`.toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale)));
-  const columns = actionColumn ? headers : rows.some((row) => row.onSelect) ? [...headers, m.edit] : headers;
-  return <div className="admin-table-card"><div className="admin-table-toolbar"><form className="admin-table-search-form" role="search" onSubmit={(event) => event.preventDefault()}><label className="admin-table-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 5 5"/></svg><input aria-label={m.adminSearch} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={m.adminSearch} /></label>{search && <button type="button" className="admin-search-clear" onClick={() => setSearch("")}>{m.cancel}</button>}</form><span className="admin-table-count">{filteredRows.length} {m.adminRecordsCount}</span></div><div className="admin-table-scroll"><table className="admin-table"><caption className="visually-hidden">{headers.join(" · ")}</caption><thead><tr>{columns.map((header) => <th scope="col" key={header}>{header}</th>)}</tr></thead><tbody>{filteredRows.length ? filteredRows.map((row) => <tr key={row.id} data-admin-record-id={row.id} aria-selected={row.selected || undefined}><th scope="row">{row.visualLabel ? <span className="admin-table-visual-label">{row.visualLabel}<span>{row.label}</span></span> : row.label}</th>{row.cells.slice(0, actionColumn && row.onSelect ? -1 : row.cells.length).map((cell, index) => <td key={`${row.id}-${index}`}>{cell}</td>)}{(actionColumn || columns.length > headers.length) && <td className="admin-table-action-cell">{row.onSelect && <button type="button" className="admin-table-action" onClick={(event) => { row.onSelect?.(); const workspace = event.currentTarget.closest<HTMLElement>(".admin-workspace"); const target = formResource ? adminResourceFormPath(pathname, formResource, row.id) : actionColumn && workspace?.dataset.adminTab ? adminFormPath(pathname, workspace.dataset.adminTab as Tab, row.id) : null; if (target) router.push(target); else revealAdminForm(); }}>{m.edit}</button>}</td>}</tr>) : <tr><td className="admin-table-empty" colSpan={columns.length}>{emptyLabel}</td></tr>}</tbody></table></div></div>;
-}
-
-function AdminCreateAction({ m, label = m.create, formResource }: { m: Copy; label?: string; formResource?: string }) {
-  const pathname = usePathname();
-  const router = useRouter();
-  return <button type="button" className="admin-section-create" onClick={() => {
-    document.querySelector<HTMLButtonElement>(".admin-section > .admin-form .admin-form-actions .text-button, .admin-section > .admin-form .inline-actions .text-button")?.click();
-    const section = document.activeElement?.closest?.(".admin-section") as HTMLElement | null;
-    const tab = document.querySelector<HTMLElement>(".admin-workspace")?.dataset.adminTab as Tab | undefined;
-    const resource = section?.dataset.adminFormResource;
-    const target = formResource ? adminResourceFormPath(pathname, formResource, "new") : resource ? adminResourceFormPath(pathname, resource, "new") : tab ? adminFormPath(pathname, tab, "new") : null;
-    if (target) router.push(target);
-  }}>{label}</button>;
-}
-
-function AdminSectionHeader({ title, note, m, canCreate = true, createLabel, formResource }: { title: string; note: string; m: Copy; canCreate?: boolean; createLabel?: string; formResource?: string }) {
-  return <header className="admin-section-heading"><div><h2>{title}</h2><p>{note}</p></div>{canCreate && <AdminCreateAction m={m} label={createLabel} formResource={formResource} />}</header>;
-}
-
-function ProductManager({ locale, products, categories, canManageImages, canUploadMedia, showForm, formRecord, busy, m, submit, ...listProps }: ManagerProps & { products: Product[]; categories: Category[]; canManageImages: boolean; canUploadMedia: boolean; showForm: boolean; formRecord: string | null }) {
-  const { request } = useSession();
-  const [id, setId] = useState("");
-  const [loadedProduct, setLoadedProduct] = useState<Product | null>(null);
-  const [recordLoading, setRecordLoading] = useState(false);
-  const [recordError, setRecordError] = useState("");
-  const [slug, setSlug] = useState(""); const [active, setActive] = useState(true); const [featured, setFeatured] = useState(false); const [categoryIds, setCategoryIds] = useState<string[]>([]);
-  const [brand, setBrand] = useState(""); const [barcode, setBarcode] = useState(""); const [packageQuantity, setPackageQuantity] = useState(""); const [priceMinor, setPriceMinor] = useState(""); const [promotionPriceMinor, setPromotionPriceMinor] = useState(""); const [stockQuantity, setStockQuantity] = useState("0");
-  const [media, setMedia] = useState<Media[]>([]); const [imagePath, setImagePath] = useState(""); const [initialImagePath, setInitialImagePath] = useState("");
-  const [en, setEn] = useState<Translation>(emptyTranslation); const [fr, setFr] = useState<Translation>(emptyTranslation); const [includeFr, setIncludeFr] = useState(false);
-  const managedProducts = loadedProduct && !products.some((product) => product.id === loadedProduct.id) ? [...products, loadedProduct] : products;
-  function formatPrice(amountMinor: number, currency: string) { const formatter = new Intl.NumberFormat(locale, { style: "currency", currency }); const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2; return formatter.format(amountMinor / (10 ** digits)); }
-  useEffect(() => { if (!canManageImages) return; let current = true; void request<Media[] | { items: Media[] }>("/api/v1/admin/media", {}, { requiresAuth: true }).then((result) => { if (current) setMedia(recordList(result)); }).catch(() => { if (current) setMedia([]); }); return () => { current = false; }; }, [canManageImages, request]);
-  function choose(value: string) { setId(value); const item = managedProducts.find((product) => product.id === value); setSlug(item?.slug ?? ""); setBrand(item?.brand ?? ""); setBarcode(item?.barcode ?? ""); setPackageQuantity(item?.packageQuantity ?? ""); setPriceMinor(item?.price ? String(item.price.amountMinor) : ""); setPromotionPriceMinor(item?.promotionPrice ? String(item.promotionPrice.amountMinor) : ""); setStockQuantity(String(item?.stockQuantity ?? 0)); setActive(item?.active ?? true); setFeatured(item?.featured ?? false); setCategoryIds(item?.categories.map((c) => c.id) ?? []); setImagePath(item?.managedImagePath ?? ""); setInitialImagePath(item?.managedImagePath ?? ""); setEn(item?.translations.en ?? emptyTranslation); setFr(item?.translations.fr ?? emptyTranslation); setIncludeFr(Boolean(item?.translations.fr)); }
-  useEffect(() => {
-    if (!showForm || !formRecord) return;
-    if (formRecord === "new") { choose(""); setRecordError(""); setRecordLoading(false); return; }
-    const listedProduct = products.find((product) => product.id === formRecord) ?? (loadedProduct?.id === formRecord ? loadedProduct : undefined);
-    if (listedProduct) {
-      choose(formRecord);
-      setRecordError("");
-      return;
-    }
-
-    let current = true;
-    setRecordLoading(true);
-    setRecordError("");
-    void request<Product>(`/api/v1/admin/products/${encodeURIComponent(formRecord)}`, {}, { requiresAuth: true })
-      .then((product) => {
-        if (!current) return;
-      setLoadedProduct(product);
-      })
-      .catch((reason) => {
-        if (current) setRecordError(reason instanceof Error ? reason.message : m.requestFailed);
-      })
-      .finally(() => { if (current) setRecordLoading(false); });
-    return () => { current = false; };
-  }, [showForm, formRecord, products, loadedProduct, request, m.requestFailed]);
-  function save(event: FormEvent) { event.preventDefault(); const translations: Record<string, Translation> = { en: en.name ? en : { ...en, name: "" } }; if (includeFr) translations.fr = fr; const generatedSlug = slug || `${(en.name || fr.name || "product").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}-${crypto.randomUUID().slice(0, 8)}`; const data = { slug: generatedSlug, brand: brand.trim() || null, barcode: barcode.trim() || null, packageQuantity: packageQuantity.trim() || null, priceMinor: priceMinor === "" ? null : Number(priceMinor), promotionPriceMinor: promotionPriceMinor === "" ? null : Number(promotionPriceMinor), stockQuantity: Number(stockQuantity), active, featured, categoryIds, translations, imagePath: imagePath || null, removeImage: Boolean(id && initialImagePath && !imagePath) }; void submit(id ? `/api/v1/admin/products/${encodeURIComponent(id)}` : "/api/v1/admin/products", id ? "PUT" : "POST", data, m.adminSaved, () => choose("")); }
-  function renderCategory(category: Category) { return <label className="checkbox-field" key={category.id}><input type="checkbox" checked={categoryIds.includes(category.id)} onChange={(event) => setCategoryIds(event.target.checked ? [...categoryIds, category.id] : categoryIds.filter((value) => value !== category.id))} /><span>{category.translations[locale]?.name ?? category.translations.en?.name ?? category.slug}</span></label>; }
-  return <section className="admin-section" data-admin-form-resource="products"><AdminSectionHeader title={m.adminProducts} note={m.productAdminNote} m={m} canCreate={!showForm} formResource="products" />
-    {!showForm && <><AdminTable formResource="products" headers={[m.product, m.adminCategories, m.adminInventory, m.adminPrice, m.adminStatus, m.edit]} emptyLabel={m.noAdminRecords} rows={products.map((item) => { const names = item.translations[locale]?.name ?? item.translations.en?.name ?? item.slug; const stock = item.stockQuantity ?? 0; const cover = item.coverImagePath ? resolveProductImage(item.coverImagePath) : null; return { id: item.id, label: names, visualLabel: <span className="admin-product-thumb">{cover ? <img src={cover} alt="" loading="lazy" /> : <span aria-hidden="true">—</span>}</span>, cells: [item.categories.map((category) => { const record = categories.find((candidate) => candidate.id === category.id); return record?.translations[locale]?.name ?? record?.translations.en?.name ?? category.slug; }).join(", ") || "—", stock, item.price ? formatPrice(item.promotionPrice?.amountMinor ?? item.price.amountMinor, "XOF") : "—", item.active ? m.active : m.inactive, m.edit], selected: id === item.id, onSelect: () => choose(item.id) }; })} /><LoadMoreButton resource="products" props={{ ...listProps, m }} /></>}
-    {(!showForm || (formRecord === "new" || id)) && <form className="admin-form admin-form-complex" onSubmit={save}><AdminFormTitle title={id ? m.editProduct : m.createProduct} m={m} />
-      <fieldset className="admin-form-group product-form-section"><legend>{m.productDetailsSection}</legend>
-        <TranslationFields locale="en" value={en} set={setEn} m={m} required includeSeo={false} />
-        <label className="checkbox-field"><input type="checkbox" checked={includeFr} onChange={(e) => setIncludeFr(e.target.checked)} /><span>{m.addFrenchTranslation}</span></label>
-        {includeFr && <TranslationFields locale="fr" value={fr} set={setFr} m={m} required includeSeo={false} />}
-        <div className="admin-checkboxes"><Toggle label={m.active} checked={active} set={setActive} /></div>
-      </fieldset>
-      <fieldset className="admin-form-group product-form-section"><legend>{m.productPriceStockSection}</legend>
-        <div className="form-grid"><label className="field-label"><span>{m.productPriceXof}</span><input required type="number" min="0" step="1" value={priceMinor} onChange={(event) => setPriceMinor(event.target.value)} /></label><label className="field-label"><span>{m.productPromotionPriceXof}</span><input type="number" min="0" step="1" value={promotionPriceMinor} onChange={(event) => setPromotionPriceMinor(event.target.value)} /><small className="form-hint">{m.productPromotionPriceHint}</small></label><label className="field-label"><span>{m.stockQuantity}</span><input required type="number" min="0" step="1" value={stockQuantity} onChange={(event) => setStockQuantity(event.target.value)} /></label></div>
-      </fieldset>
-      <fieldset className="admin-form-group product-form-section"><legend>{m.adminCategories}</legend><div className="admin-category-groups">{categories.filter((category) => category.active && category.parentId === null).map((department) => {
-        const departmentName = department.translations[locale]?.name ?? department.translations.en?.name ?? department.slug;
-        const children = categories.filter((category) => category.active && category.parentId === department.id);
-        return <section className="admin-category-group" key={department.id}><h4>{departmentName}</h4>{renderCategory(department)}{children.length > 0 && <div>{children.map(renderCategory)}</div>}</section>;
-      })}{categories.filter((category) => category.active && category.parentId !== null && !categories.some((parent) => parent.id === category.parentId)).map((category) => <section className="admin-category-group" key={category.id}><h4>{category.translations[locale]?.name ?? category.translations.en?.name ?? category.slug}</h4>{categories.filter((child) => child.active && child.parentId === category.id).map(renderCategory)}</section>)}</div></fieldset>
-      {canManageImages && <fieldset className="admin-form-group product-form-section"><legend>{m.coverImage}</legend><AdminMediaPicker label={m.coverImage} media={media} value={imagePath} onChange={setImagePath} onUploaded={(uploaded) => setMedia((items) => [uploaded, ...items.filter((item) => item.path !== uploaded.path)])} canUpload={canUploadMedia} m={m} allowNone /></fieldset>}
-      <details className="admin-form-group product-form-section"><summary>{m.productMoreSettings}</summary><div className="product-secondary-fields"><div className="form-grid"><label className="field-label"><span>{m.productBrand}</span><input maxLength={180} value={brand} onChange={(event) => setBrand(event.target.value)} /></label><label className="field-label"><span>{m.productBarcode}</span><input maxLength={120} value={barcode} onChange={(event) => setBarcode(event.target.value)} /></label><label className="field-label"><span>{m.productPackageQuantity}</span><input maxLength={80} value={packageQuantity} onChange={(event) => setPackageQuantity(event.target.value)} /></label></div><label className="field-label"><span>{m.featured}</span><input type="checkbox" checked={featured} onChange={(event) => setFeatured(event.target.checked)} /></label><label className="field-label"><span>Slug</span><input maxLength={180} value={slug} onChange={(event) => setSlug(event.target.value)} /></label></div></details>
-      <details className="admin-form-group product-form-section"><summary>{m.productSeoSettings}</summary><TranslationFields locale="en" value={en} set={setEn} m={m} includeSeoOnly />{includeFr && <TranslationFields locale="fr" value={fr} set={setFr} m={m} includeSeoOnly />}</details>
-      <FormActions busy={busy} m={m} reset={() => choose("")} editing={Boolean(id)} />
-    </form>}
-    {showForm && recordLoading && <p className="admin-loading-inline" role="status">{m.loading}</p>}
-    {showForm && recordError && <p className="form-status" role="alert">{recordError}</p>}
-    {showForm && id && canManageImages && <details className="admin-product-images-disclosure" open><summary>{m.productImages}</summary><p>{m.productImageGalleryHint}</p><ProductImageManager key={id} productId={id} locale={locale} canUploadMedia={canUploadMedia} m={m} /></details>}
-  </section>;
-}
-
-function ProductImageManager({ productId, locale, canUploadMedia, m }: { productId: string; locale: Locale; canUploadMedia: boolean; m: Copy }) {
-  const { request } = useSession();
-  const [images, setImages] = useState<ProductImageRecord[]>([]);
-  const [media, setMedia] = useState<Media[]>([]);
-  const [selectedId, setSelectedId] = useState("");
-  const [path, setPath] = useState("");
-  const [position, setPosition] = useState("0");
-  const [cover, setCover] = useState(false);
-  const [altEn, setAltEn] = useState("");
-  const [altFr, setAltFr] = useState("");
-  const [includeFr, setIncludeFr] = useState(false);
-  const [attribution, setAttribution] = useState("");
-  const [sourceUrl, setSourceUrl] = useState("");
-  const [license, setLicense] = useState("");
-  const [licenseUrl, setLicenseUrl] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
-
-  const refresh = useCallback(async () => {
-    const [imageResult, mediaResult] = await Promise.all([
-      request<ProductImageRecord[] | { items: ProductImageRecord[] }>(`/api/v1/admin/products/${encodeURIComponent(productId)}/images`, {}, { requiresAuth: true }),
-      request<Media[] | { items: Media[] }>("/api/v1/admin/media", {}, { requiresAuth: true }),
-    ]);
-    const nextImages = recordList(imageResult);
-    setImages(nextImages);
-    setMedia(recordList(mediaResult));
-    return nextImages;
-  }, [productId, request]);
-
-  useEffect(() => { void refresh().then((records) => setPosition(String(records.length))).catch((reason) => setError(reason instanceof Error ? reason.message : m.requestFailed)); }, [m.requestFailed, refresh]);
-
-  function choose(imageId: string) {
-    setSelectedId(imageId);
-    const image = images.find((item) => item.id === imageId);
-    setPath(image?.path ?? "");
-    setPosition(String(image?.position ?? images.length));
-    setCover(image?.cover ?? images.length === 0);
-    setAltEn(image?.translations.en?.altText ?? "");
-    setAltFr(image?.translations.fr?.altText ?? "");
-    setIncludeFr(Boolean(image?.translations.fr));
-    setAttribution(image?.sourceAttribution ?? "");
-    setSourceUrl(image?.sourceUrl ?? "");
-    setLicense(image?.license ?? "");
-    setLicenseUrl(image?.licenseUrl ?? "");
-    setError("");
-    setNotice("");
-  }
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const translations: Record<string, { altText: string }> = { en: { altText: altEn } };
-    if (includeFr) translations.fr = { altText: altFr };
-    const payload = { path, position: Number(position), cover, sourceAttribution: attribution || null, sourceUrl: sourceUrl || null, license: license || null, licenseUrl: licenseUrl || null, translations };
-    setBusy(true); setError(""); setNotice("");
-    try {
-      await request<ProductImageRecord>(selectedId ? `/api/v1/admin/product-images/${encodeURIComponent(selectedId)}` : `/api/v1/admin/products/${encodeURIComponent(productId)}/images`, { method: selectedId ? "PUT" : "POST", body: JSON.stringify(payload) }, { requiresAuth: true });
-      const refreshedImages = await refresh();
-      setSelectedId(""); setPath(""); setPosition(String(refreshedImages.length)); setCover(refreshedImages.length === 0); setAltEn(""); setAltFr(""); setIncludeFr(false); setAttribution(""); setSourceUrl(""); setLicense(""); setLicenseUrl(""); setNotice(m.adminSaved);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : m.requestFailed); }
-    finally { setBusy(false); }
-  }
-
-  async function remove() {
-    if (!selectedId) return;
-    setBusy(true); setError(""); setNotice("");
-    try { await request<void>(`/api/v1/admin/product-images/${encodeURIComponent(selectedId)}`, { method: "DELETE" }, { requiresAuth: true }); await refresh(); choose(""); setNotice(m.adminSaved); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : m.requestFailed); }
-    finally { setBusy(false); }
-  }
-
-  return <section className="admin-card admin-product-images"><header><div><h3>{m.productImages}</h3><p>{m.productImagesNote}</p></div></header>
-    {error && <p role="alert" className="form-status">{error}</p>}{notice && <p role="status" className="form-success">{notice}</p>}
-    <div className="admin-record-list">{images.map((image) => <article className="admin-record" key={image.id}><img src={`${apiBase}${image.path}`} alt={image.translations[locale]?.altText ?? image.translations.en?.altText ?? ""} width="76" height="76" loading="lazy" /><strong>{image.translations[locale]?.altText ?? image.translations.en?.altText}</strong><span>{image.cover ? m.coverImage : `${m.position}: ${image.position}`}</span><button type="button" className="admin-table-action" aria-pressed={selectedId === image.id} onClick={() => choose(image.id)}>{m.edit}</button></article>)}</div>
-    <form className="admin-form" onSubmit={(event) => void save(event)}><h4>{selectedId ? m.editProductImage : m.addProductImage}</h4>
-      <AdminMediaPicker label={m.productImageFile} media={media} value={path} onChange={setPath} onUploaded={(item) => setMedia((items) => [item, ...items.filter((row) => row.path !== item.path)])} canUpload={canUploadMedia} m={m} />
-      <Toggle label={m.coverImage} checked={cover} set={setCover} />
-      <label className="field-label"><span>{m.altTextEnglish}</span><input required maxLength={250} value={altEn} onChange={(event) => setAltEn(event.target.value)} /></label>
-      <Toggle label={m.addFrenchTranslation} checked={includeFr} set={setIncludeFr} />{includeFr && <label className="field-label"><span>{m.altTextFrench}</span><input required maxLength={250} value={altFr} onChange={(event) => setAltFr(event.target.value)} /></label>}
-      <details className="admin-form-group product-form-section"><summary>{m.imageAdvancedSettings}</summary><div className="product-secondary-fields"><label className="field-label"><span>{m.position}</span><input required type="number" min="0" step="1" value={position} onChange={(event) => setPosition(event.target.value)} /></label><label className="field-label"><span>{m.imageAttribution}</span><input maxLength={255} value={attribution} onChange={(event) => setAttribution(event.target.value)} /></label><label className="field-label"><span>{m.imageSourceUrl}</span><input type="url" maxLength={500} value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} /></label><label className="field-label"><span>{m.imageLicense}</span><input maxLength={80} value={license} onChange={(event) => setLicense(event.target.value)} /></label><label className="field-label"><span>{m.imageLicenseUrl}</span><input type="url" maxLength={500} value={licenseUrl} onChange={(event) => setLicenseUrl(event.target.value)} /></label></div></details>
-      <FormActions busy={busy} m={m} reset={() => choose("")} editing={Boolean(selectedId)} />{selectedId && <button type="button" className="text-button" disabled={busy} onClick={() => void remove()}>{m.delete}</button>}
-    </form>
-  </section>;
-}
-
-function CategoryManager({ locale, categories, canUploadMedia, busy, m, submit, ...listProps }: ManagerProps & { categories: Category[]; canUploadMedia: boolean }) {
-  const { request } = useSession();
-  const [id, setId] = useState("");
-  const [media, setMedia] = useState<Media[]>([]);
-  const [slug, setSlug] = useState(""); const [imagePath, setImagePath] = useState(""); const [parentId, setParentId] = useState(""); const [active, setActive] = useState(true); const [en, setEn] = useState<Translation>(emptyTranslation); const [fr, setFr] = useState<Translation>(emptyTranslation); const [includeFr, setIncludeFr] = useState(false);
-  useEffect(() => { let current = true; void request<Media[] | { items: Media[] }>("/api/v1/admin/media", {}, { requiresAuth: true }).then((result) => { if (current) setMedia(recordList(result)); }).catch(() => { if (current) setMedia([]); }); return () => { current = false; }; }, [request]);
-  function choose(value: string) { setId(value); const row = categories.find((category) => category.id === value); setSlug(row?.slug ?? ""); setImagePath(row?.imagePath ?? ""); setParentId(row?.parentId ?? ""); setActive(row?.active ?? true); setEn(row?.translations.en ?? emptyTranslation); setFr(row?.translations.fr ?? emptyTranslation); setIncludeFr(Boolean(row?.translations.fr)); }
-  function save(event: FormEvent) { event.preventDefault(); const translations: Record<string, Translation> = { en }; if (includeFr) translations.fr = fr; const data = { slug, imagePath: imagePath || null, active, parentId: parentId || null, translations }; void submit(id ? `/api/v1/admin/categories/${encodeURIComponent(id)}` : "/api/v1/admin/categories", id ? "PUT" : "POST", data, m.adminSaved, () => choose("")); }
-  return <section className="admin-section"><AdminSectionHeader title={m.adminCategories} note={m.categoryAdminNote} m={m} />
-    <AdminTable headers={[m.adminCategories, m.adminStatus, m.edit]} emptyLabel={m.noAdminRecords} rows={categories.map((row) => { const image = row.imagePath ? resolveProductImage(row.imagePath) : null; return { id: row.id, label: row.translations[locale]?.name ?? row.translations.en?.name ?? row.slug, visualLabel: <span className="admin-product-thumb">{image ? <img src={image} alt="" loading="lazy" /> : <span aria-hidden="true">—</span>}</span>, cells: [row.active ? m.active : m.inactive, m.edit], selected: id === row.id, onSelect: () => choose(row.id) }; })} /><LoadMoreButton resource="categories" props={{ ...listProps, m }} />
-    <form className="admin-form" onSubmit={save}><h3>{id ? m.editCategory : m.createCategory}</h3><label className="field-label"><span>{m.slug}</span><input required maxLength={180} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={slug} onChange={(e) => setSlug(e.target.value)} /></label>
-      <AdminMediaPicker label={m.categoryImage} media={media} value={imagePath} onChange={setImagePath} onUploaded={(item) => setMedia((items) => [item, ...items.filter((row) => row.path !== item.path)])} canUpload={canUploadMedia} m={m} allowNone noneLabel={m.noCategoryImage} />
-      <small className="form-hint">{m.categoryImageHint}</small>
-      <label className="field-label"><span>{m.parentCategory}</span><select value={parentId} onChange={(e) => setParentId(e.target.value)}><option value="">{m.noParent}</option>{categories.filter((row) => row.id !== id).map((row) => <option value={row.id} key={row.id}>{row.translations[locale]?.name ?? row.translations.en?.name ?? row.slug}</option>)}</select></label>
-      <Toggle label={m.active} checked={active} set={setActive} /><TranslationFields locale="en" value={en} set={setEn} m={m} required />
-      <label className="checkbox-field"><input type="checkbox" checked={includeFr} onChange={(e) => setIncludeFr(e.target.checked)} /><span>{m.addFrenchTranslation}</span></label>{includeFr && <TranslationFields locale="fr" value={fr} set={setFr} m={m} required />}
-      <FormActions busy={busy} m={m} reset={() => choose("")} editing={Boolean(id)} />
-    </form>
-  </section>;
-}
-
-function RoleManager({ roles, permissions, canManage, busy, m, submit, ...listProps }: ManagerProps & { roles: Role[]; permissions: Permission[]; canManage: boolean }) {
-  const [id, setId] = useState(""); const [name, setName] = useState(""); const [active, setActive] = useState(true); const [permissionIds, setPermissionIds] = useState<string[]>([]);
-  function choose(value: string) { setId(value); const row = roles.find((item) => item.id === value); setName(row?.name ?? ""); setActive(row?.active ?? true); setPermissionIds(row?.permissions.map((permission) => permission.id) ?? []); }
-  function save(event: FormEvent) { event.preventDefault(); const normalizedName = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "role"; const data = id ? { name, active, permissionIds } : { code: `custom-${normalizedName}-${crypto.randomUUID().slice(0, 8)}`, name, permissionIds }; void submit(id ? `/api/v1/admin/roles/${encodeURIComponent(id)}` : "/api/v1/admin/roles", id ? "PUT" : "POST", data, m.adminSaved, () => choose("")); }
-  return <section className="admin-section"><AdminSectionHeader title={m.adminRoles} note={m.roleAdminNote} m={m} canCreate={canManage} formResource="roles" /><AdminTable formResource="roles" headers={[m.roleName, m.adminStatus, ...(canManage ? [m.edit] : [])]} emptyLabel={m.noAdminRecords} rows={roles.map((row) => ({ id: row.id, label: row.name, cells: [row.active ? m.active : m.inactive, ...(canManage ? [m.edit] : [])], selected: canManage && id === row.id, onSelect: canManage ? () => choose(row.id) : undefined }))} /><LoadMoreButton resource="roles" props={{ ...listProps, m }} />
-    {canManage && <form className="admin-form admin-form-complex" onSubmit={save}><AdminFormTitle title={id ? m.editRole : m.createRole} m={m} /><label className="field-label"><span>{m.roleName}</span><input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></label>{id && <Toggle label={m.active} checked={active} set={setActive} />}
-      <fieldset className="permission-picker"><legend>{m.choosePermissions}</legend>{permissions.filter((permission) => permission.active).map((permission) => <label className="checkbox-field" key={permission.id}><input type="checkbox" checked={permissionIds.includes(permission.id)} onChange={(e) => setPermissionIds(e.target.checked ? [...permissionIds, permission.id] : permissionIds.filter((value) => value !== permission.id))} /><span>{permission.label}</span></label>)}{permissions.length === 0 && <p>{m.noPermissions}</p>}</fieldset>
-      <FormActions busy={busy} m={m} reset={() => choose("")} editing={Boolean(id)} /></form>}
-  </section>;
-}
-
-function PermissionManager({ permissions, canManage, busy, m, submit, ...listProps }: ManagerProps & { permissions: Permission[]; canManage: boolean }) {
-  const [id, setId] = useState(""); const permission = permissions.find((row) => row.id === id); const [module, setModule] = useState(""); const [action, setAction] = useState(""); const [label, setLabel] = useState(""); const [active, setActive] = useState(true);
-  function choose(value: string) { setId(value); const row = permissions.find((item) => item.id === value); setModule(row?.module ?? ""); setAction(row?.action ?? ""); setLabel(row?.label ?? ""); setActive(row?.active ?? true); }
-  function save(event: FormEvent) { event.preventDefault(); const data = id ? { label, active } : { module, action, label }; void submit(id ? `/api/v1/admin/permissions/${encodeURIComponent(id)}` : "/api/v1/admin/permissions", id ? "PUT" : "POST", data, m.adminSaved, () => choose("")); }
-  return <section className="admin-section"><AdminSectionHeader title={m.adminPermissions} note={m.permissionAdminNote} m={m} canCreate={canManage} formResource="permissions" /><AdminTable formResource="permissions" headers={[m.label, m.adminPermissions, m.adminStatus, ...(canManage ? [m.edit] : [])]} emptyLabel={m.noAdminRecords} rows={permissions.map((row) => ({ id: row.id, label: row.label, cells: [row.code, row.active ? m.active : m.inactive, ...(canManage ? [m.edit] : [])], selected: canManage && id === row.id, onSelect: canManage ? () => choose(row.id) : undefined }))} /><LoadMoreButton resource="permissions" props={{ ...listProps, m }} />
-    {canManage && <form className="admin-form admin-form-complex" onSubmit={save}><AdminFormTitle title={id ? m.editPermission : m.createPermission} m={m} />{!id && <div className="form-grid"><label className="field-label"><span>{m.module}</span><input required maxLength={80} pattern="[a-z][a-z0-9_-]*" value={module} onChange={(e) => setModule(e.target.value)} /></label><label className="field-label"><span>{m.action}</span><input required maxLength={80} pattern="[a-z][a-z0-9_-]*" value={action} onChange={(e) => setAction(e.target.value)} /></label></div>}<label className="field-label"><span>{m.label}</span><input required maxLength={160} value={label} onChange={(e) => setLabel(e.target.value)} /></label>{id && <Toggle label={m.active} checked={active} set={setActive} />}<FormActions busy={busy} m={m} reset={() => choose("")} editing={Boolean(id)} /></form>}
-  </section>;
-}
-
-function TeamMembersManager({ members, canManage, m, listProps }: { members: TeamMember[]; canManage: boolean; m: Copy; listProps: Pick<ManagerProps, "hasMore" | "loadingMore" | "loadMore"> }) {
-  return <section className="admin-section admin-team-members">
-    <AdminSectionHeader title={m.teamMembers} note={m.teamAdminNote} m={m} canCreate={canManage} createLabel={m.addTeamMember} formResource="users" />
-    <AdminTable formResource="users" headers={[m.email, m.teamRoles, m.adminStatus, ...(canManage ? [m.edit] : [])]} emptyLabel={m.noTeamMembers} rows={members.map((member) => ({ id: member.id, label: member.email, cells: [member.roles.map((role) => role.name).join(", ") || "—", member.active ? m.active : m.inactive, ...(canManage ? [m.edit] : [])], selected: false, onSelect: canManage ? () => undefined : undefined }))} />
-    <LoadMoreButton resource="team" props={{ ...listProps, m }} />
-  </section>;
-}
-
-function UserRoleManager({ roles, initialMember, memberId, busy, m, submit }: ManagerProps & { roles: Role[]; initialMember: TeamMember | null; memberId: string | null }) {
-  const { request } = useSession();
-  const [email, setEmail] = useState(initialMember?.email ?? ""); const [accountId, setAccountId] = useState(initialMember?.id ?? ""); const [roleIds, setRoleIds] = useState<string[]>(initialMember?.roles.filter((role) => role.active).map((role) => role.id) ?? []);
-  const [lookupBusy, setLookupBusy] = useState(false); const [lookupError, setLookupError] = useState(""); const [accountLoaded, setAccountLoaded] = useState(false);
-  useEffect(() => {
-    let current = true;
-    const applyMember = (member: TeamMember) => { if (!current) return; setEmail(member.email); setAccountId(member.id); setRoleIds(member.roles.filter((role) => role.active).map((role) => role.id)); setAccountLoaded(true); setLookupError(""); };
-    if (initialMember) applyMember(initialMember);
-    else if (memberId) void request<TeamMember>(`/api/v1/admin/users/${encodeURIComponent(memberId)}`, {}, { requiresAuth: true }).then(applyMember).catch((reason) => { if (current) setLookupError(reason instanceof Error ? reason.message : m.requestFailed); });
-    return () => { current = false; };
-  }, [initialMember, memberId, m.requestFailed, request]);
-  async function lookupAccount() {
-    setLookupBusy(true); setLookupError(""); setAccountLoaded(false); setAccountId(""); setRoleIds([]);
-    try {
-      const account = await request<{ id: string; email: string; roles: string[] }>(`/api/v1/admin/users/lookup?email=${encodeURIComponent(email.trim())}`, {}, { requiresAuth: true });
-      setAccountId(account.id); setRoleIds(account.roles.filter((roleId) => roles.some((role) => role.id === roleId && role.active))); setAccountLoaded(true);
-    } catch (reason) { setLookupError(reason instanceof Error ? reason.message : m.accountLookupFailed); }
-    finally { setLookupBusy(false); }
-  }
-  function save(event: FormEvent) { event.preventDefault(); if (!accountId) return; void submit(`/api/v1/admin/users/${encodeURIComponent(accountId)}/roles`, "PUT", { roleIds }, m.adminSaved); }
-  const activeRoles = roles.filter((role) => role.active);
-  return <section className="admin-section admin-role-assignment">
-    <header className="admin-section-heading"><div><h2>{memberId ? m.editTeamAccess : m.addTeamMember}</h2><p>{initialMember?.email ?? (memberId ? m.loading : m.teamAccountRequired)}</p></div></header>
-    <form className="admin-form admin-form-complex admin-role-assignment-form" onSubmit={save}>
-      {!memberId && <div className="admin-role-step"><span className="admin-role-step-number" aria-hidden="true">1</span><div className="admin-role-account-lookup"><label className="field-label"><span>{m.email}</span><input required type="email" maxLength={190} autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setAccountId(""); setAccountLoaded(false); setRoleIds([]); setLookupError(""); }} /></label><button className="button button-secondary" type="button" disabled={lookupBusy || !email.trim()} onClick={() => void lookupAccount()}>{lookupBusy ? m.loading : m.lookupAccount}</button>{lookupError && <p role="alert" className="form-status">{lookupError}</p>}{accountLoaded && <p role="status" className="form-success">{m.accountFound}</p>}</div></div>}
-      <fieldset className="permission-picker admin-assignment-roles"><legend><span className="admin-role-step-number" aria-hidden="true">2</span>{m.assignRoles}</legend><p className="admin-role-picker-hint">{m.assignmentRoleHint}</p>
-        {activeRoles.length ? <div className="admin-role-options">{activeRoles.map((role) => <label className="checkbox-field admin-role-option" key={role.id}><input type="checkbox" checked={roleIds.includes(role.id)} onChange={(e) => setRoleIds(e.target.checked ? [...roleIds, role.id] : roleIds.filter((value) => value !== role.id))} /><span><strong>{role.name}</strong></span></label>)}</div> : <p className="admin-role-empty">{m.noActiveRoles}</p>}
-      </fieldset>
-      <aside className="admin-role-warning" aria-label={m.rolesReplaceTitle}><strong>{m.rolesReplaceTitle}</strong><p>{m.rolesReplaceNote}</p></aside>
-      <div className="inline-actions"><button className="button button-primary" type="submit" disabled={busy || !accountId || activeRoles.length === 0}>{busy ? m.loading : m.saveAssignment}</button></div>
-    </form>
-  </section>;
-}
-
-type AccessView = "members" | "roles" | "permissions";
-function UserAccessManager({ locale, initialView, formRecord, teamMembers, roles, permissions, canAssignRoles, canReadRoles, canManageRoles, canReadPermissions, canManagePermissions, busy, m, submit, ...listProps }: ManagerProps & { initialView: AccessView; formRecord: string | null; teamMembers: TeamMember[]; roles: Role[]; permissions: Permission[]; canAssignRoles: boolean; canReadRoles: boolean; canManageRoles: boolean; canReadPermissions: boolean; canManagePermissions: boolean }) {
-  const [selectedView, setSelectedView] = useState<AccessView>(initialView === "permissions" ? "roles" : initialView);
-  useEffect(() => setSelectedView(initialView === "permissions" ? "roles" : initialView), [initialView]);
-  const isAssignmentForm = formRecord !== null && (initialView === "members");
-  const selectedMember = formRecord && formRecord !== "new" ? teamMembers.find((member) => member.id === formRecord) ?? null : null;
-  const isPermissionsForm = formRecord !== null && initialView === "permissions";
-  const views: { id: AccessView; label: string; visible: boolean }[] = [
-    { id: "members", label: m.teamMembers, visible: canAssignRoles && canReadRoles },
-    { id: "roles", label: m.accessRoles, visible: canReadRoles },
-  ];
-  const visibleViews = views.filter((view) => view.visible);
-  const view = visibleViews.some((item) => item.id === selectedView) ? selectedView : visibleViews[0]?.id;
-  const canViewAdvanced = canReadPermissions;
-  return <div className="admin-access-workspace">{visibleViews.length > 1 && <nav className="admin-tabs" aria-label={m.adminGroupAccess}>{visibleViews.map((item) => <button key={item.id} type="button" aria-current={view === item.id ? "page" : undefined} onClick={() => setSelectedView(item.id)}>{item.label}</button>)}</nav>}
-    {view === "members" && canAssignRoles && canReadRoles && <>
-      {!isAssignmentForm && <TeamMembersManager members={teamMembers} canManage={canAssignRoles} m={m} listProps={{ hasMore: listProps.hasMore, loadingMore: listProps.loadingMore, loadMore: listProps.loadMore }} />}
-      {isAssignmentForm && <UserRoleManager locale={locale} roles={roles} initialMember={selectedMember} memberId={formRecord && formRecord !== "new" ? formRecord : null} busy={busy} m={m} submit={submit} hasMore={listProps.hasMore} loadingMore={listProps.loadingMore} loadMore={listProps.loadMore} />}
-    </>}
-    {view === "roles" && canReadRoles && <>
-      {!isPermissionsForm && <RoleManager locale={locale} roles={roles} permissions={permissions} canManage={canManageRoles && canReadPermissions} busy={busy} m={m} submit={submit} hasMore={listProps.hasMore} loadingMore={listProps.loadingMore} loadMore={listProps.loadMore} />}
-    </>}
-    {canViewAdvanced && <details className="admin-access-advanced" open={isPermissionsForm}><summary>{m.advancedPermissions}</summary><PermissionManager locale={locale} permissions={permissions} canManage={canManagePermissions} busy={busy} m={m} submit={submit} hasMore={listProps.hasMore} loadingMore={listProps.loadingMore} loadMore={listProps.loadMore} /></details>}
-  </div>;
-}
-
-type ContentManagerProps = Pick<ManagerProps, "locale" | "busy" | "m" | "submit">;
-function AdminMediaPicker({ label, media, value, onChange, onUploaded, m, allowNone = false, canUpload = false, noneLabel }: { label: string; media: Media[]; value: string; onChange: (path: string) => void; onUploaded: (item: Media) => void; m: Copy; allowNone?: boolean; canUpload?: boolean; noneLabel?: string }) {
-  const { request } = useSession();
-  const [open, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const directUploadRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLElement>(null);
-  const [view, setView] = useState<"library" | "upload">("library");
-  const [search, setSearch] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const filtered = media.filter((item) => item.path.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
-  const selected = media.find((item) => item.path === value) ?? (value ? { path: value, size: 0 } : undefined);
-  const fileName = (path: string) => path.split("/").pop() ?? path;
-
-  useEffect(() => {
-    if (!open) return;
-    dialogRef.current?.focus();
-    const manageDialogKeys = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { setOpen(false); return; }
-      if (event.key !== "Tab" || !dialogRef.current) return;
-      const focusable = [...dialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])')];
-      if (!focusable.length) return;
-      if (event.shiftKey && document.activeElement === focusable[0]) { event.preventDefault(); focusable.at(-1)?.focus(); }
-      else if (!event.shiftKey && document.activeElement === focusable.at(-1)) { event.preventDefault(); focusable[0].focus(); }
-    };
-    window.addEventListener("keydown", manageDialogKeys);
-    return () => { window.removeEventListener("keydown", manageDialogKeys); triggerRef.current?.focus(); };
-  }, [open]);
-
-  async function uploadFile(selectedFile: File, closeDialog: boolean) {
-    if (selectedFile.size > 5 * 1024 * 1024) { setError(m.mediaTooLarge); return; }
-    setBusy(true); setError("");
-    const body = new FormData(); body.append("file", selectedFile);
-    try {
-      const uploaded = await request<Media>("/api/v1/admin/media", { method: "POST", body }, { requiresAuth: true });
-      onUploaded(uploaded); onChange(uploaded.path); setFile(null); setView("library"); if (closeDialog) setOpen(false);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : m.requestFailed); }
-    finally { setBusy(false); }
-  }
-  async function upload() { if (file) await uploadFile(file, true); }
-
-  function choose(path: string) { onChange(path); setOpen(false); setError(""); }
-  return <div className="admin-media-picker">
-    <span className="admin-media-picker-label">{label}</span>
-    <div className="admin-media-picker-selection">
-      {selected ? <><img src={resolveProductImage(selected.path) ?? ""} alt="" /><span title={fileName(selected.path)}>{fileName(selected.path)}</span></> : <span className="admin-media-picker-placeholder">{noneLabel ?? m.noProductImage}</span>}
-      <button ref={triggerRef} className="button button-secondary" type="button" onClick={() => { setOpen(true); setView("library"); }}>{m.selectMedia}</button>
-      {canUpload && <><input ref={directUploadRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { const selectedFile = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (selectedFile) void uploadFile(selectedFile, false); }} /><button className="button button-primary" type="button" disabled={busy} onClick={() => directUploadRef.current?.click()}>{busy ? m.loading : m.uploadAndUseImage}</button></>}
-      {value && allowNone && <button className="text-button" type="button" onClick={() => choose("")}>{noneLabel ?? m.noProductImage}</button>}
-    </div>
-    {error && !open && <p role="alert" className="form-status">{error}</p>}
-    {open && <div className="admin-media-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
-      <section ref={dialogRef} className="admin-media-modal" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
-        <header className="admin-media-modal-header"><div><h3>{label}</h3><p>{m.mediaAdminNote}</p></div><button className="text-button" type="button" onClick={() => setOpen(false)}>{m.cancel}</button></header>
-        <nav className="admin-tabs" aria-label={label}>
-          <button type="button" aria-current={view === "library" ? "page" : undefined} onClick={() => { setView("library"); setError(""); }}>{m.mediaLibraryTab} <span>{media.length}</span></button>
-          {canUpload && <button type="button" aria-current={view === "upload" ? "page" : undefined} onClick={() => { setView("upload"); setError(""); }}>{m.mediaUploadTab}</button>}
-        </nav>
-        <div className="admin-media-modal-body">{view === "library" ? <>
-          <label className="admin-media-picker-search"><span className="visually-hidden">{m.mediaSearch}</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={m.mediaSearch} /></label>
-          <div className="admin-media-picker-grid">
-            {allowNone && <button className={`admin-media-choice admin-media-choice-none${value ? "" : " is-selected"}`} type="button" onClick={() => choose("")}>{noneLabel ?? m.noProductImage}</button>}
-            {filtered.map((item) => <button className={`admin-media-choice${value === item.path ? " is-selected" : ""}`} type="button" key={item.path} title={fileName(item.path)} aria-pressed={value === item.path} onClick={() => choose(item.path)}><img src={resolveProductImage(item.path) ?? ""} alt="" loading="lazy" /><span>{fileName(item.path)}</span></button>)}
-          </div>
-          {filtered.length === 0 && <p className="admin-media-picker-empty">{search ? m.noMediaSearch : m.noMedia}</p>}
-        </> : <div className="admin-media-upload-picker"><label className="admin-media-dropzone"><span className="admin-media-upload-icon" aria-hidden="true">＋</span><strong>{m.uploadImage}</strong><span>{file?.name ?? m.mediaChooseFile}</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { setFile(event.currentTarget.files?.[0] ?? null); event.currentTarget.value = ""; }} /></label><p className="form-hint">{m.mediaFileLimit}</p>{error && <p role="alert" className="form-status">{error}</p>}<button className="button button-primary" type="button" disabled={busy || !file} onClick={() => void upload()}>{busy ? m.loading : m.uploadImage}</button></div>}</div>
-      </section>
-    </div>}
-  </div>;
-}
-
-function MediaManager({ media, m, refresh, onUploaded, reportError, uploadOnly }: { media: Media[]; m: Copy; refresh: () => Promise<void>; onUploaded: (item: Media) => void; reportError: (message: string) => void; uploadOnly: boolean }) {
-  const { request } = useSession();
-  const pathname = usePathname();
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [view, setView] = useState<"library" | "upload">(uploadOnly ? "upload" : "library");
-  const [search, setSearch] = useState("");
-  const [selectedFile, setSelectedFile] = useState("");
-  useEffect(() => setView(uploadOnly ? "upload" : "library"), [uploadOnly]);
-
-  async function upload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const file = new FormData(form).get("file");
-    if (!(file instanceof File)) return;
-    if (file.size > 5 * 1024 * 1024) { reportError(m.mediaTooLarge); return; }
-    const data = new FormData();
-    data.append("file", file);
-    setBusy(true);
-    reportError("");
-    try {
-      const uploaded = await request<Media>("/api/v1/admin/media", { method: "POST", body: data }, { requiresAuth: true });
-      onUploaded(uploaded);
-      form.reset();
-      setSelectedFile("");
-      setView("library");
-      if (uploadOnly) router.push(adminRootPath(pathname));
-    } catch (reason) {
-      reportError(reason instanceof Error ? reason.message : m.requestFailed);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove(item: Media) {
-    const filename = item.path.split("/").pop();
-    if (!filename || !window.confirm(m.mediaDeleteConfirm)) return;
-    setBusy(true);
-    reportError("");
-    try {
-      await request<void>(`/api/v1/admin/media/${encodeURIComponent(filename)}`, { method: "DELETE" }, { requiresAuth: true });
-      await refresh();
-    } catch (reason) {
-      reportError(reason instanceof Error ? reason.message : m.requestFailed);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const filteredMedia = media.filter((item) => item.path.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
-  const fileName = (path: string) => path.split("/").pop() ?? path;
-
-  return <section className={`admin-section admin-media-library${uploadOnly ? " admin-media-upload-page" : ""}`}>
-    <AdminSectionHeader title={m.adminMedia} note={m.mediaAdminNote} m={m} canCreate={!uploadOnly} />
-    <nav className="admin-tabs admin-media-tabs" aria-label={m.adminMedia}>
-      <button type="button" aria-current={view === "library" ? "page" : undefined} onClick={() => setView("library")}>{m.mediaLibraryTab}<span>{media.length}</span></button>
-    </nav>
-    {view === "library" ? <>
-      <div className="admin-media-toolbar">
-        <label className="admin-media-search"><span className="visually-hidden">{m.mediaSearch}</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={m.mediaSearch} /></label>
-        <span className="admin-media-count">{filteredMedia.length} {m.adminRecordsCount}</span>
-      </div>
-      {filteredMedia.length ? <div className="admin-media-grid">{filteredMedia.map((item) => <article className="admin-media-card" key={item.path}>
-        <div className="admin-media-preview"><img src={`${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000"}${item.path}`} alt="" loading="lazy" /></div>
-        <div className="admin-media-details"><strong title={fileName(item.path)}>{fileName(item.path)}</strong><span>{(item.size / 1024).toFixed(1)} KB</span></div>
-        <button type="button" className="text-button admin-media-delete" disabled={busy} onClick={() => void remove(item)}>{m.delete}</button>
-      </article>)}</div> : <div className="admin-media-empty"><p>{search ? m.noMediaSearch : m.noMedia}</p>{!search && <button type="button" className="button button-secondary" onClick={() => setView("upload")}>{m.mediaUploadTab}</button>}</div>}
-    </> : <form className="admin-media-upload" onSubmit={(event) => void upload(event)}>
-      <label className="admin-media-dropzone"><span className="admin-media-upload-icon" aria-hidden="true">＋</span><strong>{m.uploadImage}</strong><span>{selectedFile || m.mediaChooseFile}</span><input required name="file" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => setSelectedFile(event.currentTarget.files?.[0]?.name ?? "")} /></label>
-      <p className="form-hint">{m.mediaFileLimit}</p>
-      <div className="inline-actions"><button className="button button-primary" disabled={busy || !selectedFile}>{busy ? m.loading : m.uploadImage}</button></div>
-    </form>}
-  </section>;
-}
-function BannerManager({ banners, locale, canUploadMedia, busy, m, submit, refresh, reportError }: ContentManagerProps & { banners: Banner[]; canUploadMedia: boolean; refresh: () => Promise<void>; reportError: (message: string) => void }) {
-  const { request } = useSession(); const [id, setId] = useState(""); const [imagePath, setImagePath] = useState(""); const [mobileImagePath, setMobileImagePath] = useState(""); const [position, setPosition] = useState("0"); const [active, setActive] = useState(true); const [startsAt, setStartsAt] = useState(""); const [endsAt, setEndsAt] = useState(""); const [en, setEn] = useState({ heading: "", body: "" }); const [fr, setFr] = useState({ heading: "", body: "" }); const [includeFr, setIncludeFr] = useState(false); const [media, setMedia] = useState<Media[]>([]);
-  useEffect(() => { void request<Media[] | { items: Media[] }>("/api/v1/admin/media", {}, { requiresAuth: true }).then((result) => setMedia(recordList(result))).catch((reason) => reportError(reason instanceof Error ? reason.message : m.requestFailed)); }, [m.requestFailed, reportError, request]);
-  function choose(value: string) { setId(value); const row = banners.find((item) => item.id === value); setImagePath(row?.imagePath ?? ""); setMobileImagePath(row?.mobileImagePath ?? ""); setPosition(String(row?.position ?? 0)); setActive(row?.active ?? true); setStartsAt(row?.startsAt ? row.startsAt.slice(0, 16) : ""); setEndsAt(row?.endsAt ? row.endsAt.slice(0, 16) : ""); setEn({ heading: row?.translations.en?.heading ?? "", body: row?.translations.en?.body ?? "" }); setFr({ heading: row?.translations.fr?.heading ?? "", body: row?.translations.fr?.body ?? "" }); setIncludeFr(Boolean(row?.translations.fr)); }
-  async function remove() { if (!id) return; try { await request<void>(`/api/v1/admin/banners/${encodeURIComponent(id)}`, { method: "DELETE" }, { requiresAuth: true }); choose(""); await refresh(); } catch (reason) { reportError(reason instanceof Error ? reason.message : m.requestFailed); } }
-  function save(event: FormEvent) { event.preventDefault(); if (!imagePath) { reportError(m.selectMedia); return; } const translations: Record<string, typeof en> = { en }; if (includeFr) translations.fr = fr; const asDate = (value: string) => value ? new Date(value).toISOString() : null; void submit(id ? `/api/v1/admin/banners/${encodeURIComponent(id)}` : "/api/v1/admin/banners", id ? "PUT" : "POST", { imagePath, mobileImagePath: mobileImagePath || null, position: Number(position), active, startsAt: asDate(startsAt), endsAt: asDate(endsAt), translations }, m.adminSaved, () => choose("")); }
-  const translationFields = (lang: "en" | "fr", value: typeof en, set: (v: typeof en) => void) => <fieldset className="translation-fields"><legend>{lang === "en" ? m.languageEnglish : m.languageFrench}</legend><label className="field-label"><span>{m.bannerHeading}</span><input required value={value.heading} onChange={(e) => set({ ...value, heading: e.target.value })} /></label><label className="field-label"><span>{m.bannerBody}</span><textarea rows={4} value={value.body} onChange={(e) => set({ ...value, body: e.target.value })} /></label></fieldset>;
-  return <section className="admin-section"><AdminSectionHeader title={m.adminBanners} note={m.bannerAdminNote} m={m} /><AdminTable headers={[m.bannerHeading, m.bannerImage, m.adminStatus, m.edit]} emptyLabel={m.noAdminRecords} rows={banners.map((row) => ({ id: row.id, label: row.translations[locale]?.heading ?? row.translations.en?.heading ?? row.id, cells: [row.imagePath, row.active ? m.active : m.inactive, m.edit], selected: id === row.id, onSelect: () => choose(row.id) }))} /><form className="admin-form admin-form-complex" onSubmit={save}><AdminFormTitle title={id ? m.editBanner : m.createBanner} m={m} /><AdminMediaPicker label={m.bannerImage} media={media} value={imagePath} onChange={setImagePath} onUploaded={(item) => setMedia((items) => [item, ...items.filter((row) => row.path !== item.path)])} canUpload={canUploadMedia} m={m} /><AdminMediaPicker label={m.bannerMobileImage} media={media} value={mobileImagePath} onChange={setMobileImagePath} onUploaded={(item) => setMedia((items) => [item, ...items.filter((row) => row.path !== item.path)])} canUpload={canUploadMedia} m={m} allowNone noneLabel={m.noMobileImage} /><div className="form-grid"><label className="field-label"><span>{m.position}</span><input type="number" min="0" step="1" value={position} onChange={(e) => setPosition(e.target.value)} /></label><Toggle label={m.active} checked={active} set={setActive} /></div><div className="form-grid"><label className="field-label"><span>{m.startsAt}</span><input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} /></label><label className="field-label"><span>{m.endsAt}</span><input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} /></label></div>{translationFields("en", en, setEn)}<Toggle label={m.addFrenchTranslation} checked={includeFr} set={setIncludeFr} />{includeFr && translationFields("fr", fr, setFr)}<FormActions busy={busy} m={m} reset={() => choose("")} editing={Boolean(id)} />{id && <button className="text-button" type="button" disabled={busy} onClick={() => void remove()}>{m.deleteBanner}</button>}</form></section>;
-}
-
-function CustomerManager({ locale, customers, selected, select, listProps, canManage, canReadOrders, setActive, busy }: { locale: Locale; customers: Customer[]; selected: Customer | null; select: (id: string) => Promise<void>; canManage: boolean; canReadOrders: boolean; setActive: (customer: Customer, active: boolean) => void; busy: boolean; listProps: Pick<ManagerProps, "hasMore" | "loadingMore" | "loadMore" | "m"> }) {
-  const m = listProps.m; const { request } = useSession();
-  const [customerOrders, setCustomerOrders] = useState<Order[]>([]); const [customerOrdersPage, setCustomerOrdersPage] = useState(1); const [customerOrdersHasMore, setCustomerOrdersHasMore] = useState(false); const [customerOrdersLoading, setCustomerOrdersLoading] = useState(false); const [selectedCustomerOrder, setSelectedCustomerOrder] = useState<Order | null>(null); const [orderDetailLoading, setOrderDetailLoading] = useState(false); const [ordersError, setOrdersError] = useState("");
-  async function chooseCustomer(id: string) { setCustomerOrders([]); setCustomerOrdersPage(1); setCustomerOrdersHasMore(false); setSelectedCustomerOrder(null); setOrdersError(""); await select(id); if (!canReadOrders) return; setCustomerOrdersLoading(true); try { const rows = recordList(await request<Order[] | { items: Order[] }>(`/api/v1/admin/customers/${encodeURIComponent(id)}/orders?page=1&size=20`, {}, { requiresAuth: true })); setCustomerOrders(rows); setCustomerOrdersHasMore(rows.length === 20); } catch { setOrdersError(m.requestFailed); } finally { setCustomerOrdersLoading(false); } }
-  async function loadCustomerOrders() { if (!selected || !canReadOrders || customerOrdersLoading || !customerOrdersHasMore) return; const page = customerOrdersPage + 1; setCustomerOrdersLoading(true); setOrdersError(""); try { const rows = recordList(await request<Order[] | { items: Order[] }>(`/api/v1/admin/customers/${encodeURIComponent(selected.id)}/orders?page=${page}&size=20`, {}, { requiresAuth: true })); setCustomerOrders((current) => [...current, ...rows]); setCustomerOrdersPage(page); setCustomerOrdersHasMore(rows.length === 20); } catch { setOrdersError(m.requestFailed); } finally { setCustomerOrdersLoading(false); } }
-  async function openCustomerOrder(id: string) { setOrderDetailLoading(true); setSelectedCustomerOrder(null); setOrdersError(""); try { setSelectedCustomerOrder(await request<Order>(`/api/v1/admin/orders/${encodeURIComponent(id)}`, {}, { requiresAuth: true })); } catch { setOrdersError(m.requestFailed); } finally { setOrderDetailLoading(false); } }
-  const money = (minor: number, currency: string) => { const formatter = new Intl.NumberFormat(locale, { style: "currency", currency }); const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2; return formatter.format(minor / (10 ** digits)); };
-  const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
-  return <section className="admin-section"><header><div><h2>{m.adminCustomers}</h2><p>{m.customerAdminNote}</p></div></header><AdminTable headers={[m.email, m.adminStatus, m.emailVerified, m.edit]} emptyLabel={m.noAdminRecords} rows={customers.map((customer) => ({ id: customer.id, label: customer.email, cells: [customer.active ? m.active : m.inactive, customer.emailVerified ? m.verified : m.unverified, m.edit], selected: selected?.id === customer.id, onSelect: () => void chooseCustomer(customer.id) }))} /><LoadMoreButton resource="customers" props={listProps} />{selected && <section className="admin-card" aria-live="polite"><h3>{m.customerDetails}</h3><dl><dt>{m.email}</dt><dd>{selected.email}</dd><dt>{m.resourceId}</dt><dd>{selected.id}</dd><dt>{m.active}</dt><dd>{selected.active ? m.yes : m.no}</dd><dt>{m.emailVerified}</dt><dd>{selected.emailVerified ? m.verified : m.unverified}</dd><dt>{m.createdAt}</dt><dd>{date(selected.createdAt)}</dd></dl>{canManage && <button type="button" className="button button-secondary" disabled={busy} onClick={() => setActive(selected, !selected.active)}>{selected.active ? m.deactivateCustomer : m.activateCustomer}</button>}{canReadOrders && <div className="customer-order-panel"><h4>{m.customerOrders}</h4>{ordersError && <p role="alert" className="form-status">{ordersError}</p>}{customerOrdersLoading && <p role="status">{m.loading}</p>}{!ordersError && !customerOrdersLoading && customerOrders.length === 0 && <p>{m.noCustomerOrders}</p>}{customerOrders.length > 0 && <><AdminTable headers={[m.orderDetails, m.adminStatus, m.createdAt, m.orderTotal]} emptyLabel={m.noCustomerOrders} rows={customerOrders.map((order) => ({ id: order.id, label: order.orderNumber, cells: [order.status, date(order.createdAt), money(order.totalMinor, order.currency)], selected: selectedCustomerOrder?.id === order.id, onSelect: () => void openCustomerOrder(order.id) }))} />{customerOrdersHasMore && <button type="button" className="button button-secondary" disabled={customerOrdersLoading} onClick={() => void loadCustomerOrders()}>{customerOrdersLoading ? m.loading : m.loadMoreCustomerOrders}</button>}</>}{orderDetailLoading && <p role="status">{m.loading}</p>}{selectedCustomerOrder && <div className="admin-card customer-order-detail"><h4>{m.customerOrderDetails}: {selectedCustomerOrder.orderNumber}</h4><dl><dt>{m.orderStatus}</dt><dd>{selectedCustomerOrder.status}</dd><dt>{m.createdAt}</dt><dd>{date(selectedCustomerOrder.createdAt)}</dd><dt>{m.subtotal}</dt><dd>{money(selectedCustomerOrder.subtotalMinor, selectedCustomerOrder.currency)}</dd><dt>{m.discount}</dt><dd>{money(selectedCustomerOrder.discountMinor, selectedCustomerOrder.currency)}</dd><dt>{m.shipping}</dt><dd>{selectedCustomerOrder.shippingMinor > 0 ? money(selectedCustomerOrder.shippingMinor, selectedCustomerOrder.currency) : m.checkoutShippingManualNote}</dd><dt>{m.orderTotal}</dt><dd>{money(selectedCustomerOrder.totalMinor, selectedCustomerOrder.currency)}</dd></dl><h5>{m.orderItems}</h5>{selectedCustomerOrder.items?.map((item, index) => <article className="admin-record" key={`${item.productId ?? "line"}-${index}`}><strong>{item.productName}</strong><span>{m.quantity}: {item.quantity}</span><span>{money(item.lineTotalMinor, item.currency)}</span></article>)}</div>}</div>}</section>}</section>;
-}
-
-function OrderManager({ locale, orders, selected, select, listProps }: { locale: Locale; orders: Order[]; selected: Order | null; select: (id: string) => Promise<void>; listProps: Pick<ManagerProps, "hasMore" | "loadingMore" | "loadMore" | "m"> }) {
-  const m = listProps.m;
-  const money = (minor: number, currency: string) => { const format = new Intl.NumberFormat(locale, { style: "currency", currency }); const digits = format.resolvedOptions().maximumFractionDigits ?? 2; return format.format(minor / (10 ** digits)); };
-  const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
-  return <section className="admin-section"><header><div><h2>{m.adminOrders}</h2><p>{m.orderAdminNote}</p></div></header><AdminTable headers={[m.orderDetails, m.adminStatus, m.orderTotal, m.createdAt]} emptyLabel={m.noAdminRecords} rows={orders.map((order) => ({ id: order.id, label: order.orderNumber, cells: [order.status, money(order.totalMinor, order.currency), date(order.createdAt)], selected: selected?.id === order.id, onSelect: () => void select(order.id) }))} /><LoadMoreButton resource="orders" props={listProps} />{selected && <section className="admin-card" aria-live="polite"><h3>{m.orderDetails}: {selected.orderNumber}</h3><dl><dt>{m.orderStatus}</dt><dd>{selected.status}</dd><dt>{m.customerId}</dt><dd>{selected.customerId ?? m.notAvailable}</dd><dt>{m.createdAt}</dt><dd>{date(selected.createdAt)}</dd><dt>{m.subtotal}</dt><dd>{money(selected.subtotalMinor, selected.currency)}</dd><dt>{m.discount}</dt><dd>{money(selected.discountMinor, selected.currency)}</dd><dt>{m.shipping}</dt><dd>{selected.shippingMinor > 0 ? money(selected.shippingMinor, selected.currency) : m.checkoutShippingManualNote}</dd><dt>{m.orderTotal}</dt><dd>{money(selected.totalMinor, selected.currency)}</dd></dl>{selected.statusHistory?.some((entry) => entry.note) && <div className="admin-record-list">{selected.statusHistory.filter((entry) => entry.note).map((entry, index) => <p className="admin-record" key={`${entry.createdAt}-${index}`}>{entry.note}</p>)}</div>}<h4>{m.orderItems}</h4>{selected.items?.length ? <div className="admin-record-list">{selected.items.map((item, index) => <article className="admin-record" key={`${item.productId ?? "line"}-${index}`}><strong>{item.productName}</strong><span>{m.quantity}: {item.quantity}</span><span>{money(item.unitPriceMinor, item.currency)} × {item.quantity} = {money(item.lineTotalMinor, item.currency)}</span></article>)}</div> : <p>{m.noOrderItems}</p>}<ShipmentManager order={selected} locale={locale} m={m} /></section>}</section>;
-}
-
-function ShipmentManager({ order, locale, m }: { order: Order; locale: Locale; m: Copy }) {
-  const { request } = useSession();
-  const [shipments, setShipments] = useState<Shipment[]>([]); const [methodCode, setMethodCode] = useState(""); const [costMinor, setCostMinor] = useState("0"); const currency = "XOF"; const [busy, setBusy] = useState(false); const [error, setError] = useState("");
-  const load = useCallback(async () => { try { setShipments(recordList(await request<Shipment[] | { items: Shipment[] }>(`/api/v1/admin/orders/${encodeURIComponent(order.id)}/shipments`, {}, { requiresAuth: true }))); } catch (e) { setError(e instanceof Error ? e.message : m.requestFailed); } }, [m.requestFailed, order.id, request]);
-  useEffect(() => { void load(); }, [load]);
-  async function create(event: FormEvent) { event.preventDefault(); setBusy(true); setError(""); try { await request(`/api/v1/admin/orders/${encodeURIComponent(order.id)}/shipments`, { method: "POST", body: JSON.stringify({ methodCode, costMinor: Number(costMinor), currency: currency.toUpperCase() }) }, { requiresAuth: true }); setMethodCode(""); await load(); } catch (e) { setError(e instanceof Error ? e.message : m.requestFailed); } finally { setBusy(false); } }
-  async function advance(shipment: Shipment, status: "shipped" | "delivered") { setBusy(true); setError(""); try { await request(`/api/v1/admin/shipments/${encodeURIComponent(shipment.id)}`, { method: "PUT", body: JSON.stringify({ status, carrier: shipment.carrier, trackingNumber: shipment.trackingNumber }) }, { requiresAuth: true }); await load(); } catch (e) { setError(e instanceof Error ? e.message : m.requestFailed); } finally { setBusy(false); } }
-  return <section className="admin-section"><header><div><h4>{m.shipments}</h4><p>{m.shipmentEmailNotice}</p></div></header>{error && <p role="alert" className="form-status">{error}</p>}{shipments.map((s) => <article className="admin-record" key={s.id}><strong>{s.methodCode} · {s.status}</strong><span>{s.carrier ?? "—"} {s.trackingNumber ?? ""}</span><span>{(() => { const formatter = new Intl.NumberFormat(locale, { style: "currency", currency: "XOF" }); const digits = formatter.resolvedOptions().maximumFractionDigits ?? 0; return formatter.format(s.cost.amountMinor / (10 ** digits)); })()}</span>{s.status === "pending" && <button className="button button-secondary" disabled={busy} type="button" onClick={() => void advance(s, "shipped")}>{m.markShipped}</button>}{s.status === "shipped" && <button className="button button-secondary" disabled={busy} type="button" onClick={() => void advance(s, "delivered")}>{m.markDelivered}</button>}</article>)}<form className="admin-form" onSubmit={create}><h4>{m.recordShipment}</h4><div className="form-grid"><label className="field-label"><span>{m.shippingMethod}</span><input required maxLength={80} value={methodCode} onChange={(e) => setMethodCode(e.target.value)} /></label><label className="field-label"><span>{m.shippingCostMinor}</span><input required type="number" min="0" step="1" value={costMinor} onChange={(e) => setCostMinor(e.target.value)} /></label><p className="form-hint">XOF</p></div><button className="button button-primary" disabled={busy}>{busy ? m.loading : m.create}</button></form></section>;
-}
-
-function CmsPageManager({ locale, pages, busy, m, submit, listProps }: ContentManagerProps & { pages: CmsPage[]; listProps: Pick<ManagerProps, "hasMore" | "loadingMore" | "loadMore" | "m"> }) {
-  const [id, setId] = useState(""); const [key, setKey] = useState(""); const [published, setPublished] = useState(false);
-  const empty = { title: "", slug: "", body: "", seoTitle: "", seoDescription: "" };
-  const [en, setEn] = useState(empty); const [fr, setFr] = useState(empty); const [includeFr, setIncludeFr] = useState(false);
-  function choose(value: string) { setId(value); const row = pages.find((item) => item.id === value); setKey(row?.key ?? ""); setPublished(row?.published ?? false); setEn({ ...empty, ...row?.translations.en, slug: row?.translations.en?.slug ?? "", seoTitle: row?.translations.en?.seoTitle ?? "", seoDescription: row?.translations.en?.seoDescription ?? "" }); setFr({ ...empty, ...row?.translations.fr, slug: row?.translations.fr?.slug ?? "", seoTitle: row?.translations.fr?.seoTitle ?? "", seoDescription: row?.translations.fr?.seoDescription ?? "" }); setIncludeFr(Boolean(row?.translations.fr)); }
-  function save(event: FormEvent) { event.preventDefault(); const translations: Record<string, typeof en> = { en }; if (includeFr) translations.fr = fr; void submit(id ? `/api/v1/admin/pages/${encodeURIComponent(id)}` : "/api/v1/admin/pages", id ? "PUT" : "POST", { ...(id ? {} : { key }), published, translations }, m.adminSaved, () => choose("")); }
-  const fields = (lang: "en" | "fr", value: typeof en, set: (v: typeof en) => void) => <fieldset className="translation-fields"><legend>{lang === "en" ? m.languageEnglish : m.languageFrench}</legend><label className="field-label"><span>{m.contentTitle}</span><input required value={value.title} onChange={(e) => set({ ...value, title: e.target.value })} /></label><label className="field-label"><span>{m.slug}</span><input value={value.slug} onChange={(e) => set({ ...value, slug: e.target.value })} /></label><label className="field-label"><span>{m.contentBody}</span><textarea required rows={8} value={value.body} onChange={(e) => set({ ...value, body: e.target.value })} /></label><label className="field-label"><span>{m.seoTitle}</span><input value={value.seoTitle} onChange={(e) => set({ ...value, seoTitle: e.target.value })} /></label><label className="field-label"><span>{m.seoDescription}</span><textarea rows={3} value={value.seoDescription} onChange={(e) => set({ ...value, seoDescription: e.target.value })} /></label></fieldset>;
-  return <section className="admin-section"><AdminSectionHeader title={m.adminContentPages} note={m.contentAdminNote} m={m} /><AdminTable headers={[m.contentTitle, m.contentKey, m.published, m.edit]} emptyLabel={m.noAdminRecords} rows={pages.map((row) => ({ id: row.id, label: row.translations[locale]?.title ?? row.translations.en?.title ?? row.key, cells: [row.key, row.published ? m.published : m.unpublished, m.edit], selected: id === row.id, onSelect: () => choose(row.id) }))} /><LoadMoreButton resource="pages" props={listProps} /><form className="admin-form admin-form-complex" onSubmit={save}><AdminFormTitle title={id ? m.editContentPage : m.createContentPage} m={m} />{!id && <label className="field-label"><span>{m.contentKey}</span><input required pattern="[a-z0-9][a-z0-9_-]{0,99}" value={key} onChange={(e) => setKey(e.target.value)} /></label>}<Toggle label={m.published} checked={published} set={setPublished} />{fields("en", en, setEn)}<Toggle label={m.addFrenchTranslation} checked={includeFr} set={setIncludeFr} />{includeFr && fields("fr", fr, setFr)}<FormActions busy={busy} m={m} reset={() => choose("")} editing={Boolean(id)} /></form></section>;
-}
-
-function FaqManager({ locale, faqs, busy, m, submit }: ContentManagerProps & { faqs: FaqItem[] }) {
-  const [id, setId] = useState(""); const [position, setPosition] = useState("0"); const [published, setPublished] = useState(false); const empty = { question: "", answer: "" }; const [en, setEn] = useState(empty); const [fr, setFr] = useState(empty); const [includeFr, setIncludeFr] = useState(false);
-  function choose(value: string) { setId(value); const row = faqs.find((item) => item.id === value); setPosition(String(row?.position ?? 0)); setPublished(row?.published ?? false); setEn({ ...empty, ...row?.translations.en }); setFr({ ...empty, ...row?.translations.fr }); setIncludeFr(Boolean(row?.translations.fr)); }
-  function save(event: FormEvent) { event.preventDefault(); const translations: Record<string, typeof en> = { en }; if (includeFr) translations.fr = fr; void submit(id ? `/api/v1/admin/faqs/${encodeURIComponent(id)}` : "/api/v1/admin/faqs", id ? "PUT" : "POST", { position: Number(position), published, translations }, m.adminSaved, () => choose("")); }
-  const fields = (lang: "en" | "fr", value: typeof en, set: (v: typeof en) => void) => <fieldset className="translation-fields"><legend>{lang === "en" ? m.languageEnglish : m.languageFrench}</legend><label className="field-label"><span>{m.faqQuestion}</span><input required value={value.question} onChange={(e) => set({ ...value, question: e.target.value })} /></label><label className="field-label"><span>{m.faqAnswer}</span><textarea required rows={5} value={value.answer} onChange={(e) => set({ ...value, answer: e.target.value })} /></label></fieldset>;
-  return <section className="admin-section"><AdminSectionHeader title={m.adminFaqs} note={m.faqAdminNote} m={m} /><AdminTable headers={[m.faqQuestion, m.position, m.published, m.edit]} emptyLabel={m.noAdminRecords} rows={faqs.map((row) => ({ id: row.id, label: row.translations[locale]?.question ?? row.translations.en?.question ?? row.id, cells: [row.position, row.published ? m.published : m.unpublished, m.edit], selected: id === row.id, onSelect: () => choose(row.id) }))} /><form className="admin-form admin-form-complex" onSubmit={save}><AdminFormTitle title={id ? m.editFaq : m.createFaq} m={m} /><label className="field-label"><span>{m.position}</span><input required type="number" min="0" step="1" value={position} onChange={(e) => setPosition(e.target.value)} /></label><Toggle label={m.published} checked={published} set={setPublished} />{fields("en", en, setEn)}<Toggle label={m.addFrenchTranslation} checked={includeFr} set={setIncludeFr} />{includeFr && fields("fr", fr, setFr)}<FormActions busy={busy} m={m} reset={() => choose("")} editing={Boolean(id)} /></form></section>;
-}
-
-function NewsletterCampaignManager({ campaigns, locale, canManage, busy, m, submit, reportError }: ContentManagerProps & { campaigns: NewsletterCampaign[]; canManage: boolean; reportError: (message: string) => void }) {
-  const { request } = useSession();
-  const empty = { subject: "", body: "" };
-  const [id, setId] = useState(""); const [name, setName] = useState(""); const [en, setEn] = useState(empty); const [fr, setFr] = useState(empty); const [includeFr, setIncludeFr] = useState(false);
-  const [preview, setPreview] = useState<NewsletterAudiencePreview | null>(null); const [previewBusy, setPreviewBusy] = useState(false);
-  function choose(value: string) { setId(value); const row = campaigns.find((item) => item.id === value); setName(row?.name ?? ""); setEn({ ...empty, ...row?.translations.en }); setFr({ ...empty, ...row?.translations.fr }); setIncludeFr(Boolean(row?.translations.fr)); setPreview(null); }
-  function save(event: FormEvent) { event.preventDefault(); const translations: Record<string, typeof en> = { en }; if (includeFr) translations.fr = fr; void submit(id ? `/api/v1/admin/newsletter/campaigns/${encodeURIComponent(id)}` : "/api/v1/admin/newsletter/campaigns", id ? "PUT" : "POST", { name, translations }, m.adminSaved, () => choose("")); }
-  async function previewAudience() { if (!id) return; setPreviewBusy(true); reportError(""); setPreview(null); try { setPreview(await request<NewsletterAudiencePreview>(`/api/v1/admin/newsletter/campaigns/${encodeURIComponent(id)}/preview`, {}, { requiresAuth: true })); } catch (reason) { reportError(reason instanceof Error ? reason.message : m.requestFailed); } finally { setPreviewBusy(false); } }
-  const translationFields = (language: "en" | "fr", value: typeof en, set: (next: typeof en) => void) => <fieldset className="translation-fields"><legend>{language === "en" ? m.languageEnglish : m.languageFrench}</legend><label className="field-label"><span>{m.campaignSubject}</span><input required maxLength={180} value={value.subject} onChange={(event) => set({ ...value, subject: event.target.value })} /></label><label className="field-label"><span>{m.campaignBody}</span><textarea required maxLength={20000} rows={7} value={value.body} onChange={(event) => set({ ...value, body: event.target.value })} /></label></fieldset>;
-  return <section className="admin-section newsletter-campaign-section"><AdminSectionHeader title={m.newsletterCampaigns} note={`${m.newsletterCampaignNote} · ${m.newsletterSendState}`} m={m} /><AdminTable headers={[m.campaignName, m.adminStatus, m.language, m.edit]} emptyLabel={m.noNewsletterCampaigns} rows={campaigns.map((campaign) => ({ id: campaign.id, label: campaign.name, cells: [m.campaignDraft, Object.keys(campaign.translations).map((key) => key.toUpperCase()).join(", "), m.edit], selected: id === campaign.id, onSelect: () => choose(campaign.id) }))} />
-    {id && <div className="newsletter-preview"><button type="button" className="button button-secondary" disabled={previewBusy} onClick={() => void previewAudience()}>{previewBusy ? m.loading : m.previewNewsletterAudience}</button>{preview && <div role="status"><strong>{m.newsletterEligibleRecipients}: {preview.eligibleRecipients}</strong><p>EN: {preview.eligibleByLocale.en} · FR: {preview.eligibleByLocale.fr}</p><p>{m.newsletterSendState}</p><p>{m.newsletterNoSendNotice}</p></div>}</div>}
-    {canManage && <form className="admin-form admin-form-complex" onSubmit={save}><AdminFormTitle title={id ? m.editNewsletterCampaign : m.createNewsletterCampaign} m={m} /><p className="form-hint">{m.newsletterNoSendNotice}</p><label className="field-label"><span>{m.campaignName}</span><input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} /></label>{translationFields("en", en, setEn)}<Toggle label={m.addFrenchTranslation} checked={includeFr} set={setIncludeFr} />{includeFr && translationFields("fr", fr, setFr)}<FormActions busy={busy} m={m} reset={() => choose("")} editing={Boolean(id)} /></form>}
-  </section>;
-}
-
-const couponTimeZone = "Africa/Porto-Novo";
-function toLocalDateTime(value: string | null | undefined, timeZone = couponTimeZone): string {
-  if (!value) return "";
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(value));
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
-  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
-}
-function toUtcIso(value: string, timeZone = couponTimeZone): string | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
-  if (!match) return null;
-  const [, y, mo, d, h, mi] = match;
-  const wallTime = Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi));
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date(wallTime));
-  const part = (type: string) => Number(parts.find((item) => item.type === type)?.value ?? 0);
-  const zoneWallTime = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second"));
-  return new Date(wallTime - (zoneWallTime - wallTime)).toISOString();
-}
-
-function CouponManager({ coupons, locale, busy, m, submit }: ContentManagerProps & { coupons: Coupon[] }) {
-  const [id, setId] = useState(""); const [code, setCode] = useState(""); const [discountType, setDiscountType] = useState<"percent" | "fixed">("percent"); const [discountValue, setDiscountValue] = useState("10"); const [startsAt, setStartsAt] = useState(""); const [endsAt, setEndsAt] = useState(""); const [usageLimit, setUsageLimit] = useState(""); const [active, setActive] = useState(true); const [en, setEn] = useState({ label: "", description: "" }); const [fr, setFr] = useState({ label: "", description: "" }); const [includeFr, setIncludeFr] = useState(false);
-  function choose(value: string) { setId(value); const row = coupons.find((item) => item.id === value); setCode(row?.code ?? ""); setDiscountType(row?.discountType ?? "percent"); setDiscountValue(String(row?.discountValue ?? 10)); setStartsAt(toLocalDateTime(row?.startsAt)); setEndsAt(toLocalDateTime(row?.endsAt)); setUsageLimit(row?.usageLimit == null ? "" : String(row.usageLimit)); setActive(row?.active ?? true); setEn({ label: row?.translations.en?.label ?? "", description: row?.translations.en?.description ?? "" }); setFr({ label: row?.translations.fr?.label ?? "", description: row?.translations.fr?.description ?? "" }); setIncludeFr(Boolean(row?.translations.fr)); }
-  function save(event: FormEvent) { event.preventDefault(); const translations: Record<string, { label: string; description: string | null }> = { en: { ...en, description: en.description || null } }; if (includeFr) translations.fr = { ...fr, description: fr.description || null }; void submit(id ? `/api/v1/admin/coupons/${encodeURIComponent(id)}` : "/api/v1/admin/coupons", id ? "PUT" : "POST", { code, discountType, discountValue: Number(discountValue), currency: discountType === "fixed" ? "XOF" : null, startsAt: startsAt ? toUtcIso(startsAt) : null, endsAt: endsAt ? toUtcIso(endsAt) : null, usageLimit: usageLimit ? Number(usageLimit) : null, active, translations }, m.adminSaved, () => choose("")); }
-  return <section className="admin-section"><AdminSectionHeader title={m.adminCoupons} note={m.couponAdminNote} m={m} /><AdminTable headers={[m.couponCode, m.discountValue, m.usage, m.adminStatus, m.edit]} emptyLabel={m.noAdminRecords} rows={coupons.map((row) => ({ id: row.id, label: row.code, cells: [row.discountType === "percent" ? `${row.discountValue}%` : `${row.discountValue} ${row.currency ?? ""}`, row.usageLimit === null ? String(row.usageCount) : `${row.usageCount} / ${row.usageLimit}`, row.active ? m.active : m.inactive, m.edit], selected: id === row.id, onSelect: () => choose(row.id) }))} /><form className="admin-form" onSubmit={save}><h3>{id ? m.editCoupon : m.createCoupon}</h3><label className="field-label"><span>{m.couponCode}</span><input required maxLength={80} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /></label><div className="form-grid"><label className="field-label"><span>{m.discountType}</span><select value={discountType} onChange={(e) => setDiscountType(e.target.value as "percent" | "fixed")}><option value="percent">{m.percentDiscount}</option><option value="fixed">{m.fixedDiscount}</option></select></label><label className="field-label"><span>{m.discountValue}</span><input required type="number" min={1} max={discountType === "percent" ? 100 : undefined} step={1} value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} /></label>{discountType === "fixed" && <p className="form-hint">XOF</p>}<label className="field-label"><span>{m.startsAt}</span><input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} /></label><label className="field-label"><span>{m.endsAt}</span><input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} /></label><label className="field-label"><span>{m.couponUsageLimit}</span><input type="number" min={1} step={1} value={usageLimit} onChange={(e) => setUsageLimit(e.target.value)} /></label></div><Toggle label={m.active} checked={active} set={setActive} /><fieldset className="translation-fields"><legend>{m.languageEnglish}</legend><label className="field-label"><span>{m.couponLabel}</span><input required value={en.label} onChange={(e) => setEn({ ...en, label: e.target.value })} /></label><label className="field-label"><span>{m.couponDescription}</span><textarea rows={3} value={en.description} onChange={(e) => setEn({ ...en, description: e.target.value })} /></label></fieldset><Toggle label={m.addFrenchTranslation} checked={includeFr} set={setIncludeFr} />{includeFr && <fieldset className="translation-fields"><legend>{m.languageFrench}</legend><label className="field-label"><span>{m.couponLabel}</span><input required value={fr.label} onChange={(e) => setFr({ ...fr, label: e.target.value })} /></label><label className="field-label"><span>{m.couponDescription}</span><textarea rows={3} value={fr.description} onChange={(e) => setFr({ ...fr, description: e.target.value })} /></label></fieldset>}<FormActions busy={busy} m={m} reset={() => choose("")} editing={Boolean(id)} /></form></section>;
-}
-
-function TranslationFields({ locale, value, set, m, required = false, includeSeo = true, includeSeoOnly = false }: { locale: "en" | "fr"; value: Translation; set: (value: Translation) => void; m: Copy; required?: boolean; includeSeo?: boolean; includeSeoOnly?: boolean }) {
-  const field = (key: keyof Translation, label: string, max?: number) => <label className="field-label" key={key}><span>{label}</span>{key === "description" || key === "seoDescription" ? <textarea rows={key === "description" ? 4 : 3} maxLength={max} value={value[key] ?? ""} onChange={(e) => set({ ...value, [key]: e.target.value })} /> : <input required={required && key === "name"} maxLength={max} value={value[key] ?? ""} onChange={(e) => set({ ...value, [key]: e.target.value })} />}</label>;
-  return <fieldset className="translation-fields"><legend>{locale === "en" ? m.languageEnglish : m.languageFrench}</legend>{!includeSeoOnly && <>{field("name", locale === "en" ? m.nameEnglish : m.nameFrench, 180)}{field("description", locale === "en" ? m.descriptionEnglish : m.descriptionFrench)}</>}{(includeSeo || includeSeoOnly) && <>{field("seoTitle", m.seoTitle, 180)}{field("seoDescription", m.seoDescription, 320)}</>}</fieldset>;
-}
-
-function Toggle({ label, checked, set }: { label: string; checked: boolean; set: (value: boolean) => void }) {
-  return <label className="checkbox-field"><input type="checkbox" checked={checked} onChange={(event) => set(event.target.checked)} /><span>{label}</span></label>;
-}
-
-function AdminFormTitle({ title, m }: { title: string; m: Copy }) {
-  const pathname = usePathname();
-  const router = useRouter();
-  return <div className="admin-form-page-title"><h3>{title}</h3><button className="text-button" type="button" onClick={(event) => { event.currentTarget.closest("form")?.querySelector<HTMLButtonElement>(".admin-form-actions .text-button")?.click(); router.push(adminRootPath(pathname)); }}>{m.cancel}</button></div>;
-}
-
-function FormActions({ busy, m, reset, editing }: { busy: boolean; m: Copy; reset: () => void; editing: boolean }) {
-  return <div className="inline-actions admin-form-actions"><button className="button button-primary" disabled={busy}>{busy ? m.loading : editing ? m.saveChanges : m.create}</button><button className="text-button" type="button" disabled={busy} onClick={reset}>{m.cancel}</button></div>;
 }

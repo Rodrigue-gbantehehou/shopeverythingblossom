@@ -50,46 +50,63 @@ export default async function InformationPage({ params }: { params: Promise<{ lo
     : null;
   const faqs = page === "faq" ? await getPublishedFaqs(locale) : [];
 
+  const intro = (title: string, description?: string) => (
+    <header className="ds-page-intro">
+      <nav aria-label={messages.navigationLabel}>
+        <ol className="ds-breadcrumb">
+          <li><Link href={`/${locale}`}>{messages.breadcrumbHome}</Link></li>
+          <li aria-current="page">{title}</li>
+        </ol>
+      </nav>
+      <h1>{title}</h1>
+      {description && <p>{description}</p>}
+    </header>
+  );
+
   if (page === "contact") {
     const contactLines = (cmsPage?.body ?? "").split("\n");
     const whatsapp = contactLines.find((line) => /whatsapp/i.test(line))?.replace(/^.*?whatsapp\s*:?\s*/i, "").trim();
     const email = contactLines.find((line) => /e-?mail/i.test(line))?.replace(/^.*?e-?mail\s*:?\s*/i, "").trim();
     const whatsappNumber = whatsapp?.replace(/\D/g, "");
     return (
-      <main id="main-content" className={styles.contactPage}>
-        <section className={styles.contactContent} aria-label={messages.informationSection}>
-          <div className={styles.contactLayout}>
-            <aside className={styles.contactAside}>
-              <p className={styles.contactEyebrow}>{messages.footerContactDetails}</p>
-              <h1 id="contact-title">{messages.contactWaysTitle}</h1>
-              <p className={styles.contactAsideText}>{messages.contactWaysDescription}</p>
-              <div className={styles.contactMethods}>
-                {whatsapp && <a className={styles.contactMethod} href={whatsappNumber ? `https://wa.me/${whatsappNumber}` : undefined} target="_blank" rel="noopener noreferrer">
-                  <span className={`${styles.methodIcon} ${styles.whatsappIcon}`} aria-hidden="true">W</span>
-                  <span><strong>WhatsApp</strong><span>{whatsapp}</span></span><span className={styles.methodAction}>{messages.contactMethodAction}</span>
-                </a>}
-                {email && <a className={styles.contactMethod} href={`mailto:${email}`}>
-                  <span className={styles.methodIcon} aria-hidden="true">@</span>
-                  <span><strong>{messages.contactEmailLabel}</strong><span>{email}</span></span><span className={styles.methodAction}>{messages.contactMethodAction}</span>
-                </a>}
-                {!whatsapp && !email && <p className={styles.contactUnavailable} role="status">{messages.informationNotPublished}</p>}
-              </div>
-            </aside>
-            <section className={styles.formPanel} aria-labelledby="contact-form-title">
-              <p className={styles.contactEyebrow}>{messages.contactFormEyebrow}</p>
-              <h2 id="contact-form-title">{messages.contactFormHeading}</h2>
-              <p className={styles.formIntro}>{messages.contactFormIntro}</p>
-              <ContactForm locale={locale} />
-            </section>
-          </div>
-        </section>
+      <main id="main-content" className={`ds-page ${styles.infoShell}`}>
+        {intro(messages.contactPage, messages.contactIntro)}
+        <div className={styles.contactLayout}>
+          <section className={styles.contactMethods} aria-labelledby="contact-ways-title">
+            <h2 id="contact-ways-title" className={styles.panelTitle}>{messages.contactWaysTitle}</h2>
+            <p className={styles.panelText}>{messages.contactWaysDescription}</p>
+            {whatsapp && <a className={styles.contactMethod} href={whatsappNumber ? `https://wa.me/${whatsappNumber}` : undefined} target="_blank" rel="noopener noreferrer">
+              <span className={styles.methodIcon} aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.5 11.6a8.5 8.5 0 0 1-12.6 7.5L3.5 20.5l1.4-4.2a8.5 8.5 0 1 1 15.6-4.7Z"/><path d="M9 8.6c.2 2.9 2.6 5.3 5.5 5.6l1-1.3-1.8-.9-.8.8a4 4 0 0 1-2.2-2.2l.8-.8-.9-1.8Z"/></svg></span>
+              <span className={styles.methodText}><strong>WhatsApp</strong><span>{whatsapp}</span></span>
+              <span className={styles.methodArrow} aria-hidden="true">→</span>
+            </a>}
+            {email && <a className={styles.contactMethod} href={`mailto:${email}`}>
+              <span className={styles.methodIcon} aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="m3.5 6 8.5 7 8.5-7"/></svg></span>
+              <span className={styles.methodText}><strong>{messages.contactEmailLabel}</strong><span>{email}</span></span>
+              <span className={styles.methodArrow} aria-hidden="true">→</span>
+            </a>}
+            <div className={styles.contactMethod}>
+              <span className={styles.methodIcon} aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg></span>
+              <span className={styles.methodText}><strong>{messages.contactLocationLabel}</strong><span>{messages.contactLocationValue}</span></span>
+              <span className={styles.methodArrow} aria-hidden="true" />
+            </div>
+            {!whatsapp && !email && <p className={styles.contactUnavailable} role="status">{messages.informationNotPublished}</p>}
+          </section>
+          <section className={styles.formPanel} aria-labelledby="contact-form-title">
+            <h2 id="contact-form-title" className="ds-h2">{messages.contactFormHeading}</h2>
+            <p className={styles.formIntro}>{messages.contactFormIntro}</p>
+            <ContactForm locale={locale} />
+          </section>
+        </div>
       </main>
     );
   }
 
-  if (page === "faq" && faqs.length > 0) return <main id="main-content" className="page-shell"><article className={styles.informationPage}><p className={styles.contactEyebrow}>{messages.informationSection}</p><h1>{messages.faqPage}</h1><div className={styles.faqList}>{faqs.map((faq) => <section className={styles.faqItem} key={faq.id}><h2>{faq.question}</h2><p>{faq.answer}</p></section>)}</div><Link className="button button-primary" href={`/${locale}/shop`}>{messages.backToCollection}</Link></article></main>;
+  const backLink = <Link className="button button-outline" href={`/${locale}/shop`}>{messages.backToCollection}</Link>;
 
-  if (cmsPage && (page === "about" || page === "shipping" || page === "returns" || page === "privacy" || page === "terms" || page === "promotions")) return <main id="main-content" className="page-shell"><article className={styles.informationPage}><p className={styles.contactEyebrow}>{messages.informationSection}</p><h1>{cmsPage.title}</h1>{cmsPage.body.split(/\n\s*\n/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}<Link className="button button-primary" href={`/${locale}/shop`}>{messages.backToCollection}</Link></article></main>;
+  if (page === "faq" && faqs.length > 0) return <main id="main-content" className={`ds-page ${styles.infoShell}`}>{intro(messages.faqPage)}<div className={styles.faqList}>{faqs.map((faq, index) => <details className={styles.faqItem} key={faq.id} name="faq" open={index === 0}><summary>{faq.question}</summary><p>{faq.answer}</p></details>)}</div>{backLink}</main>;
 
-  return <main id="main-content" className="page-shell"><article className={styles.informationPage}><p className={styles.contactEyebrow}>{messages.informationSection}</p><h1>{messages[pageTitles[page]]}</h1><p role="status">{messages.informationNotPublished}</p><Link className="button button-primary" href={`/${locale}/shop`}>{messages.backToCollection}</Link></article></main>;
+  if (cmsPage && (page === "about" || page === "shipping" || page === "returns" || page === "privacy" || page === "terms" || page === "promotions")) return <main id="main-content" className={`ds-page ${styles.infoShell}`}>{intro(cmsPage.title)}<article className={styles.prose}>{cmsPage.body.split(/\n\s*\n/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</article>{backLink}</main>;
+
+  return <main id="main-content" className={`ds-page ${styles.infoShell}`}>{intro(messages[pageTitles[page]])}<p className={styles.prose} role="status">{messages.informationNotPublished}</p>{backLink}</main>;
 }

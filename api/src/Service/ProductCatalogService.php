@@ -5,6 +5,8 @@ namespace App\Service;
 use App\Entity\Category;
 use App\Entity\Product;
 use App\Entity\ProductImage;
+use App\Entity\ProductReview;
+use Doctrine\ORM\EntityManagerInterface;
 use App\Repository\CategoryRepository;
 use App\Repository\CategoryTranslationRepository;
 use App\Repository\ProductImageRepository;
@@ -21,6 +23,7 @@ final class ProductCatalogService
         private readonly ProductImageTranslationRepository $imageTranslations,
         private readonly CategoryRepository $categories,
         private readonly CategoryTranslationRepository $categoryTranslations,
+        private readonly EntityManagerInterface $entityManager,
     ) {
     }
 
@@ -42,9 +45,10 @@ final class ProductCatalogService
             array_keys($this->flattenCategories($categories)),
             array_values(array_unique([$locale, 'en'])),
         );
+        $ratings = $this->ratingSummaries($ids);
 
         return [
-            'items' => array_map(fn (Product $product): array => $this->serialize($product, $translations, $images, $imageTranslations, $categories, $categoryTranslations, $locale), $products),
+            'items' => array_map(fn (Product $product): array => $this->serialize($product, $translations, $images, $imageTranslations, $categories, $categoryTranslations, $locale, $ratings), $products),
             'total' => $this->products->countActive($filters, $locale),
         ];
     }
@@ -73,7 +77,33 @@ final class ProductCatalogService
             array_values(array_unique([$locale, 'en'])),
         );
 
-        return $this->serialize($product, $translations, $images, $imageTranslations, $categories, $categoryTranslations, $locale);
+        return $this->serialize($product, $translations, $images, $imageTranslations, $categories, $categoryTranslations, $locale, $this->ratingSummaries([$id]));
+    }
+
+    /**
+     * Average rating and count of approved reviews, in one query for the whole page.
+     * @param list<string> $productIds
+     * @return array<string, array{average: float, count: int}>
+     */
+    private function ratingSummaries(array $productIds): array
+    {
+        if ($productIds === []) return [];
+        $rows = $this->entityManager->createQueryBuilder()
+            ->select('IDENTITY(review.product) AS productId', 'AVG(review.rating) AS average', 'COUNT(review.id) AS total')
+            ->from(ProductReview::class, 'review')
+            ->andWhere('review.product IN (:ids)')
+            ->andWhere('review.status = :status')
+            ->setParameter('ids', $productIds)
+            ->setParameter('status', 'approved')
+            ->groupBy('review.product')
+            ->getQuery()
+            ->getArrayResult();
+        $summaries = [];
+        foreach ($rows as $row) {
+            $summaries[(string) $row['productId']] = ['average' => round((float) $row['average'], 1), 'count' => (int) $row['total']];
+        }
+
+        return $summaries;
     }
 
     /** @param array<string, \App\Entity\ProductTranslation> $translations
@@ -83,7 +113,7 @@ final class ProductCatalogService
      *  @param array<string, \App\Entity\CategoryTranslation> $categoryTranslations
      *  @return array<string, mixed>
      */
-    private function serialize(Product $product, array $translations, array $images, array $imageTranslations, array $categories, array $categoryTranslations, string $locale): array
+    private function serialize(Product $product, array $translations, array $images, array $imageTranslations, array $categories, array $categoryTranslations, string $locale, array $ratings = []): array
     {
         $productKey = $product->getId();
         $translation = $translations[$productKey.':'.$locale] ?? $translations[$productKey.':en'] ?? null;
@@ -139,6 +169,7 @@ final class ProductCatalogService
                 ];
             }, $images[$productKey] ?? []),
             'featured' => $product->isFeatured(),
+            'rating' => isset($ratings[$product->getId()]) ? $ratings[$product->getId()] : null,
         ];
     }
 

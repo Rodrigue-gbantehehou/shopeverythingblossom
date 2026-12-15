@@ -120,7 +120,7 @@ export function CatalogProductList({ products, locale, squareCorners = false, br
 
       {products.length > 0 ? (
         <div className={`product-grid ${styles.productGrid}`}>
-          {products.map((product) => <ProductCard key={product.id} product={product} locale={locale} squareCorners={squareCorners} />)}
+          {products.map((product) => <ProductCard key={product.id} product={product} locale={locale} />)}
         </div>
       ) : (
         <p className={styles.emptyResults} role="status">{messages.filterNoResults}</p>

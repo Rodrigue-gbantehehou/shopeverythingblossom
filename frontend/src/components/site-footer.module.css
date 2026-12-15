@@ -88,3 +88,21 @@
   .linkGroup li a span::after,
   .discoveryCard { transition: none; }
 }
+
+/* Footer newsletter form */
+.newsletterForm { margin-top: 1rem; max-width: 26rem; }
+.newsletterRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; border: 1px solid var(--cacao, #4E0519); background: var(--c-surface, #FFFDFC); }
+.newsletterRow input { min-width: 0; border: 0; padding: .75rem .9rem; background: transparent; color: inherit; font: inherit; font-size: .85rem; }
+.newsletterRow input::placeholder { color: inherit; opacity: .7; }
+.newsletterRow button { border: 0; padding: 0 1.1rem; background: var(--brand-burgundy, #82032B); color: var(--ivory-cream, #F8F5F1); font: inherit; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.newsletterRow button:disabled { opacity: .7; cursor: wait; }
+/* Focus: no double ring (browser outline + box outline); the field border turns burgundy with a soft glow instead. */
+.newsletterRow { transition: border-color 160ms ease, box-shadow 160ms ease; }
+.newsletterRow input:focus, .newsletterRow input:focus-visible { outline: none; box-shadow: none; }
+.newsletterRow:focus-within { border-color: var(--brand-burgundy, #82032B); box-shadow: 0 0 0 3px rgb(130 3 43 / 14%); outline: none; }
+.newsletterRow button { transition: background-color 160ms ease; }
+.newsletterRow button:hover:not(:disabled) { background: var(--cacao, #4E0519); }
+.newsletterRow button:focus-visible { outline: 2px solid var(--ivory-cream, #F8F5F1); outline-offset: -4px; }
+.newsletterRow input:-webkit-autofill { -webkit-box-shadow: 0 0 0 100px var(--c-surface, #FFFDFC) inset; -webkit-text-fill-color: var(--cacao, #4E0519); }
+.newsletterConsent { margin: .55rem 0 0; font-size: .7rem; line-height: 1.5; opacity: .8; }
+.newsletterStatus { min-height: 1.2em; margin: .4rem 0 0; font-size: .8rem; }

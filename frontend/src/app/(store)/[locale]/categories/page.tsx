@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { CategoryList } from "@/components/category-list";
-import { getCategories, getProducts, withCategoryImages, type Category } from "@/lib/catalog";
+import { categoriesWithProducts, getCategories, getProducts, withCategoryImages, type Category } from "@/lib/catalog";
 import { parseCatalogPage } from "@/lib/catalog-query";
 import { getMessages, isLocale, type Locale } from "@/lib/i18n";
 import { localizedPageMetadata } from "@/lib/seo";
@@ -35,7 +35,7 @@ export default async function CategoriesPage({ params, searchParams }: { params:
   } else {
     apiUnavailable = true;
   }
-  if (productResult.status === "fulfilled") categories = withCategoryImages(categories, productResult.value.data);
+  if (productResult.status === "fulfilled") categories = withCategoryImages(categoriesWithProducts(categories, productResult.value.data), productResult.value.data);
   if (!apiUnavailable && page > Math.max(totalPages, 1)) {
     redirect(totalPages > 0 ? `/${locale}/categories?page=${totalPages}` : `/${locale}/categories`);
   }

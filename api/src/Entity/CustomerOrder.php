@@ -101,6 +101,17 @@ class CustomerOrder
     public function addItem(OrderItem $item): self { if (!$this->items->contains($item)) { $this->items->add($item); $item->setOrder($this); } return $this; }
     /** @return Collection<int, OrderAddress> */
     public function getAddresses(): Collection { return $this->addresses; }
+    /** Recipient of the shipping address, used to show who ordered in the admin. */
+    public function getShippingAddress(): ?OrderAddress
+    {
+        foreach ($this->addresses as $address) {
+            if ($address->getType() === 'shipping') {
+                return $address;
+            }
+        }
+
+        return null;
+    }
     public function addAddress(OrderAddress $address): self { if (!$this->addresses->contains($address)) { $this->addresses->add($address); $address->setOrder($this); } return $this; }
     /** @return Collection<int, OrderStatusHistory> */
     public function getStatusHistory(): Collection { return $this->statusHistory; }

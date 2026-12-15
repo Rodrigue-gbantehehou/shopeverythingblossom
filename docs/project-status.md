@@ -15,6 +15,10 @@ Dernière mise à jour : 2026-12-14
 - Une section FAQ dépliable bilingue est ajoutée à l'accueil; elle affiche jusqu'à cinq entrées publiées par l'API et se masque si aucune FAQ n'est publiée.
 - Les notes d'état datées ci-dessous décrivent l'historique au moment de leur rédaction. Toute mention antérieure de variantes, marchés, tarifs par variante ou de plusieurs devises est remplacée par la décision du 2026-12-14.
 
+## Résolution du précontrôle de migration production — 2026-12-15
+
+- La migration production `Version20261214120000` a interrompu son précontrôle car un produit possède plusieurs variantes. Le propriétaire confirme que ces variantes peuvent être supprimées. La migration est ajustée pour laisser sans prix et avec stock nul tout produit ayant plusieurs variantes, regrouper les quantités d'anciennes lignes de panier pour un même produit, et conserver les instantanés des commandes. Le propriétaire doit saisir le prix et le stock de ce produit après migration. Les autres blocages du précontrôle restent actifs.
+
 ## Mise à jour de préparation — 2026-12-09
 
 - Le checkout Kkiapay et la réception de webhooks sont présents dans le code courant, avec vérification serveur avant confirmation. Cela ne constitue pas une validation du compte marchand, des clés/webhook de production, des notifications réseau O2switch ou d’un paiement réel. Flutterwave reste un choix commercial mais aucun adaptateur n’est livré dans `api/` ; ne pas le proposer comme opérationnel.

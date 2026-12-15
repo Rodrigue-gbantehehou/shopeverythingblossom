@@ -1,7 +1,7 @@
 # Catalogue produit sans variantes ni marchés
 
 - Date : 2026-12-14
-- Statut : approuvé par le propriétaire; code refactorisé et migration avec précontrôle ajoutée, données de production à vérifier avant application
+- Statut : approuvé par le propriétaire; le 2026-12-15, le propriétaire confirme que les variantes restantes peuvent être supprimées lors de la migration
 - Motif : simplifier la gestion du catalogue et de la vente.
 
 ## Décision confirmée
@@ -15,10 +15,12 @@
 - Le prix promotionnel s'applique tant qu'il est renseigné; aucune date de début ou de fin n'est prévue.
 - L'historique des commandes conserve les montants et informations instantanés enregistrés au moment de chaque commande.
 
-## Règles restant à confirmer avant la migration
+## Traitement approuvé des anciennes variantes multiples (2026-12-15)
 
-- Le traitement du stock, des prix et des promotions historiques lorsque plusieurs variantes d'un produit divergent.
-- Le règlement ou l'expiration des paiements en attente avant migration.
+- Pour un produit ayant plusieurs variantes, ne pas choisir arbitrairement l'un de leurs prix ou stocks : le nouveau prix reste vide et le stock passe à zéro. Le propriétaire renseigne ensuite les valeurs du produit dans l'administration.
+- Les lignes de panier de plusieurs variantes du même produit sont regroupées en une ligne produit et leurs quantités sont additionnées.
+- Les instantanés des anciennes lignes de commande sont conservés; ils ne servent plus de variantes vendables.
+- Les prix de marché divergents, promotions planifiées, réservations, paiements en attente et paniers checkout actifs restent des blocages de migration et doivent être résolus avant le DDL.
 
 ## Conséquences d'implémentation
 
@@ -26,5 +28,5 @@
 - Retirer les entités, tables et routes de variantes, marchés, prix de marché, promotions planifiées, mouvements de stock et stock par variante.
 - Garder une préquantité par produit et restaurer cette quantité si un paiement échoue ou expire.
 - Conserver le système de catégories et les instantanés des lignes de commande.
-- Convertir les données avec une nouvelle migration vers l'avant. Elle contrôle d'abord les variantes multiples, prix de marché divergents, promotions planifiées, réservations ou paiements en attente et interrompt sans suppression si elle rencontre un conflit.
+- Convertir les données avec une migration vers l'avant. Les produits avec plusieurs variantes sont autorisés selon le traitement approuvé ci-dessus; les conflits opérationnels encore ouverts sont contrôlés avant le DDL et interrompent la migration sans modification de schéma.
 - Sauvegarder la base et vérifier les données de production avant d'appliquer la migration; aucune table de production n'est supprimée par cette décision documentaire.

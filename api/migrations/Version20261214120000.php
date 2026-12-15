@@ -24,7 +24,6 @@ final class Version20261214120000 extends AbstractMigration
         // Complete every conflict check before queuing any DDL. MySQL DDL cannot
         // be rolled back, so ambiguous operational data must stop the migration.
         $conflicts = [
-            'products with multiple variants' => (int) $this->connection->fetchOne('SELECT COUNT(*) FROM (SELECT product_id FROM product_variant GROUP BY product_id HAVING COUNT(*) > 1) conflicts'),
             'non-XOF or divergent variant/market prices' => (int) $this->connection->fetchOne("SELECT COUNT(DISTINCT variant.id) FROM product_variant variant LEFT JOIN product_variant_market_price market_price ON market_price.variant_id = variant.id LEFT JOIN sales_market market ON market.id = market_price.market_id WHERE variant.currency <> 'XOF' OR (market_price.id IS NOT NULL AND (market.currency <> 'XOF' OR market_price.amount_minor <> variant.price_minor))"),
             'scheduled promotions' => (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product_promotion'),
             'reserved inventory' => (int) $this->connection->fetchOne('SELECT COUNT(*) FROM inventory_stock WHERE reserved > 0'),
@@ -38,10 +37,18 @@ final class Version20261214120000 extends AbstractMigration
         }
 
         $this->addSql('ALTER TABLE product ADD price_minor INT DEFAULT NULL, ADD promotion_price_minor INT DEFAULT NULL, ADD stock_quantity INT DEFAULT 0 NOT NULL');
-        $this->addSql('UPDATE product p INNER JOIN product_variant v ON v.product_id = p.id LEFT JOIN inventory_stock s ON s.variant_id = v.id SET p.price_minor = v.price_minor, p.stock_quantity = COALESCE(s.on_hand, 0)');
+        // Preserve price and stock only when a product has one unambiguous
+        // variant. Products with multiple variants need owner-entered values.
+        $this->addSql('UPDATE product p LEFT JOIN (SELECT product_id, MIN(id) AS variant_id FROM product_variant GROUP BY product_id HAVING COUNT(*) = 1) single_variant ON single_variant.product_id = p.id LEFT JOIN product_variant v ON v.id = single_variant.variant_id LEFT JOIN inventory_stock s ON s.variant_id = v.id SET p.price_minor = v.price_minor, p.stock_quantity = COALESCE(s.on_hand, 0)');
 
         $this->addSql('ALTER TABLE cart_item ADD product_id CHAR(36) DEFAULT NULL');
         $this->addSql('UPDATE cart_item ci INNER JOIN product_variant v ON v.id = ci.variant_id SET ci.product_id = v.product_id');
+        // A cart may contain multiple variants of the same product. Merge
+        // their quantities before enforcing the new one-line-per-product key.
+        $this->addSql('CREATE TEMPORARY TABLE migration_cart_product_merge AS SELECT cart_id, product_id, MIN(id) AS keep_id, SUM(quantity) AS quantity FROM cart_item GROUP BY cart_id, product_id HAVING COUNT(*) > 1');
+        $this->addSql('UPDATE cart_item ci INNER JOIN migration_cart_product_merge merged ON merged.keep_id = ci.id SET ci.quantity = merged.quantity');
+        $this->addSql('DELETE ci FROM cart_item ci INNER JOIN migration_cart_product_merge merged ON merged.cart_id = ci.cart_id AND merged.product_id = ci.product_id WHERE ci.id <> merged.keep_id');
+        $this->addSql('DROP TEMPORARY TABLE migration_cart_product_merge');
         $this->addSql('ALTER TABLE cart_item DROP FOREIGN KEY FK_F0FE25273B69A9AF');
         $this->addSql('DROP INDEX IDX_F0FE25273B69A9AF ON cart_item');
         $this->addSql('DROP INDEX uniq_cart_variant ON cart_item');

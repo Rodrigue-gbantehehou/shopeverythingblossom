@@ -51,6 +51,9 @@ export default async function InformationPage({ params }: { params: Promise<{ lo
   const faqs = page === "faq" ? await getPublishedFaqs(locale) : [];
   const faqContact = page === "faq" ? await getPublishedCmsPage("contact", locale).catch(() => null) : null;
   const faqWhatsapp = faqContact?.body.match(/WhatsApp\s*:?\s*([+\d][\d\s().-]+)/i)?.[1]?.replace(/\D/g, "");
+  const aboutContact = page === "about" ? await getPublishedCmsPage("contact", locale).catch(() => null) : null;
+  const aboutWhatsapp = aboutContact?.body.match(/WhatsApp\s*:?\s*([+\d][\d\s().-]+)/i)?.[1]?.replace(/\D/g, "");
+  const aboutEmail = aboutContact?.body.match(/e-?mail\s*:?\s*([^\s]+@[^\s]+)/i)?.[1];
 
   const intro = (title: string, description?: string) => (
     <header className="ds-page-intro">
@@ -105,6 +108,43 @@ export default async function InformationPage({ params }: { params: Promise<{ lo
   }
 
   const backLink = <Link className="button button-outline" href={`/${locale}/shop`}>{messages.backToCollection}</Link>;
+
+  if (page === "about" && cmsPage) {
+    const paragraphs = cmsPage.body.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
+    return <main id="main-content" className={`ds-page ${styles.infoShell}`}>
+      <header className="ds-page-intro">
+        <nav aria-label={messages.navigationLabel}>
+          <ol className="ds-breadcrumb">
+            <li><Link href={`/${locale}`}>{messages.breadcrumbHome}</Link></li>
+            <li aria-current="page">{cmsPage.title}</li>
+          </ol>
+        </nav>
+      </header>
+      <section className={`home-faq-section ${styles.aboutSection}`} aria-labelledby="about-page-title">
+        <div className={`home-faq-section-inner ${styles.aboutColumns}`}>
+          <div className={styles.aboutIntro}>
+            <p className="eyebrow">{messages.contactLocationValue}</p>
+            <h1 id="about-page-title">{cmsPage.title}</h1>
+            {paragraphs[0] && <p className={styles.aboutLead}>{paragraphs[0]}</p>}
+            <div className="home-faq-help">
+              <p className="home-faq-help-title">{messages.contactWaysTitle}</p>
+              <p>{messages.contactWaysDescription}</p>
+              <div className="home-faq-help-actions">
+                {aboutWhatsapp && <a className="button button-primary" href={`https://wa.me/${aboutWhatsapp}`} target="_blank" rel="noopener noreferrer">{messages.whatsappChatLabel}</a>}
+                {aboutEmail && <a className="text-link" href={`mailto:${aboutEmail}`}>{messages.contactEmailLabel}</a>}
+              </div>
+            </div>
+          </div>
+          <div className={styles.aboutDetails}>
+            {paragraphs.slice(1).map((paragraph, index) => <article className={styles.aboutDetail} key={index}>
+              <span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+              <p>{paragraph}</p>
+            </article>)}
+          </div>
+        </div>
+      </section>
+    </main>;
+  }
 
   if (page === "faq" && faqs.length > 0) return <main id="main-content" className={`ds-page ${styles.infoShell}`}>
     <header className="ds-page-intro">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import type { Locale } from "@/lib/i18n";
@@ -8,6 +8,7 @@ import { getMessages } from "@/lib/i18n";
 import { formatPrice, resolveProductImage, type Product } from "@/lib/catalog";
 import { useWishlist } from "@/lib/wishlist";
 import { useCart } from "@/lib/cart";
+import { ApiRequestError } from "@/lib/session";
 import { StarRating } from "@/components/star-rating";
 import styles from "./product-card.module.css";
 
@@ -19,7 +20,12 @@ export function ProductCard({ product, locale, eagerImage = false }: { product: 
     return src ? [{ ...image, src }] : [];
   });
   const touchStartX = useRef<number | null>(null);
+  const mediaRef = useRef<HTMLDivElement | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [mediaInView, setMediaInView] = useState(false);
+  const [rotationPaused, setRotationPaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [pageVisible, setPageVisible] = useState(true);
   const currentImageIndex = images.length ? activeImageIndex % images.length : 0;
   const activeImage = images[currentImageIndex];
   const regularPrice = product.price && product.promotionPrice && product.promotionPrice.amountMinor < product.price.amountMinor ? product.price : null;
@@ -31,9 +37,38 @@ export function ProductCard({ product, locale, eagerImage = false }: { product: 
   const canBuy = product.price !== null && product.inStock && product.stockQuantity > 0;
   const [cartMessage, setCartMessage] = useState("");
   const [adding, setAdding] = useState(false);
-  const showPreviousImage = () => setActiveImageIndex((index) => (index - 1 + images.length) % images.length);
-  const showNextImage = () => setActiveImageIndex((index) => (index + 1) % images.length);
-  const imageCounter = messages.galleryImageCount.replace("{current}", String(currentImageIndex + 1)).replace("{total}", String(images.length));
+  const [cartError, setCartError] = useState("");
+  const showPreviousImage = useCallback(() => setActiveImageIndex((index) => (index - 1 + images.length) % images.length), [images.length]);
+  const showNextImage = useCallback(() => setActiveImageIndex((index) => (index + 1) % images.length), [images.length]);
+
+  useEffect(() => {
+    const node = mediaRef.current;
+    if (!node || images.length < 2) return;
+    const observer = new IntersectionObserver(([entry]) => setMediaInView(entry.isIntersecting), { threshold: 0.2 });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [images.length]);
+
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(preference.matches);
+    update();
+    preference.addEventListener("change", update);
+    return () => preference.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    const update = () => setPageVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", update);
+    update();
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+
+  useEffect(() => {
+    if (images.length < 2 || !mediaInView || rotationPaused || reducedMotion || !pageVisible) return;
+    const timer = window.setInterval(showNextImage, 4000);
+    return () => window.clearInterval(timer);
+  }, [images.length, mediaInView, pageVisible, reducedMotion, rotationPaused, showNextImage]);
 
   async function addToCart() {
     if (!canBuy || adding) return;
@@ -41,10 +76,15 @@ export function ProductCard({ product, locale, eagerImage = false }: { product: 
     setCartMessage("");
     try {
       await add(product.id, 1);
+      setCartError("");
       setCartMessage(messages.addedToBag);
+
       window.setTimeout(() => setCartMessage(""), 2500);
-    } catch {
-      setCartMessage(messages.requestFailed);
+    } catch (error) {
+      const text = error instanceof ApiRequestError ? error.message : messages.requestFailed;
+      setCartError(text);
+      setCartMessage(text);
+      window.setTimeout(() => setCartError(""), 4000);
     } finally {
       setAdding(false);
     }
@@ -67,7 +107,7 @@ export function ProductCard({ product, locale, eagerImage = false }: { product: 
 
   return (
     <article className={`shop-card shop-card-square ${styles.card}`}>
-      <div className={`dz-media ${styles.media}`} role="group" aria-label={`${product.name ?? product.slug} · ${messages.productGalleryLabel}`} onTouchStart={(event) => { touchStartX.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={(event) => {
+      <div ref={mediaRef} className={`dz-media ${styles.media}`} role="group" aria-label={`${product.name ?? product.slug} · ${messages.productGalleryLabel}`} onMouseEnter={() => setRotationPaused(true)} onMouseLeave={() => setRotationPaused(false)} onFocusCapture={() => setRotationPaused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setRotationPaused(false); }} onTouchStart={(event) => { touchStartX.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={(event) => {
         const start = touchStartX.current;
         const end = event.changedTouches[0]?.clientX;
         touchStartX.current = null;
@@ -85,8 +125,6 @@ export function ProductCard({ product, locale, eagerImage = false }: { product: 
           <button type="button" className={`${styles.galleryControl} ${styles.galleryNext}`} aria-label={messages.galleryNextImage} onTouchStart={(event) => event.stopPropagation()} onClick={showNextImage}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
           </button>
-          <span className={styles.galleryCount} aria-hidden="true">{currentImageIndex + 1} / {images.length}</span>
-          <span className="visually-hidden" aria-live="polite" aria-atomic="true">{imageCounter}</span>
         </>}
         {renderActions("shop-meta")}
         <span className="visually-hidden" aria-live="polite">{cartMessage}</span>

@@ -15,6 +15,14 @@ Pour toute conception ou implémentation backend, lire également [`backend-api-
 
 Le contrat des routes backend réellement disponibles est résumé dans [`api-contract.md`](api-contract.md) et exposé en OpenAPI depuis l'application.
 
+Les catégories utilisent désormais une icône vectorielle choisie obligatoirement dans l’administration, sans images de catégorie ; voir [`decisions/2026-12-17-illustrations-vectorielles-categories.md`](decisions/2026-12-17-illustrations-vectorielles-categories.md).
+
+Le contenu bilingue initial de la FAQ et l’état des pages publiques sont dans [`proposals/2026-12-17-contenus-faq-et-pages-publiques.md`](proposals/2026-12-17-contenus-faq-et-pages-publiques.md). La commande `cd api; php bin/console app:content:seed-faq` crée et publie les questions FAQ en base ; elle conserve les entrées déjà existantes pour ne pas écraser les modifications du propriétaire. La page vitrine continue à lire les FAQ depuis l’API. Après déploiement et configuration de l’environnement serveur, lancer `php bin/console app:content:seed-faq --env=prod --no-interaction` depuis le dossier `api`.
+
+Le catalogue public place les produits tarifés avant ceux dont le prix reste à confirmer, sans modifier le tri par date à l’intérieur de chaque groupe ; voir [`decisions/2026-12-17-tri-public-produits-tarifes.md`](decisions/2026-12-17-tri-public-produits-tarifes.md).
+
+Le bandeau bilingue de la boutique défile au-dessus de l’en-tête principal et reste visible avec celui-ci pendant le défilement de la page. Il présente la diversité du catalogue. Le pied de page n’affiche pas de promesse de livraison ni de paiement sécurisé ; son bloc newsletter reste réduit à un titre, une phrase et le formulaire. Voir [`decisions/2026-12-18-bandeau-defilant-et-mentions-livraison.md`](decisions/2026-12-18-bandeau-defilant-et-mentions-livraison.md).
+
 La soumission des avis clients, leur modération obligatoire et l'absence de vérification d'achat sont décrites dans [`decisions/2026-12-05-soumission-avis-clients.md`](decisions/2026-12-05-soumission-avis-clients.md) (proposition en attente de validation).
 
 L'aperçu des coupons dans le panier et les questions commerciales encore ouvertes (premier achat, newsletters et rédemption) sont décrits dans [`decisions/2026-12-02-aperçu-coupon-panier.md`](decisions/2026-12-02-aperçu-coupon-panier.md).
@@ -23,13 +31,25 @@ Les règles approuvées des promotions produit, des dates au fuseau de Cotonou e
 
 L'espace d'administration utilise un cadre distinct de la boutique avec barre latérale; voir [`decisions/2026-12-02-interface-admin-independante.md`](decisions/2026-12-02-interface-admin-independante.md).
 
+Les formulaires admin doivent rester compacts, avec des libellés courts, une seule rangée d’actions et les outils secondaires repliés par défaut ; voir [`decisions/2026-12-17-formulaires-admin-simples.md`](decisions/2026-12-17-formulaires-admin-simples.md).
+
+Le panneau de filtres de la boutique reste compact sur ordinateur et téléphone, sans retirer de filtres ; voir [`decisions/2026-12-18-filtres-boutique-compacts.md`](decisions/2026-12-18-filtres-boutique-compacts.md).
+
+Les photos multiples des cartes produit défilent automatiquement tant que la carte est visible ; le compteur est supprimé et le rail « La collection » reste manuel. Voir [`decisions/2026-12-18-defilement-photos-cartes-produit.md`](decisions/2026-12-18-defilement-photos-cartes-produit.md).
+
+Les codes-barres et références internes restent dans l’administration ; les réponses publiques du catalogue et les fiches ne les exposent pas. Voir [`decisions/2026-12-18-references-produit-privees.md`](decisions/2026-12-18-references-produit-privees.md).
+
 Le gestionnaire bilingue de preferences cookies, son stockage de premiere partie et les regles d integration des futurs traceurs sont decrits dans [`decisions/2026-12-03-audit-cookies-et-traceurs.md`](decisions/2026-12-03-audit-cookies-et-traceurs.md). La qualification juridique et l inventaire de la production restent a confirmer.
 
 Le propriétaire a étendu Sikaluxart comme référence visuelle à tout le frontend tout en maintenant la palette Blossom et les règles métier/API ; voir [`decisions/2026-12-02-design-sikaluxart-frontend.md`](decisions/2026-12-02-design-sikaluxart-frontend.md).
 
 La règle approuvée pour les cartes et panneaux à coins droits s'applique au site entier ; voir [`decisions/2026-12-02-cartes-a-coins-droits.md`](decisions/2026-12-02-cartes-a-coins-droits.md).
 
-Les motifs d'interface Sikaluxart adaptés à Blossom sont décrits dans [`decisions/2026-12-02-inspiration-design-sikaluxart.md`](decisions/2026-12-02-inspiration-design-sikaluxart.md). Le méga-menu responsive alimenté par les catégories API est approuvé et décrit dans [`decisions/2026-12-04-mega-menu-responsive.md`](decisions/2026-12-04-mega-menu-responsive.md).
+Les motifs d'interface Sikaluxart adaptés à Blossom sont décrits dans [`decisions/2026-12-02-inspiration-design-sikaluxart.md`](decisions/2026-12-02-inspiration-design-sikaluxart.md). La navigation actuelle utilise un lien direct « Shop » sans sous-menu, selon la décision approuvée du 2026-12-17 dans [`decisions/2026-12-17-navigation-sans-menu-deroulant.md`](decisions/2026-12-17-navigation-sans-menu-deroulant.md). L’ancienne décision du méga-menu est conservée comme historique.
+
+Le hero de l’accueil conserve le carrousel des produits API avec les tuiles « New in » et « Our pick / Promotions » à droite ; il accepte aussi des campagnes textuelles bilingues sans image. La proposition temporaire de retrait de cette colonne a été retirée par le propriétaire ; son historique est conservé dans [`decisions/2026-12-17-hero-carrousel-sans-colonne-laterale.md`](decisions/2026-12-17-hero-carrousel-sans-colonne-laterale.md).
+
+Le carrousel peut également afficher des campagnes textuelles bilingues sans image, administrées avec une destination vers la boutique ou une catégorie active ; voir [`decisions/2026-12-18-campagnes-texte-hero.md`](decisions/2026-12-18-campagnes-texte-hero.md).
 
 Le modèle relationnel complet à implémenter est décrit dans [`database-model.md`](database-model.md).
 

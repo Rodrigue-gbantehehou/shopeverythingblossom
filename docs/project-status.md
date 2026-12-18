@@ -1,6 +1,47 @@
 # État du projet
 
-Dernière mise à jour : 2026-12-14
+Dernière mise à jour : 2026-12-18
+
+## Campagnes texte sans image dans le hero — 2026-12-18
+
+- L’administration des campagnes accepte désormais le format « message texte », avec titre, texte facultatif, libellé de bouton et destination vers la boutique ou une catégorie active. Les textes sont bilingues EN/FR, anglais obligatoire et français facultatif ; aucun visuel n’est requis.
+- Le carrousel présente ces diapositives avec une composition typographique de marque, en conservant le défilement automatique existant. Aucun texte promotionnel n’a été inventé ou publié par défaut.
+- Migration `Version20261217232148` générée par Doctrine et appliquée à la base locale `shop_everything_blossom`. TypeScript, syntaxe PHP et cohérence du schéma ont été vérifiés. Aucun test applicatif n’a été ajouté ou exécuté.
+- Le contrat est décrit dans [`api-contract.md`](api-contract.md) et la décision approuvée dans [`decisions/2026-12-18-campagnes-texte-hero.md`](decisions/2026-12-18-campagnes-texte-hero.md).
+
+## Bandeau supérieur et mentions de livraison — 2026-12-18
+
+- Le bandeau présente la diversité du catalogue (beauté, mode, maison et quotidien) sans revendiquer une zone de livraison. Il est placé dans l’en-tête collant, au-dessus du menu, et défile en anglais/français ; l’animation est suspendue au survol et désactivée lorsque le système demande une réduction des animations.
+- Le pied de page n’annonce plus de pays desservis, de livraison depuis Cotonou ni de paiement sécurisé. Les modalités de livraison restent convenues après la commande, selon la décision métier existante.
+- Voir [`decisions/2026-12-18-bandeau-defilant-et-mentions-livraison.md`](decisions/2026-12-18-bandeau-defilant-et-mentions-livraison.md).
+
+## FAQ bilingue — 2026-12-17
+
+- La commande `api/bin/console app:content:seed-faq` crée et publie huit FAQ anglais/français dans la base configurée. Elle préserve les entrées déjà présentes.
+- Exécution locale confirmée en environnement `dev` : huit entrées créées. L’API publique `/api/v1/faqs` renvoie les huit questions dans les deux langues ; une seconde exécution a préservé les entrées sans en créer de doublons.
+- Après déploiement du code et configuration de la base de production, lancer depuis `api` : `php bin/console app:content:seed-faq --env=prod --no-interaction`. Aucun schéma supplémentaire n’est ajouté par cette commande.
+
+## Tri des produits publics — 2026-12-17
+
+- L’API place les produits avec un prix courant avant les produits non tarifés. L’ordre du plus récent au plus ancien est conservé dans chacun des deux groupes ; modifier le prix seul ne change donc pas la position au sein du groupe.
+- Comme le tri est appliqué dans la requête publique avant pagination, l’accueil et la boutique reçoivent les produits tarifés dans les premières pages. Voir [`decisions/2026-12-17-tri-public-produits-tarifes.md`](decisions/2026-12-17-tri-public-produits-tarifes.md).
+
+## Correction du hero — 2026-12-17
+
+- À la demande du propriétaire, la composition précédente est restaurée : carrousel à côté des tuiles « New in » et « Our pick / Promotions ». La décision temporaire de retrait de la colonne est marquée retirée.
+- La tuile « New in » présente maintenant un produit du catalogue API sur une image pleine surface, avec un dégradé inférieur pour le nom et le prix lorsqu’il est fourni. Le produit le plus récent avec image est choisi selon l’ordre renvoyé par l’API.
+- L’image du carrousel reprend le traitement des cartes produit : cadre carré ivoire, bordure discrète et image en `cover` sans marge intérieure.
+- Sur les écrans jusqu’à 640 px, le carrousel de gauche reste visible ; les deux tuiles de droite « New in » et « Our pick » sont masquées. La navigation des catégories reste visible. L’affichage bureau ne change pas.
+- Sur mobile, le header de l’accueil ne reste plus superposé au défilement et le menu ouvert réserve son espace avant le héros. Le héros est compact : image carrée de produit à gauche, nom, description, prix et bouton dans un panneau ivoire à droite ; l’étiquette de catégorie y est masquée.
+- Les corrections indépendantes sont gardées : les diapositives utilisent les références, textes et prix reçus de l’API ; les produits de démonstration utilisent leurs propres images distantes. Sur mobile, seules le carrousel et les catégories restent visibles ; les tuiles « New in » et « Our pick » sont masquées.
+- Vérifications : `npm run typecheck` passe ; `/en` répond HTTP 200 et le HTML contient le carrousel, les deux tuiles et le nouveau visuel unique pleine surface. `git diff --check` ciblé sur les fichiers du hero passe.
+
+## Historique retiré — hero produit sans colonne latérale — 2026-12-17
+
+- La colonne « New in / Our pick » est retirée. Le hero occupe toute la largeur et ses diapositives reprennent le nom, la catégorie, le prix disponible et la route produit renvoyés par l’API. Les fiches de démonstration affichent l’avis bilingue indiquant que prix et disponibilité sont à confirmer.
+- Les visuels des produits de démonstration proviennent désormais des chemins d’images distants renvoyés pour le produit concerné ; le visuel local papaye partagé par Toy Story et Nike est écarté. L’image produit est présentée sans recadrage et le contenu mobile ne passe plus par-dessus le cadre.
+- Vérification : `npm run typecheck` passe. La page locale répond HTTP 200 avec 24 produits API ; le HTML serveur ne contient plus la colonne et le premier visuel utilise l’image Open Products Facts du produit Nike.
+- Limite constatée : sur le serveur PHP local courant, `/media/{fichier}` renvoie encore du HTML PHP au lieu du fichier image. Le hero de démonstration évite ces références locales, mais les autres visuels provenant de `/media` restent à corriger dans le démarrage/routage local.
 
 ## Mise à jour — SEO, catégories et accueil — 2026-12-14
 
@@ -154,3 +195,27 @@ La hiérarchie des catégories est présente dans le schéma et l'API mais sa d�
 
 - L’audit des stockages navigateur n’a trouvé aucun SDK d’analyse/publicité tiers dans le code inspecté. Les cookies d’authentification et panier, le marché choisi, les souhaits sauvegardés et le stockage de la fermeture newsletter sont recensés dans `decisions/2026-12-03-audit-cookies-et-traceurs.md`.
 - La fenetre newsletter reste fermee en memoire pendant la navigation courante. Le gestionnaire de preferences cookies EN/FR affiche les categories necessaires, mesure d audience et marketing, memorise le choix dans un cookie de premiere partie six mois et se rouvre depuis le pied de page. Aucun SDK analytique ou publicitaire n est installe ; leurs preferences n activent donc aucun service. Aucun stockage backend n est ajoute. Les injections de production et la qualification juridique par marche restent a verifier.
+
+## Mise à jour — 2026-12-17
+
+### Formulaires admin
+
+- Le gestionnaire de galerie secondaire est ouvert depuis le champ photo dans une fenêtre séparée ; il ne s’affiche plus sous les boutons du formulaire produit. Les explications SEO automatiques et le texte d’aide de description ont été retirés du formulaire produit.
+- Les formulaires dédiés partagent une seule rangée d’actions en bas ; « Annuler » revient à la liste au lieu d’afficher un second bouton dans le titre. La largeur de formulaire et les aides ont été compactées pour garder les écrans de saisie lisibles.
+- La direction générale de simplification des formulaires admin est approuvée et consignée dans `decisions/2026-12-17-formulaires-admin-simples.md`. Après déplacement de la galerie, `npm run typecheck` et `git diff --check` passent. Aucun test applicatif ni contrôle visuel navigateur n’est effectué.
+
+- Les catégories utilisent des icônes vectorielles choisies dans l’administration ; le choix est obligatoire pour créer ou modifier une catégorie. L’accueil et la page Catégories n’affichent plus d’image de catégorie ni d’image de produit en remplacement. Les neuf catégories présentes en local ont reçu une illustration adaptée via la commande d’initialisation idempotente.
+- Le contrat API des catégories ne renvoie plus ni n’accepte `imagePath`. Les chemins historiques en base sont conservés mais inutilisés pour éviter une suppression de données. Les icônes sont locales au frontend, bilingues et sans service tiers.
+- Le panneau déroulant sous « Shop » et le tiroir de navigation secondaire ont été retirés. « Shop » ouvre directement la boutique ; la navigation reste horizontale sur ordinateur et utilise un panneau compact sur mobile/tablette. Le header ne charge plus les catégories ni un produit vedette.
+- `npm run typecheck` et `php -l` sur les DTO, services et contrôleur média concernés passent. Une ancienne espace finale dans `frontend/src/components/product-card.tsx` a depuis été retirée. Aucun test applicatif n’est exécuté.
+
+## Mise à jour — 2026-12-18
+
+- Les photos des cartes produit tournent automatiquement toutes les quatre secondes lorsque la carte est visible. La rotation marque une pause au survol et au focus, s’arrête lorsque l’onglet est masqué et respecte `prefers-reduced-motion`.
+- Le compteur numérique des cartes est supprimé ; les boutons directionnels et le geste tactile restent disponibles. Le rail « La collection » demeure manuel conformément aux consignes.
+- Décision : `decisions/2026-12-18-defilement-photos-cartes-produit.md`. Vérification : `npm run typecheck` passe ; aucune suite de tests n’est exécutée.
+- Les codes-barres/références ne sont plus présents dans les réponses publiques ni les détails ou filtres publics du catalogue. L’API d’administration conserve la valeur ; les slugs publics retirent le suffixe qui correspond exactement au code-barres.
+- Décision : `decisions/2026-12-18-references-produit-privees.md`. Vérifications : `npm run typecheck`, `php -l` et `git diff --check` passent ; la lecture du produit par l’API locale ne contient plus `barcode`, la recherche publique par l’ancien code renvoie zéro résultat et le slug public n’en porte plus le suffixe. Aucun test applicatif n’est exécuté.
+- Le panneau de filtres public est resserré sur ordinateur. Sur téléphone, il s’ouvre comme une boîte de dialogue centrée, plus courte, avec les filtres Catégorie et Marque côte à côte ; les commandes d’effacement et d’application sont regroupées.
+- Le nombre à côté du bouton de filtre est libellé « résultats » en anglais et en français pour le distinguer du panier.
+- Décision : `decisions/2026-12-18-filtres-boutique-compacts.md`. Vérifications : typage passe, `git diff --check` passe et les pages `/en/shop` et `/fr/shop` répondent HTTP 200. Aucun test applicatif ni contrôle visuel navigateur n’est effectué.

@@ -7,11 +7,11 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 #[OA\Schema(
     schema: 'UpdateCategoryInput',
-    required: ['slug', 'active', 'parentId', 'translations'],
+    required: ['slug', 'active', 'parentId', 'translations', 'icon'],
     properties: [
         new OA\Property(property: 'slug', type: 'string', maxLength: 180, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'),
         new OA\Property(property: 'active', type: 'boolean'),
-        new OA\Property(property: 'imagePath', type: 'string', nullable: true, maxLength: 255, pattern: '^/media/[a-f0-9]{32}\\.(jpg|png|webp)$'),
+        new OA\Property(property: 'icon', type: 'string', maxLength: 40),
         new OA\Property(property: 'parentId', type: 'string', format: 'uuid', nullable: true),
         new OA\Property(property: 'translations', type: 'object', required: ['en'], properties: [
             new OA\Property(property: 'en', type: 'object', required: ['name'], properties: [
@@ -43,9 +43,10 @@ final readonly class UpdateCategoryInput
         #[Assert\Type('array')]
         #[Assert\Count(min: 1, max: 2)]
         public array $translations,
-        #[Assert\Length(max: 255)]
-        #[Assert\Regex(pattern: '#^/media/[a-f0-9]{32}\.(?:jpg|png|webp)$#D')]
-        public ?string $imagePath = null,
+        #[Assert\NotBlank]
+        #[Assert\Length(max: 40)]
+        #[Assert\Regex(pattern: '#^[a-z][a-z0-9-]{1,39}$#D')]
+        public ?string $icon = null,
     ) {
     }
 }

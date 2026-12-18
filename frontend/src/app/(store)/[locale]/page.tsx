@@ -3,9 +3,10 @@ import NextImage from "next/image";
 import Link from "next/link";
 import { ProductCard } from "@/components/product-card";
 import { ProductCarousel } from "@/components/product-carousel";
-import { HeroProductStack } from "@/components/hero-product-stack";
-import { getProducts, resolveProductImage, type Product } from "@/lib/catalog";
-import { getPublishedCmsPage, getPublishedFaqs } from "@/lib/content";
+import { CategoryIcon } from "@/components/category-icon";
+import { HomeHeroSlider, type HeroSlide } from "@/components/home-hero-slider";
+import { formatPrice, getCategories, getProducts, resolveProductImage, type Category, type Product } from "@/lib/catalog";
+import { getActiveBanners, getPublishedCmsPage, getPublishedFaqs } from "@/lib/content";
 import { getMessages, isLocale, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { localizedPageMetadata } from "@/lib/seo";
@@ -27,62 +28,125 @@ export default async function HomePage({
 
   const locale: Locale = localeParam;
   const messages = getMessages(locale);
-  const [catalog, faqs] = await Promise.all([
-    getProducts(locale, 1, 23).then(
+  const [catalog, faqs, banners, allCategories] = await Promise.all([
+    getProducts(locale, 1, 100).then(
       (result) => ({ products: result.data, apiUnavailable: false }),
       () => ({ products: [] as Product[], apiUnavailable: true }),
     ),
     getPublishedFaqs(locale),
+    getActiveBanners(locale).catch(() => []),
+    getCategories(locale, 1, 100).then((result) => result.data, () => [] as Category[]),
   ]);
   const contactPage = await getPublishedCmsPage("contact", locale).catch(() => null);
   const whatsappNumber = contactPage?.body.match(/WhatsApp\s*:?\s*([+\d][\d\s().-]+)/i)?.[1]?.replace(/\D/g, "");
   const whatsappHref = whatsappNumber ? `https://wa.me/${whatsappNumber}` : null;
   const { products, apiUnavailable } = catalog;
-  const heroProducts = products
-    .filter((product) => product.images.length > 0)
-    .sort((a, b) => Number(b.featured) - Number(a.featured))
-    .slice(0, 3);
-  const heroProductIds = new Set(heroProducts.map((product) => product.id));
-  const remainingProducts = products.filter((product) => !heroProductIds.has(product.id));
-  // With a small catalogue the hero takes most products; show the whole catalogue instead of one lonely card.
-  const homeGridProducts = (remainingProducts.length >= 4 ? remainingProducts : products).slice(0, 10);
-  const collectionProducts = remainingProducts.slice(10);
-  // The editorial block shows a real catalogue product (featured first, ideally one not already in the hero).
-  const editorialCandidates = products.filter((product) => product.images.length > 0).sort((a, b) => Number(b.featured) - Number(a.featured));
-  const editorialProduct = editorialCandidates.find((product) => !heroProductIds.has(product.id)) ?? editorialCandidates[0];
-  const editorialCover = editorialProduct ? editorialProduct.images.find((image) => image.cover) ?? editorialProduct.images[0] : undefined;
-  const editorialImage = editorialCover ? resolveProductImage(editorialCover.path) : null;
+  const homeGridProducts = products.slice(0, 10);
+  const collectionProducts = products.slice(10, 22);
+  // --- Storefront hero: rotating banners, "new in" + "deals" tiles, category circles, trust bar.
+  const coverOf = (product: Product) => {
+    const image = product.images.find((candidate) => candidate.cover) ?? product.images[0];
+    return image ? resolveProductImage(image.path) : null;
+  };
+  const productHref = (product: Product) => `/${locale}/products/${encodeURIComponent(product.slug)}/${encodeURIComponent(product.id)}`;
+  const withImages = products.filter((product) => product.images.length > 0);
+  const orderedWithImages = [...withImages.filter((product) => product.featured), ...withImages.filter((product) => !product.featured)];
+  const heroProducts = orderedWithImages.flatMap((product) => {
+    const sourceImages = [...product.images].sort((a, b) => Number(b.cover) - Number(a.cover) || a.position - b.position);
+    const candidates = product.dataSource?.name.startsWith("DEMO:")
+      ? sourceImages.filter((image) => /^https?:\/\//i.test(image.path))
+      : sourceImages;
+    const imageCandidates = candidates.map((image) => resolveProductImage(image.path)).filter((image): image is string => image !== null);
+    return imageCandidates.length > 0 ? [{ product, imageCandidates }] : [];
+  });
+  const productSlide = (product: Product, imageCandidates: string[], id = `product-${product.id}`): HeroSlide => {
+    const price = product.promotionPrice ?? product.price;
+    const isDemo = product.dataSource?.name.startsWith("DEMO:") ?? false;
+    return {
+      id,
+      kind: "product",
+      imageCandidates,
+      imageAlt: product.name ?? product.slug,
+      kicker: product.categories[0]?.name ?? product.brand,
+      heading: product.name ?? product.slug,
+      body: isDemo ? messages.demoCatalogNotice : (product.description ? `${product.description.slice(0, 160).replace(/\s+\S*$/, "")}…` : null),
+      priceLabel: price ? formatPrice(price.amountMinor, "XOF", locale) : messages.priceToBeConfirmed,
+      href: productHref(product),
+      ctaLabel: messages.heroPickCta,
+    };
+  };
+  // A campaign can promote a catalogue product only when its image is already attached to that product in the API.
+  const bannerSlides = banners.flatMap((banner) => {
+    if (banner.kind === "message") {
+      const reference = banner.callToActionReference ?? "";
+      const categoryId = reference.startsWith("category:") ? reference.slice("category:".length) : null;
+      const category = categoryId ? allCategories.find((item) => item.id === categoryId) : null;
+      const href = reference === "shop" ? `/${locale}/shop` : category ? `/${locale}/shop?category=${encodeURIComponent(category.id)}` : null;
+      if (!href || !banner.callToActionLabel) return [];
+      return [{ id: banner.id, kind: "message" as const, imageCandidates: [], imageAlt: "", kicker: messages.heroCampaignLabel, heading: banner.heading, body: banner.body, priceLabel: "", href, ctaLabel: banner.callToActionLabel }];
+    }
+    if (!banner.imagePath && !banner.mobileImagePath) return [];
+    const match = heroProducts.find(({ product }) => product.images.some((image) => image.path === banner.imagePath || image.path === banner.mobileImagePath));
+    return match ? [productSlide(match.product, match.imageCandidates, `banner-${banner.id}`)] : [];
+  });
+  const bannerProductIds = new Set(bannerSlides.map((slide) => slide.href));
+  const productSlides = heroProducts
+    .filter(({ product }) => !bannerProductIds.has(productHref(product)))
+    .map(({ product, imageCandidates }) => productSlide(product, imageCandidates));
+  const slides: HeroSlide[] = [...bannerSlides, ...productSlides].slice(0, 4);
+  const heroImageOf = (product: Product) => heroProducts.find((item) => item.product.id === product.id)?.imageCandidates[0] ?? null;
+  // The API returns products newest first; use the first one with a usable hero image.
+  const newInProduct = products.find((product) => heroImageOf(product) !== null);
+  const discountOf = (product: Product) => product.price && product.promotionPrice && product.promotionPrice.amountMinor < product.price.amountMinor
+    ? Math.round((1 - product.promotionPrice.amountMinor / product.price.amountMinor) * 100) : 0;
+  const bestDeal = heroProducts.map(({ product }) => product).filter((product) => discountOf(product) > 0).sort((a, b) => discountOf(b) - discountOf(a))[0];
+  const secondTile = bestDeal ?? heroProducts.map(({ product }) => product).find((product) => product.featured && product.id !== newInProduct?.id) ?? heroProducts[2]?.product ?? heroProducts[0]?.product;
+  const usedCategoryIds = new Set(products.flatMap((product) => product.categories.map((category) => category.id)));
+  const topCategories = allCategories.filter((category) => !category.parentId);
+  const childrenOf = (id: string) => allCategories.filter((category) => category.parentId === id).map((category) => category.id);
+  const shownCategories = topCategories.filter((category) => products.length === 0 || usedCategoryIds.has(category.id) || childrenOf(category.id).some((child) => usedCategoryIds.has(child))).slice(0, 9);
 
   return (
     <main id="main-content">
-      <section className="beauty-hero" aria-labelledby="home-title">
-        <div className={`beauty-hero-inner${heroProducts.length ? "" : " beauty-hero-inner-empty"}`}>
-          <div className="beauty-hero-copy">
-            <p className="beauty-hero-kicker">{messages.heroEyebrow}</p>
-            <h1 id="home-title">{messages.heroTitle}</h1>
-            <p className="beauty-hero-description">{messages.heroDescription}</p>
-            <Link className="beauty-hero-cta" href={`/${locale}/shop`}>
-              {messages.exploreCollection}
-            </Link>
+      <section className="hs" aria-labelledby={slides.length > 0 ? "home-title" : undefined} aria-label={slides.length === 0 ? messages.heroCategoriesLabel : undefined}>
+        <div className="hs-top">
+          {slides.length > 0 && <HomeHeroSlider slides={slides} previousLabel={messages.heroPrevious} nextLabel={messages.heroNext} slideLabel={messages.heroSlideLabel} />}
+          <div className="hs-tiles">
+            {newInProduct && <Link className="hs-tile hs-tile-new" href={productHref(newInProduct)}>
+              <span className="hs-tile-new-media" aria-hidden="true"><NextImage src={heroImageOf(newInProduct)!} alt="" fill sizes="(max-width: 900px) 50vw, 24vw" /></span>
+              <span className="hs-tile-new-content">
+                <span className="hs-tile-new-label">{messages.heroNewTitle}</span>
+                <span className="hs-tile-new-name">{newInProduct.name ?? newInProduct.slug}</span>
+                {(newInProduct.promotionPrice ?? newInProduct.price) && <span className="hs-tile-new-price">{formatPrice((newInProduct.promotionPrice ?? newInProduct.price)!.amountMinor, "XOF", locale)}</span>}
+              </span>
+            </Link>}
+            {secondTile && <Link className="hs-tile hs-tile-promo" href={productHref(secondTile)}>
+              {heroImageOf(secondTile) && <span className="hs-tile-product" aria-hidden="true"><NextImage src={heroImageOf(secondTile)!} alt="" fill sizes="8rem" /></span>}
+              {bestDeal && <span className="hs-tile-badge">−{discountOf(bestDeal)}%</span>}
+              <span className="hs-tile-title">{bestDeal ? messages.heroPromoTitle : messages.heroPickTitle}</span>
+              <span className="hs-tile-text">{secondTile.name ?? (bestDeal ? messages.heroPromoText : messages.heroPickText)}</span>
+              <span className="hs-tile-cta">{bestDeal ? messages.heroPromoCta : messages.heroPickCta} →</span>
+            </Link>}
           </div>
-          {heroProducts.length > 0 && <HeroProductStack
-            products={heroProducts}
-            locale={locale}
-            label={messages.heroProductLabel}
-            featuredLabel={messages.featured}
-            previousLabel={messages.previousProducts}
-            nextLabel={messages.nextProducts}
-            priceMissingLabel={messages.priceToBeConfirmed}
-          />}
         </div>
-      </section>
 
-      <div className="home-marquee" role="region" aria-label={messages.announcement}>
-        <ul className="visually-hidden">{messages.marqueeItems.split("|").map((item) => <li key={item}>{item}</li>)}</ul>
-        <div className="home-marquee-track" aria-hidden="true">
-          {[0, 1].map((copy) => <div className="home-marquee-group" key={copy}>{messages.marqueeItems.split("|").map((item) => <span key={item}>{item}</span>)}</div>)}
-        </div>
-      </div>
+        {shownCategories.length > 0 && <nav className="hs-cats" aria-label={messages.heroCategoriesLabel}>
+          <ul>
+            {shownCategories.map((category) => <li key={category.id}>
+              <Link href={`/${locale}/shop?category=${encodeURIComponent(category.id)}`}>
+                <span className="hs-cat-circle"><CategoryIcon icon={category.icon} className="hs-cat-icon" /></span>
+                <span className="hs-cat-name">{category.name ?? category.slug}</span>
+              </Link>
+            </li>)}
+            <li>
+              <Link href={`/${locale}/categories`}>
+                <span className="hs-cat-circle hs-cat-all">{messages.heroSeeAll}</span>
+                <span className="hs-cat-name">{messages.heroAllCategories}</span>
+              </Link>
+            </li>
+          </ul>
+        </nav>}
+      </section>
 
       {homeGridProducts.length > 0 && <section className="home-product-section" aria-labelledby="home-products-title">
         <div className="section-heading">
@@ -151,39 +215,6 @@ export default async function HomePage({
         </div>
       </section>}
 
-      <section className="treatment-comparisons" aria-label={messages.homeEditorialEyebrow}>
-        <div className="treatment-comparisons-inner">
-          <div className="treatment-comparisons-grid">
-            <article className="home-editorial-copy">
-              <p className="home-editorial-eyebrow">{messages.homeEditorialEyebrow}</p>
-              <h3>{messages.homeEditorialCopyTitle}</h3>
-              <p>{messages.homeEditorialDescription}</p>
-              <Link className="button button-primary" href={`/${locale}/shop`}>{messages.exploreCollection}</Link>
-            </article>
-            {editorialProduct && editorialImage ? (
-              <figure className="home-editorial-image">
-                <Link href={`/${locale}/products/${encodeURIComponent(editorialProduct.slug)}/${encodeURIComponent(editorialProduct.id)}`}>
-                  <NextImage src={editorialImage} alt={editorialCover?.altText ?? editorialProduct.name ?? ""} fill sizes="(max-width: 760px) 100vw, 50vw" />
-                  <figcaption>{editorialProduct.name ?? editorialProduct.slug}</figcaption>
-                </Link>
-              </figure>
-            ) : (
-              <figure className="home-editorial-image">
-                <NextImage src="/images/campaign/home-editorial.webp" alt={messages.homeEditorialImageAlt} fill sizes="(max-width: 760px) 100vw, 50vw" />
-                <figcaption>{messages.homeEditorialImageCaption}</figcaption>
-              </figure>
-            )}
-          </div>
-        </div>
-      </section>
-
-      <section className="home-closing-note" aria-label={messages.homeClosingLabel}>
-        <div className="home-closing-inner">
-          <span className="home-closing-mark" aria-hidden="true" />
-          <p>{messages.homeClosingCopy}</p>
-          <Link href={`/${locale}/shop`}>{messages.shop}</Link>
-        </div>
-      </section>
     </main>
   );
 }

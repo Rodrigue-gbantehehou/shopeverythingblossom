@@ -48,12 +48,27 @@ final class EnsureStoreDepartmentsCommand extends Command
             'bags-and-accessories' => $this->ensureCategory('bags-and-accessories', 'Bags & Accessories', 'Sacs et accessoires', $created),
             'baby-and-kids' => $this->ensureCategory('baby-and-kids', 'Baby & Kids', 'Bébé et enfants', $created),
         ];
+        $icons = [
+            'beauty' => 'beauty',
+            'clothing' => 'fashion',
+            'home-and-kitchen' => 'home',
+            'electronics-and-accessories' => 'electronics',
+            'shoes' => 'shoes',
+            'bags-and-accessories' => 'bag',
+            'baby-and-kids' => 'baby',
+            'skincare' => 'skincare',
+            'makeup' => 'makeup',
+        ];
         $beauty = $categories['beauty'];
 
         foreach ($categories as $slug => $category) {
             if ($category->getParent() !== null) {
                 $io->error(sprintf('La catégorie %s existe déjà comme sous-catégorie. Aucun changement n’a été enregistré ; corrigez sa hiérarchie dans l’administration.', $slug));
                 return Command::FAILURE;
+            }
+            if ($category->getIcon() === null) {
+                $category->setIcon($icons[$slug]);
+                $changed[] = sprintf('Icône : %s → %s', $slug, $icons[$slug]);
             }
         }
 
@@ -62,6 +77,11 @@ final class EnsureStoreDepartmentsCommand extends Command
             if ($category === null) {
                 $io->warning(sprintf('La sous-catégorie %s est absente ; elle sera ignorée.', $slug));
                 continue;
+            }
+
+            if ($category->getIcon() === null) {
+                $category->setIcon($icons[$slug]);
+                $changed[] = sprintf('Icône : %s → %s', $slug, $icons[$slug]);
             }
 
             if ($category->getParent() === null) {
@@ -76,7 +96,7 @@ final class EnsureStoreDepartmentsCommand extends Command
             $io->writeln(sprintf('Créer la catégorie : %s', $category->getSlug()));
         }
         foreach ($changed as $relationship) {
-            $io->writeln(sprintf('Rattacher : %s', $relationship));
+            $io->writeln(sprintf('Modifier : %s', $relationship));
         }
 
         if (!$apply) {

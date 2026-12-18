@@ -26,6 +26,7 @@
 - Liste, détail, catégories, images, prix XOF, disponibilité et données de routage sont servis par l'API. Le prix et le stock résident directement sur le produit.
 - Le frontend ne code en dur aucun produit, slug, identifiant ni URL de destination produit.
 - L'API fournit un UUID stable et un slug lisible pour chaque produit. Le frontend construit sa route locale avec ces valeurs selon le contrat documenté ; l'identité du produit reste l'UUID, même si son slug change.
+- Les références privées de gestion (SKU interne, code-barres renseigné comme référence privée et identifiants internes non nécessaires au parcours client) restent dans les réponses d'administration authentifiées et ne sont pas sérialisées par les routes publiques du catalogue. Les identifiants publics ne remplacent jamais l'autorisation.
 - La résolution d'un produit inconnu ou indisponible est explicite et utilise une réponse HTTP appropriée.
 - Le backend revérifie toujours le prix et le stock lors des opérations de panier et de commande ; les valeurs envoyées par le client ne sont pas considérées comme fiables.
 - Les données de démonstration et celles de production doivent être séparables.

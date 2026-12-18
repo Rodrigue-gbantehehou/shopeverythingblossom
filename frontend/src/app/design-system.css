@@ -19,15 +19,15 @@
   --ds-line: rgb(78 5 25 / 14%);
   --ds-line-strong: rgb(78 5 25 / 24%);
   --ds-focus: 0 0 0 3px rgb(130 3 43 / 14%);
-  --ds-h1: clamp(1.75rem, 1.35rem + 1.6vw, 2.5rem);
-  --ds-h2: clamp(1.45rem, 1.2rem + 1vw, 2rem);
+  --ds-h1: clamp(1.6rem, 1.3rem + 1.2vw, 2.15rem);
+  --ds-h2: clamp(1.35rem, 1.15rem + .8vw, 1.75rem);
   --ds-h3: clamp(1.1rem, 1rem + .4vw, 1.3rem);
   --ds-text: 1rem;
   --ds-small: .82rem;
   --ds-label: .72rem;
   --ds-gutter: clamp(1rem, 4.5vw, 4.5rem);
   --ds-section: clamp(3rem, 6vw, 5rem);
-  --ds-control-h: 3rem;
+  --ds-control-h: 2.75rem;
 }
 
 /* Page container and intro (breadcrumb + title + optional sentence) */

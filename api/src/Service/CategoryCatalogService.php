@@ -29,7 +29,7 @@ final class CategoryCatalogService
                 return [
                     'id' => $key,
                     'slug' => $category->getSlug(),
-                    'imagePath' => $category->getImagePath(),
+                    'icon' => $category->getIcon(),
                     'name' => $translation?->getName(),
                     'description' => $translation?->getDescription(),
                     'contentLocale' => $translation?->getLocale(),

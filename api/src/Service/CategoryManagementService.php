@@ -9,14 +9,12 @@ use App\Entity\CategoryTranslation;
 use App\Exception\CatalogManagementException;
 use App\Repository\CategoryRepository;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final class CategoryManagementService
 {
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly CategoryRepository $categories,
-        #[Autowire('%kernel.project_dir%')] private readonly string $projectDir,
     ) {
     }
 
@@ -45,7 +43,7 @@ final class CategoryManagementService
 
         $category = new Category($input->slug);
         $category->setActive($input->active);
-        $category->setImagePath($this->resolveImagePath($input->imagePath));
+        $category->setIcon($input->icon);
         $category->setParent($this->resolveParent($input->parentId));
         $this->applyTranslations($category, $input->translations);
         $this->entityManager->persist($category);
@@ -73,7 +71,7 @@ final class CategoryManagementService
 
         $category->setSlug($input->slug);
         $category->setActive($input->active);
-        $category->setImagePath($this->resolveImagePath($input->imagePath));
+        $category->setIcon($input->icon);
         $category->setParent($parent);
         $this->applyTranslations($category, $input->translations);
         $this->entityManager->flush();
@@ -106,20 +104,6 @@ final class CategoryManagementService
         }
 
         return false;
-    }
-
-    private function resolveImagePath(?string $imagePath): ?string
-    {
-        if ($imagePath === null || $imagePath === '') {
-            return null;
-        }
-
-        if (!preg_match('#^/media/[a-f0-9]{32}\.(?:jpg|png|webp)$#D', $imagePath)
-            || !is_file($this->projectDir . '/public' . $imagePath)) {
-            throw new CatalogManagementException('invalid_category_image', 'The selected category image is unavailable.', 422, 'imagePath');
-        }
-
-        return $imagePath;
     }
 
     /** @param array<string, array<string, mixed>> $payload */
@@ -192,7 +176,7 @@ final class CategoryManagementService
         return [
             'id' => $category->getId(),
             'slug' => $category->getSlug(),
-            'imagePath' => $category->getImagePath(),
+            'icon' => $category->getIcon(),
             'active' => $category->isActive(),
             'parentId' => $category->getParent()?->getId(),
             'translations' => $translations,

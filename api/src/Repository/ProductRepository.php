@@ -18,7 +18,8 @@ final class ProductRepository extends ServiceEntityRepository
     public function findActivePage(int $page, int $pageSize, string $locale = 'en', array $filters = []): array
     {
         return $this->activeFilteredQuery($locale, $filters)
-            ->orderBy('product.createdAt', 'DESC')
+            ->orderBy('CASE WHEN product.priceMinor IS NULL THEN 1 ELSE 0 END', 'ASC')
+            ->addOrderBy('product.createdAt', 'DESC')
             ->addOrderBy('product.id', 'ASC')
             ->setFirstResult(($page - 1) * $pageSize)
             ->setMaxResults($pageSize)
@@ -57,7 +58,7 @@ final class ProductRepository extends ServiceEntityRepository
 
         if (($filters['q'] ?? '') !== '') {
             $query->leftJoin('product.translations', 'searchTranslation', 'WITH', 'searchTranslation.locale IN (:searchLocales)')
-                ->andWhere('(LOWER(searchTranslation.name) LIKE :searchTerm OR LOWER(product.brand) LIKE :searchTerm OR LOWER(product.slug) LIKE :searchTerm OR LOWER(product.barcode) LIKE :searchTerm)')
+                ->andWhere('(LOWER(searchTranslation.name) LIKE :searchTerm OR LOWER(product.brand) LIKE :searchTerm)')
                 ->setParameter('searchLocales', array_values(array_unique([$locale, 'en'])))
                 ->setParameter('searchTerm', '%' . mb_strtolower($filters['q']) . '%');
         }

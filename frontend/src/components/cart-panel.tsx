@@ -21,6 +21,13 @@ export function CartPanel({ locale }: { locale: Locale }) {
 
   useEffect(() => setIsOpen(false), [pathname]);
 
+  // Open the drawer after "Add to bag" (cards and product page) so the customer sees the result.
+  useEffect(() => {
+    const open = () => setIsOpen(true);
+    window.addEventListener("seb:cart-item-added", open);
+    return () => window.removeEventListener("seb:cart-item-added", open);
+  }, []);
+
   useEffect(() => {
     if (!isOpen) return;
     const previousOverflow = document.body.style.overflow;

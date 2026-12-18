@@ -53,7 +53,7 @@ export function ProductGallery({ product, locale }: { product: Product; locale: 
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
         </button>
       </>}
-      <span className={styles.counter} aria-live="polite" aria-atomic="true">{counter}</span>
+      {availableImages.length > 1 && <span className={styles.counter} aria-live="polite" aria-atomic="true">{counter}</span>}
     </div>
     {availableImages.length > 1 && <div className={styles.thumbnails} role="group" aria-label={messages.productGalleryLabel}>
       {availableImages.map((image, index) => <button key={image.id} type="button" className={`${styles.thumbnail}${index === currentIndex ? ` ${styles.selected}` : ""}`} aria-label={`${messages.galleryShowImage} ${index + 1}`} aria-pressed={index === currentIndex} onClick={() => setActiveIndex(index)}>

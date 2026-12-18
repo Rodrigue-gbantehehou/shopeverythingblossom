@@ -11,9 +11,9 @@ import { ApiRequestError, useSession } from "@/lib/session";
 
 export type Translation = { name: string; description: string | null; seoTitle: string | null; seoDescription: string | null };
 
-export type Product = { id: string; slug: string; brand: string | null; barcode: string | null; packageQuantity: string | null; price: { amountMinor: number; currency: "XOF" } | null; promotionPrice: { amountMinor: number; currency: "XOF" } | null; stockQuantity: number; active: boolean; featured: boolean; coverImagePath?: string | null; managedImagePath?: string | null; translations: Record<string, Translation>; categories: { id: string; slug: string }[] };
+export type Product = { id: string; slug: string; brand: string | null; barcode: string | null; packageQuantity: string | null; priceMinor: number | null; promotionPriceMinor: number | null; stockQuantity: number; active: boolean; featured: boolean; coverImagePath?: string | null; managedImagePath?: string | null; translations: Record<string, Translation>; categories: { id: string; slug: string }[] };
 
-export type Category = { id: string; slug: string; imagePath: string | null; active: boolean; parentId: string | null; translations: Record<string, Translation> };
+export type Category = { id: string; slug: string; icon: string | null; active: boolean; parentId: string | null; translations: Record<string, Translation> };
 
 export type Permission = { id: string; module: string; action: string; code: string; label: string; active: boolean };
 
@@ -35,7 +35,7 @@ export type Media = { path: string; size: number };
 
 export type ProductImageRecord = { id: string; productId: string; path: string; position: number; cover: boolean; sourceAttribution: string | null; sourceUrl: string | null; license: string | null; licenseUrl: string | null; translations: Record<string, { altText: string }> };
 
-export type Banner = { id: string; imagePath: string; mobileImagePath: string | null; position: number; active: boolean; startsAt: string | null; endsAt: string | null; translations: Record<string, { heading: string; body: string | null }> };
+export type Banner = { id: string; kind: "product" | "message"; imagePath: string | null; mobileImagePath: string | null; position: number; active: boolean; startsAt: string | null; endsAt: string | null; translations: Record<string, { heading: string; body: string | null; callToActionLabel: string | null; callToActionReference: string | null }> };
 
 export type Coupon = { id: string; code: string; discountType: "percent" | "fixed"; discountValue: number; currency: string | null; startsAt: string | null; endsAt: string | null; usageLimit: number | null; usageCount: number; active: boolean; translations: Record<string, { label: string; description: string | null }> };
 
@@ -170,11 +170,12 @@ export function Toggle({ label, checked, set }: { label: string; checked: boolea
 }
 
 export function AdminFormTitle({ title, m }: { title: string; m: Copy }) {
-  const pathname = usePathname();
-  const router = useRouter();
-  return <div className="admin-form-page-title"><h3>{title}</h3><button className="text-button" type="button" onClick={(event) => { event.currentTarget.closest("form")?.querySelector<HTMLButtonElement>(".admin-form-actions .text-button")?.click(); router.push(adminRootPath(pathname)); }}>{m.cancel}</button></div>;
+  return <div className="admin-form-page-title"><h3>{title}</h3></div>;
 }
 
 export function FormActions({ busy, m, reset, editing }: { busy: boolean; m: Copy; reset: () => void; editing: boolean }) {
-  return <div className="inline-actions admin-form-actions"><button className="button button-primary" disabled={busy}>{busy ? m.loading : editing ? m.saveChanges : m.create}</button><button className="text-button" type="button" disabled={busy} onClick={reset}>{m.cancel}</button></div>;
+  const pathname = usePathname();
+  const router = useRouter();
+  const cancel = () => /\/admin\/forms\//.test(pathname) ? router.push(adminRootPath(pathname)) : reset();
+  return <div className="inline-actions admin-form-actions"><button className="button button-primary" disabled={busy}>{busy ? m.loading : editing ? m.saveChanges : m.create}</button><button className="text-button" type="button" disabled={busy} onClick={cancel}>{m.cancel}</button></div>;
 }

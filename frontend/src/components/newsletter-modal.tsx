@@ -7,6 +7,30 @@ import type { Locale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n";
 import styles from "./newsletter-modal.module.css";
 
+/* The popup shows at most once every 30 days, and never again after a subscription. */
+const POPUP_KEY = "seb_newsletter_popup";
+const POPUP_PAUSE_DAYS = 30;
+
+function newsletterPopupAllowed(): boolean {
+  try {
+    const raw = window.localStorage.getItem(POPUP_KEY);
+    if (!raw) return true;
+    const saved = JSON.parse(raw) as { state?: string; at?: number };
+    if (saved.state === "subscribed") return false;
+    return typeof saved.at !== "number" || Date.now() - saved.at > POPUP_PAUSE_DAYS * 24 * 60 * 60 * 1000;
+  } catch {
+    return true;
+  }
+}
+
+function rememberNewsletterPopup(state: "shown" | "dismissed" | "subscribed") {
+  try {
+    window.localStorage.setItem(POPUP_KEY, JSON.stringify({ state, at: Date.now() }));
+  } catch {
+    // Private browsing can block storage; the in-memory "dismissed" state still applies.
+  }
+}
+
 export function NewsletterModal({ locale }: { locale: Locale }) {
   const messages = getMessages(locale);
   const pathname = usePathname();
@@ -18,10 +42,10 @@ export function NewsletterModal({ locale }: { locale: Locale }) {
 
   useEffect(() => {
     if (pathname.includes("/admin/") || pathname.endsWith("/admin") || ["/account/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/newsletter/unsubscribe"].some((route) => pathname.endsWith(route))) return;
-    if (dismissed) return;
+    if (dismissed || !newsletterPopupAllowed()) return;
     // Never stack the offer on top of the cookie banner: wait for the visitor's cookie choice first.
     let timeoutId: number | undefined;
-    const schedule = () => { window.clearTimeout(timeoutId); timeoutId = window.setTimeout(() => setIsOpen(true), 8000); };
+    const schedule = () => { window.clearTimeout(timeoutId); timeoutId = window.setTimeout(() => { setIsOpen(true); rememberNewsletterPopup("shown"); }, 8000); };
     const hasCookieChoice = document.cookie.split("; ").some((part) => part.startsWith("seb_cookie_preferences="));
     if (hasCookieChoice) schedule();
     window.addEventListener("seb:cookie-preferences-saved", schedule);
@@ -44,6 +68,7 @@ export function NewsletterModal({ locale }: { locale: Locale }) {
   function closeModal() {
     setDismissed(true);
     setIsOpen(false);
+    rememberNewsletterPopup("dismissed");
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -70,6 +95,7 @@ export function NewsletterModal({ locale }: { locale: Locale }) {
       } else if (response.ok) {
         setStatus(messages.newsletterPendingEmailDelivery);
         form.reset();
+        rememberNewsletterPopup("subscribed");
       } else {
         setStatus(messages.newsletterSubmissionFailed);
       }

@@ -61,7 +61,7 @@ export function CatalogProductList({ products, locale, squareCorners = false, br
           <span>{messages.showFilters}</span>
           {activeCount > 0 && <span className={styles.activeCount}>{activeCount}</span>}
         </button>
-        <span className={styles.mobileResultCount}>{totalItems} {totalItems === 1 ? messages.product.toLocaleLowerCase(locale) : messages.totalProducts}</span>
+        <span className={styles.mobileResultCount}>{totalItems} {messages.filterResultCount}</span>
       </div>
 
       <form action={`/${locale}/shop`} method="get">
@@ -78,24 +78,26 @@ export function CatalogProductList({ products, locale, squareCorners = false, br
           <span>{messages.searchProducts}</span>
           <input type="search" name="q" defaultValue={filters.q ?? ""} placeholder={messages.searchProductsPlaceholder} />
         </label>
-        {categories.length > 0 && (
-          <label className={styles.selectField}>
-            <span>{messages.filterCategory}</span>
-            <select name="category" defaultValue={filters.category ?? ""}>
-              <option value="">{messages.filterAll}</option>
-              {categories.map((category) => <option key={category.id} value={category.id}>{category.name ?? category.slug}</option>)}
-            </select>
-          </label>
-        )}
-        {brands.length > 0 && (
-          <label className={styles.selectField}>
-            <span>{messages.filterBrand}</span>
-            <select name="brand" defaultValue={filters.brand ?? ""}>
-              <option value="">{messages.filterAll}</option>
-              {brands.map((name) => <option key={name} value={name}>{name}</option>)}
-            </select>
-          </label>
-        )}
+        <div className={styles.selectRow}>
+          {categories.length > 0 && (
+            <label className={styles.selectField}>
+              <span>{messages.filterCategory}</span>
+              <select name="category" defaultValue={filters.category ?? ""}>
+                <option value="">{messages.filterAll}</option>
+                {categories.map((category) => <option key={category.id} value={category.id}>{category.name ?? category.slug}</option>)}
+              </select>
+            </label>
+          )}
+          {brands.length > 0 && (
+            <label className={styles.selectField}>
+              <span>{messages.filterBrand}</span>
+              <select name="brand" defaultValue={filters.brand ?? ""}>
+                <option value="">{messages.filterAll}</option>
+                {brands.map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
         <label className={styles.availabilityField}>
           <span>{messages.filterAvailability}</span>
           <select name="inStock" defaultValue={filters.inStock ?? ""}>
@@ -106,10 +108,9 @@ export function CatalogProductList({ products, locale, squareCorners = false, br
         </label>
         {hasFilters && <Link className={styles.clearButton} href={`/${locale}/shop`}>{messages.clearFilters}</Link>}
         <button className={styles.desktopApply} type="submit">{messages.applyFilters.replace("{count}", String(totalItems))}</button>
+        {hasFilters && <Link className={`${styles.clearButton} ${styles.mobileClearButton}`} href={`/${locale}/shop`}>{messages.clearFilters}</Link>}
         <div className={styles.drawerFooter}>
-          <button type="submit">
-            {totalItems === 1 ? messages.applyFiltersSingle : messages.applyFilters.replace("{count}", String(totalItems))}
-          </button>
+          <button type="submit">{totalItems === 1 ? messages.applyFiltersSingle : messages.applyFilters.replace("{count}", String(totalItems))}</button>
         </div>
       </div>
       </form>

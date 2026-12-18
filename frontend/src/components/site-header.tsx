@@ -7,35 +7,23 @@ import { PrimaryNavigation } from "@/components/primary-navigation";
 import { CartPanel } from "@/components/cart-panel";
 import { AccountLink } from "@/components/account-link";
 import { HeaderSearch } from "@/components/header-search";
-import { categoriesWithProducts, getCategories, getProducts, type Category, type Product } from "@/lib/catalog";
 import styles from "@/components/template-shell.module.css";
 
-export async function SiteHeader({ locale, contactEmail, whatsappHref }: { locale: Locale; contactEmail: string | null; whatsappHref: string | null }) {
+export async function SiteHeader({ locale }: { locale: Locale }) {
   const messages = getMessages(locale);
-  let categories: Category[] = [];
-  let products: Product[] = [];
-  try {
-    categories = (await getCategories(locale, 1, 100)).data;
-  } catch {
-    // Keep the main navigation usable if the catalogue API is temporarily unavailable.
-  }
-  try {
-    products = (await getProducts(locale, 1, 100)).data;
-  } catch {
-    // The product spotlight is optional; category navigation remains available.
-  }
-  if (products.length > 0) categories = categoriesWithProducts(categories, products);
-  const spotlightProduct = products.find((product) => Boolean(product.promotionPrice) && product.images.length > 0)
-    ?? products.find((product) => product.featured && product.images.length > 0)
-    ?? null;
 
   return (
     <>
       <a className="skip-link" href="#main-content">
         {messages.skipToContent}
       </a>
-      <div className="announcement-bar wow fadeInDown" data-wow-duration="0.8s">{messages.announcement}</div>
       <header className={`site-header template-header ${styles.headerLayout}`}>
+        <div className="announcement-bar">
+          <div className="announcement-track">
+            <span className="announcement-copy">{messages.announcement}</span>
+            <span className="announcement-copy" aria-hidden="true">{messages.announcement}</span>
+          </div>
+        </div>
         <div className={styles.headerMain}>
           <Link className="wordmark" href={`/${locale}`} aria-label={messages.homeLabel}>
             <Image className={styles.storeLogo} src="/brand/blossom-treasure-cosmetics-20261206.png" alt="" width={689} height={278} priority />
@@ -48,7 +36,7 @@ export async function SiteHeader({ locale, contactEmail, whatsappHref }: { local
           </div>
         </div>
         <div className={styles.headerNav}>
-          <PrimaryNavigation locale={locale} contactEmail={contactEmail} whatsappHref={whatsappHref} categories={categories} spotlightProduct={spotlightProduct} />
+          <PrimaryNavigation locale={locale} />
         </div>
       </header>
     </>

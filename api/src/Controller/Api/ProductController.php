@@ -25,7 +25,7 @@ final class ProductController
             new OA\Parameter(name: 'page', in: 'query', description: 'Page number (1-based)', schema: new OA\Schema(type: 'integer', minimum: 1, default: 1)),
             new OA\Parameter(name: 'size', in: 'query', description: 'Page size (maximum 100)', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 100, default: 24)),
             new OA\Parameter(name: 'lang', in: 'query', description: 'Content locale: en or fr; overrides Accept-Language', schema: new OA\Schema(type: 'string', enum: ['en', 'fr'])),
-            new OA\Parameter(name: 'q', in: 'query', description: 'Search localized product name, brand, slug or barcode (maximum 120 characters)', schema: new OA\Schema(type: 'string', maxLength: 120)),
+            new OA\Parameter(name: 'q', in: 'query', description: 'Search localized product name or brand (maximum 120 characters)', schema: new OA\Schema(type: 'string', maxLength: 120)),
             new OA\Parameter(name: 'category', in: 'query', description: 'Filter by active category UUID, including products in its descendant categories', schema: new OA\Schema(type: 'string', format: 'uuid')),
             new OA\Parameter(name: 'brand', in: 'query', description: 'Filter by exact brand name (case-insensitive, maximum 180 characters)', schema: new OA\Schema(type: 'string', maxLength: 180)),
             new OA\Parameter(name: 'inStock', in: 'query', description: 'Filter by actual available stock; must be true or false', schema: new OA\Schema(type: 'boolean')),

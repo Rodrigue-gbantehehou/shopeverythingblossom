@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Maquette hero boutique v1</title>
+<style>
+:root{--ink:#4E0519;--accent:#82032B;--cream:#F8F5F1;--soft:#6E5A5E;--line:rgb(78 5 25/14%);--gold:#C9A24A}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:#ECE7E2}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;font-weight:500;margin:0}
+.label{font:600 12px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:28px 32px 10px}
+.frame{background:#FFF9F7;margin:0 32px 32px;box-shadow:0 10px 30px rgb(0 0 0/8%)}
+.ann{background:var(--ink);color:#fff;text-align:center;font-size:11px;letter-spacing:.08em;padding:7px}
+.head{display:flex;align-items:center;justify-content:space-between;padding:14px 48px;border-bottom:1px solid var(--line)}
+.logo{font:700 15px/1.05 Georgia,serif;color:var(--accent)}.nav{display:flex;gap:26px;font-size:12px;letter-spacing:.06em}
+.icons{display:flex;gap:16px;font-size:16px}
+.hero{display:grid;grid-template-columns:2fr 1fr;gap:14px;padding:20px 48px 0}
+.banner{position:relative;min-height:400px;overflow:hidden;color:#fff;background:linear-gradient(115deg,rgb(78 5 25/92%) 0%,rgb(78 5 25/70%) 38%,rgb(78 5 25/0) 65%),url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="%23C9A8A0"/></svg>');background-size:cover}
+.photo{position:absolute;right:6%;top:12%;bottom:12%;width:42%;border:2px dashed rgb(255 255 255/60%);display:grid;place-items:center;font-size:12px;color:#fff;text-align:center;padding:10px}
+.bcopy{position:relative;max-width:46%;padding:56px 48px}
+.kick{display:inline-block;background:var(--gold);color:var(--ink);font:700 10px Inter;letter-spacing:.12em;padding:5px 9px;text-transform:uppercase}
+.bcopy h1{font-size:46px;line-height:1.02;margin:16px 0 12px}.bcopy p{margin:0 0 22px;opacity:.88;font-size:14px}
+.btn{display:inline-block;background:#fff;color:var(--ink);font:700 11px Inter;letter-spacing:.1em;text-transform:uppercase;padding:13px 22px}
+.dots{position:absolute;left:48px;bottom:22px;display:flex;gap:7px}.dots i{width:22px;height:3px;background:rgb(255 255 255/45%)}.dots i:first-child{background:#fff}
+.arrows{position:absolute;right:18px;bottom:18px;display:flex;gap:6px}.arrows b{width:34px;height:34px;display:grid;place-items:center;background:rgb(255 255 255/90%);color:var(--ink)}
+.tiles{display:grid;gap:14px}
+.tile{position:relative;padding:24px;display:flex;flex-direction:column;justify-content:flex-end;min-height:193px;overflow:hidden}
+.tile.new{background:var(--cream)}.tile.promo{background:var(--accent);color:#fff}
+.tile h3{font-size:26px}.tile p{margin:4px 0 10px;font-size:13px;opacity:.85}.tile a{font:700 11px Inter;letter-spacing:.1em;text-transform:uppercase;text-decoration:underline;text-underline-offset:4px;color:inherit}
+.tile .thumbs{position:absolute;top:18px;right:18px;display:flex;gap:6px}.tile .thumbs span{width:58px;height:58px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font-size:9px;color:var(--soft)}
+.tile.promo .badge{position:absolute;top:18px;right:18px;background:#fff;color:var(--accent);font:800 20px Inter;padding:8px 12px}
+.cats{display:flex;gap:26px;justify-content:space-between;padding:28px 48px 8px}
+.cat{display:grid;justify-items:center;gap:8px;font-size:12px;text-align:center;width:96px}
+.cat span{width:84px;height:84px;border-radius:50%;background:var(--cream);border:1px solid var(--line);display:grid;place-items:center;font-size:28px}
+.cat.all span{background:var(--ink);color:#fff;font-size:13px;font-weight:700}
+.trust{display:grid;grid-template-columns:repeat(4,1fr);margin:22px 48px 36px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.trust div{display:flex;gap:10px;align-items:center;padding:14px 10px;font-size:12.5px}.trust b{display:block;font-size:13px}.trust small{color:var(--soft)}
+.trust em{font-style:normal;font-size:20px;color:var(--accent)}
+.note{margin:0 32px 30px;padding:16px 20px;background:#fff;border-left:3px solid var(--accent);font-size:13px;line-height:1.6;max-width:1100px}
+/* mobile */
+.mob{width:390px;margin:0 32px 40px;background:#FFF9F7;box-shadow:0 10px 30px rgb(0 0 0/8%)}
+.mhead{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);font-size:18px}
+.mbanner{position:relative;height:430px;color:#fff;background:linear-gradient(0deg,rgb(78 5 25/95%) 0%,rgb(78 5 25/55%) 45%,rgb(78 5 25/0) 70%),#C9A8A0}
+.mbanner .photo{left:15%;right:15%;top:6%;bottom:auto;height:46%;width:auto}
+.mbanner .bcopy{position:absolute;bottom:0;max-width:none;padding:24px 20px 40px}.mbanner h1{font-size:34px}
+.mbanner .dots{left:20px;bottom:16px}
+.mcats{display:flex;gap:14px;overflow:hidden;padding:18px 16px 6px}.mcats .cat{width:70px;flex:none}.mcats .cat span{width:64px;height:64px;font-size:22px}
+.mtiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px}.mtiles .tile{min-height:150px;padding:14px}.mtiles .tile h3{font-size:20px}.mtiles .thumbs,.mtiles .badge{display:none}
+.mtrust{display:flex;gap:18px;overflow:hidden;padding:12px 16px 20px;font-size:12px;white-space:nowrap;border-top:1px solid var(--line)}
+</style></head><body>
+<p class="label">Ordinateur (1440 px)</p>
+<div class="frame">
+  <div class="ann">BEAUTÉ, MAISON ET BIEN PLUS DEPUIS COTONOU · LIVRAISON AU BÉNIN</div>
+  <div class="head"><div class="logo">Blossom<br>Treasure<br>Cosmetics</div><div class="nav"><span>ACCUEIL</span><span>BOUTIQUE ▾</span><span>CONTACT</span><span>FAVORIS</span><span>COMPTE</span></div><div class="icons">⌕ ◯ FR 🛒</div></div>
+  <section class="hero">
+    <div class="banner">
+      <div class="photo">Image de la bannière<br>(choisie par le client dans l'admin › Bannières)</div>
+      <div class="bcopy">
+        <span class="kick">Spécial fêtes</span>
+        <h1>Tout pour des fêtes réussies</h1>
+        <p>Beauté, sacs, maison : nos coups de cœur à petits prix, livrés à Cotonou.</p>
+        <span class="btn">Voir la sélection →</span>
+      </div>
+      <div class="dots"><i></i><i></i><i></i></div>
+      <div class="arrows"><b>‹</b><b>›</b></div>
+    </div>
+    <div class="tiles">
+      <div class="tile new"><div class="thumbs"><span>produit</span><span>produit</span></div><h3>Nouveautés</h3><p>Les derniers arrivages</p><a>Découvrir →</a></div>
+      <div class="tile promo"><div class="badge">−20 %</div><h3>Promos</h3><p>Prix réduits en ce moment</p><a>J'en profite →</a></div>
+    </div>
+  </section>
+  <nav class="cats">
+    <div class="cat"><span>💄</span>Beauté</div><div class="cat"><span>👜</span>Sacs &amp; accessoires</div><div class="cat"><span>🏠</span>Maison</div><div class="cat"><span>👗</span>Mode</div><div class="cat"><span>📱</span>High-tech</div><div class="cat"><span>🧸</span>Enfants</div><div class="cat"><span>🍫</span>Épicerie</div><div class="cat all"><span>Tout<br>voir</span>Toutes les catégories</div>
+  </nav>
+  <div class="trust">
+    <div><em>⛟</em><span><b>Livraison au Bénin</b><small>et en Afrique de l'Ouest</small></span></div>
+    <div><em>▭</em><span><b>Paiement sécurisé</b><small>Mobile Money et cartes</small></span></div>
+    <div><em>✆</em><span><b>Une question ?</b><small>WhatsApp +229 01 51 31 39 44</small></span></div>
+    <div><em>★</em><span><b>Produits vérifiés</b><small>choisis avec soin</small></span></div>
+  </div>
+</div>
+<div class="note"><b>Comment ça marche :</b> la grande bannière affiche les <b>Bannières</b> actives de l'admin (image, titre, texte, dates de début/fin), dans l'ordre choisi, avec un défilement toutes les 6 s. S'il n'y a aucune bannière, on affiche un visuel par défaut avec « Découvrir la boutique ». « Nouveautés » montre les 2 derniers produits ajoutés et « Promos » le plus gros pourcentage en cours ; s'il n'y a aucune promo, la tuile devient « Meilleures ventes ». Les ronds sont les catégories actives qui ont des produits, avec leur image si elle existe (les emojis ici ne servent qu'à la maquette).</div>
+
+<p class="label">Mobile (390 px)</p>
+<div class="mob">
+  <div class="ann">LIVRAISON AU BÉNIN · MOBILE MONEY</div>
+  <div class="mhead"><span>☰</span><b style="font:700 13px Georgia;color:var(--accent)">Blossom Treasure</b><span>⌕ 🛒</span></div>
+  <div class="mbanner"><div class="photo">Image mobile de la bannière</div><div class="bcopy"><span class="kick">Spécial fêtes</span><h1>Tout pour des fêtes réussies</h1><span class="btn">Voir la sélection →</span></div><div class="dots"><i></i><i></i><i></i></div></div>
+  <div class="mcats"><div class="cat"><span>💄</span>Beauté</div><div class="cat"><span>👜</span>Sacs</div><div class="cat"><span>🏠</span>Maison</div><div class="cat"><span>👗</span>Mode</div><div class="cat"><span>📱</span>High-tech</div></div>
+  <div class="mtiles"><div class="tile new"><h3>Nouveautés</h3><a>Voir →</a></div><div class="tile promo"><h3>Promos</h3><a>Voir →</a></div></div>
+  <div class="mtrust"><span>⛟ Livraison au Bénin</span><span>▭ Mobile Money</span><span>✆ WhatsApp</span></div>
+</div>
+</body></html>

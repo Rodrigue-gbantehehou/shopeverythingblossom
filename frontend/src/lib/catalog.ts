@@ -16,7 +16,6 @@ export type Product = {
   id: string;
   slug: string;
   brand: string | null;
-  barcode: string | null;
   packageQuantity: string | null;
   dataSource: { name: string; url: string | null; license: string | null; licenseUrl: string | null } | null;
   name: string | null;
@@ -61,7 +60,8 @@ export type CmsPage = { key: string; locale: Locale; title: string; body: string
 export type Category = {
   id: string;
   slug: string;
-  imagePath: string | null;
+  /** Icon key chosen in the admin (see components/category-icon.tsx). */
+  icon: string | null;
   name: string | null;
   description: string | null;
   contentLocale: Locale | null;
@@ -77,29 +77,6 @@ export function categoriesWithProducts(categories: Category[], products: Product
     while (parentId && !used.has(parentId)) { used.add(parentId); parentId = byId.get(parentId)?.parentId ?? null; }
   }
   return categories.filter((category) => used.has(category.id));
-}
-
-export function withCategoryImages(categories: Category[], products: Product[]): Category[] {
-  return categories.map((category) => {
-    if (category.imagePath) return category;
-    const relatedCategoryIds = new Set([category.id]);
-    let foundChild = true;
-    while (foundChild) {
-      foundChild = false;
-      for (const candidate of categories) {
-        if (candidate.parentId && relatedCategoryIds.has(candidate.parentId) && !relatedCategoryIds.has(candidate.id)) {
-          relatedCategoryIds.add(candidate.id);
-          foundChild = true;
-        }
-      }
-    }
-    const relatedProduct = products.find((product) =>
-      product.categories.some((productCategory) => relatedCategoryIds.has(productCategory.id))
-      && product.images.length > 0,
-    );
-    const cover = relatedProduct?.images.find((image) => image.cover) ?? relatedProduct?.images[0];
-    return cover ? { ...category, imagePath: cover.path } : category;
-  });
 }
 
 function apiBaseUrl(): string {

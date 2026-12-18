@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { getMessages, type Locale } from "@/lib/i18n";
 import styles from "./site-footer.module.css";
 
-/** Footer newsletter signup: same API as the welcome pop-up, with explicit consent text under the field. */
+/** Compact footer newsletter signup. */
 export function FooterNewsletterForm({ locale }: { locale: Locale }) {
   const messages = getMessages(locale);
   const [status, setStatus] = useState("");
@@ -42,8 +42,7 @@ export function FooterNewsletterForm({ locale }: { locale: Locale }) {
         <input id="footer-newsletter-email" name="email" type="email" required autoComplete="email" placeholder={messages.newsletterEmailPlaceholder} />
         <button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>{isSubmitting ? messages.loading : messages.newsletterSignUp}</button>
       </div>
-      <p className={styles.newsletterConsent}>{messages.newsletterConsent}</p>
-      <p className={styles.newsletterStatus} role="status" aria-live="polite">{status}</p>
+      {status && <p className={styles.newsletterStatus} role="status" aria-live="polite">{status}</p>}
     </form>
   );
 }

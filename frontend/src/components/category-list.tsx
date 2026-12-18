@@ -1,9 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { Category } from "@/lib/catalog";
-import { resolveProductImage } from "@/lib/catalog";
 import type { Locale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n";
+import { CategoryIcon } from "@/components/category-icon";
 import { CatalogPagination } from "@/components/catalog-pagination";
 import styles from "./category-list.module.css";
 
@@ -12,10 +11,9 @@ export function CategoryList({ categories, locale, page, totalPages }: { categor
   return <>
     {categories.length ? <ul className={styles.grid}>
       {categories.map((category) => {
-        const image = category.imagePath ? resolveProductImage(category.imagePath) : null;
-        return <li className={`${styles.card}${image ? ` ${styles.withImage}` : ""}`} id={`category-${category.slug}`} key={category.id}>
+        return <li className={styles.card} id={`category-${category.slug}`} key={category.id}>
           <div className={styles.visual} aria-hidden="true">
-            {image && <Image className={styles.image} src={image} alt="" fill sizes="(max-width: 760px) 92vw, 31vw" />}
+            <CategoryIcon icon={category.icon} className={styles.icon} />
           </div>
           <div className={styles.copy}>
             {category.parentId && <span className={styles.parent}>{messages.categoryParent}</span>}

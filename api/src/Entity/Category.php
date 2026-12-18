@@ -24,6 +24,10 @@ class Category
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $imagePath = null;
 
+    /** Icon key chosen in the admin (see the frontend CategoryIcon list); shown on the storefront instead of an image. */
+    #[ORM\Column(length: 40, nullable: true)]
+    private ?string $icon = null;
+
     #[ORM\Column(options: ['default' => true])]
     private bool $active = true;
 
@@ -62,6 +66,8 @@ class Category
     public function setSlug(string $slug): self { $this->slug = $slug; return $this; }
     public function getImagePath(): ?string { return $this->imagePath; }
     public function setImagePath(?string $imagePath): self { $this->imagePath = $imagePath; return $this; }
+    public function getIcon(): ?string { return $this->icon; }
+    public function setIcon(?string $icon): self { $this->icon = $icon; return $this; }
     public function isActive(): bool { return $this->active; }
     public function setActive(bool $active): self { $this->active = $active; return $this; }
     public function getParent(): ?self { return $this->parent; }

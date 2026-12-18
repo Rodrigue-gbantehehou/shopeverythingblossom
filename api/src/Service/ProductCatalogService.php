@@ -122,9 +122,8 @@ final class ProductCatalogService
 
         return [
             'id' => $productKey,
-            'slug' => $product->getSlug(),
+            'slug' => $this->publicSlug($product),
             'brand' => $product->getBrand(),
-            'barcode' => $product->getBarcode(),
             'packageQuantity' => $product->getPackageQuantity(),
             'dataSource' => $product->getDataSourceName() === null ? null : [
                 'name' => $product->getDataSourceName(),
@@ -171,6 +170,18 @@ final class ProductCatalogService
             'featured' => $product->isFeatured(),
             'rating' => isset($ratings[$product->getId()]) ? $ratings[$product->getId()] : null,
         ];
+    }
+
+    /** Keep imported product identifiers such as GTINs out of public canonical URLs. */
+    private function publicSlug(Product $product): string
+    {
+        $slug = $product->getSlug();
+        $barcode = $product->getBarcode();
+        $identifierSuffix = $barcode === null ? '' : '-'.$barcode;
+
+        return $identifierSuffix !== '' && str_ends_with($slug, $identifierSuffix)
+            ? substr($slug, 0, -strlen($identifierSuffix))
+            : $slug;
     }
 
     /** @param list<ProductImage> $images @return array<string, list<ProductImage>> */

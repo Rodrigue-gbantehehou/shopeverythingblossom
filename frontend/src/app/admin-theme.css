@@ -89,12 +89,12 @@
 /* Forms: compact fields, normal font, soft corners */
 .admin-shell .field-label { gap: .35rem; color: var(--adm-ink); font-size: .82rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .admin-shell .field-label :is(input, select, textarea) { min-height: 2.5rem; border: 1px solid #DDD5D1; border-radius: 8px; padding: .55rem .75rem; background: #fff; color: var(--adm-ink); font: 400 .9rem/1.45 Inter, "Segoe UI", system-ui, sans-serif; }
-.admin-shell .field-label textarea { min-height: 6.5rem; }
+.admin-shell .field-label textarea { min-height: 5.25rem; }
 .admin-shell .field-label :is(input, select, textarea):focus { border-color: var(--adm-brand); outline: none; box-shadow: 0 0 0 3px rgb(130 3 43 / 12%); }
-.admin-shell .form-hint { color: var(--adm-muted); font-size: .78rem; font-weight: 400; }
+.admin-shell .form-hint { margin: .15rem 0 0; border: 0; padding: 0; color: var(--adm-muted); font-size: .72rem; font-weight: 400; line-height: 1.4; }
 .admin-shell .form-grid { gap: .75rem; }
 .admin-shell .checkbox-field { font-size: .875rem; }
-.admin-shell .admin-form { border-radius: var(--adm-r); }
+.admin-shell .admin-form { gap: .65rem; border-radius: var(--adm-r); padding: .85rem; }
 .admin-shell .admin-form-group, .admin-shell .product-form-section { margin: 0; border: 1px solid var(--adm-line); border-radius: var(--adm-r); padding: 1rem 1.1rem; background: #fff; }
 .admin-shell .product-form-section > legend { float: left; width: 100%; margin: 0 0 .85rem; padding: 0; color: var(--adm-ink); font-size: .95rem; font-weight: 700; }
 .admin-shell .product-form-section > legend::before, .admin-shell .product-form-section > summary::before { display: none; }
@@ -113,10 +113,10 @@
 .admin-shell .product-form-switches input[type="checkbox"]:focus-visible { outline: 2px solid var(--adm-brand); outline-offset: 2px; }
 
 /* Product form: two columns like the mock-up */
-.admin-shell .admin-section > .admin-form.admin-form-complex { width: 100%; max-width: 72rem; border: 0; padding: 0; background: transparent; box-shadow: none; }
-.admin-shell .admin-form-page-title { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .25rem; }
-.admin-shell .admin-form-page-title h3 { margin: 0; font-size: 1.35rem; font-weight: 700; }
-.admin-shell .pf-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr); align-items: start; gap: 1rem; }
+.admin-shell .admin-section > .admin-form.admin-form-complex { width: 100%; max-width: 56rem; border: 0; padding: 0; background: transparent; box-shadow: none; }
+.admin-shell .admin-form-page-title { display: flex; align-items: center; gap: 1rem; margin-bottom: .25rem; }
+.admin-shell .admin-form-page-title h3 { margin: 0; font-size: 1.2rem; font-weight: 700; }
+.admin-shell .pf-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(14rem, .8fr); align-items: start; gap: .75rem; }
 .admin-shell .pf-main, .admin-shell .pf-side { display: grid; gap: 1rem; min-width: 0; }
 .admin-shell .product-form-auto { margin: 0; border-radius: 9px; padding: .75rem .9rem; background: #E6EEF9; color: #1F4E86; font-size: .82rem; line-height: 1.5; }
 .admin-shell .admin-form-actions { justify-content: flex-end; margin: 1rem 0 0; border-top: 1px solid var(--adm-line); border-radius: 0 0 var(--adm-r) var(--adm-r); padding: .8rem 1rem; background: #fff; }
@@ -147,3 +147,16 @@
 .admin-shell .adm-stock-warn { color: #8A5A00; font-weight: 700; }
 .admin-shell .dash-best-name { display: flex; flex: 1; align-items: center; gap: .6rem; }
 .admin-shell .dash-best .admin-product-thumb { width: 2.2rem; height: 2.2rem; }
+
+/* Category icon picker */
+.admin-shell .adm-icon-picker { display: grid; gap: .5rem; margin: 0; padding: 0; border: 0; }
+.admin-shell .adm-icon-picker legend { margin-bottom: .25rem; font-size: .8rem; font-weight: 600; }
+.admin-shell .adm-icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: .4rem; }
+.admin-shell .adm-icon-grid label { position: relative; display: grid; justify-items: center; gap: .3rem; padding: .6rem .3rem; border: 1px solid #E5DEDF; border-radius: 8px; background: #fff; color: #4E0519; font: inherit; font-size: .68rem; line-height: 1.2; cursor: pointer; }
+.admin-shell .adm-icon-grid label svg { width: 1.8rem; height: 1.8rem; }
+.admin-shell .adm-icon-grid label:hover { border-color: #82032B; }
+.admin-shell .adm-icon-grid label.on { border-color: #82032B; background: #82032B; color: #fff; }
+.admin-shell .adm-icon-grid input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+.admin-shell .adm-icon-grid input:focus-visible + svg { outline: 2px solid currentColor; outline-offset: 3px; }
+.admin-shell .adm-cat-thumb svg { width: 1.4rem; height: 1.4rem; color: #82032B; }
+.admin-shell .adm-cat-thumb { display: grid; place-items: center; }

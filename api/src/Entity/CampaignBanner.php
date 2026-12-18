@@ -14,8 +14,11 @@ class CampaignBanner
 {
     use HasUuid;
 
-    #[ORM\Column(length: 180)]
-    private string $imagePath;
+    #[ORM\Column(length: 180, nullable: true)]
+    private ?string $imagePath;
+
+    #[ORM\Column(length: 16, options: ['default' => 'product'])]
+    private string $kind = 'product';
 
     #[ORM\Column(length: 180, nullable: true)]
     private ?string $mobileImagePath = null;
@@ -36,16 +39,19 @@ class CampaignBanner
     #[ORM\OneToMany(targetEntity: CampaignBannerTranslation::class, mappedBy: 'banner', cascade: ['persist'], orphanRemoval: true)]
     private Collection $translations;
 
-    public function __construct(string $imagePath)
+    public function __construct(?string $imagePath = null, string $kind = 'product')
     {
         $this->initializeUuid();
         $this->imagePath = $imagePath;
+        $this->kind = $kind;
         $this->translations = new ArrayCollection();
     }
 
     public function getId(): string { return $this->id; }
-    public function getImagePath(): string { return $this->imagePath; }
-    public function setImagePath(string $path): self { $this->imagePath = $path; return $this; }
+    public function getImagePath(): ?string { return $this->imagePath; }
+    public function setImagePath(?string $path): self { $this->imagePath = $path; return $this; }
+    public function getKind(): string { return $this->kind; }
+    public function setKind(string $kind): self { $this->kind = $kind; return $this; }
     public function getMobileImagePath(): ?string { return $this->mobileImagePath; }
     public function setMobileImagePath(?string $path): self { $this->mobileImagePath = $path; return $this; }
     public function getPosition(): int { return $this->position; }

@@ -12,14 +12,14 @@
   display: grid;
   overflow: hidden;
   place-items: center;
-  aspect-ratio: .94;
-  max-height: min(76vh, 46rem);
+  width: 100%;
+  aspect-ratio: 1;
   border: 0;
   background: var(--ivory-cream);
 }
 
 .stage { touch-action: pan-y; }
-.stage > img { object-fit: contain; padding: clamp(1.5rem, 5vw, 4.5rem); }
+.stage > img { object-fit: cover; object-position: center; padding: 0; }
 
 .control {
   position: absolute;
@@ -76,7 +76,7 @@
   scroll-snap-align: start;
 }
 
-.thumbnail img { object-fit: contain; padding: .25rem; }
+.thumbnail img { object-fit: cover; padding: 0; }
 .thumbnail.selected { border: 2px solid var(--rose-strong); }
 .thumbnail:focus-visible { outline: 2px solid var(--cacao); outline-offset: 2px; }
 
@@ -84,7 +84,7 @@
 
 @media (max-width: 640px) {
   .gallery { gap: .55rem; }
-  .stage { max-height: min(68vh, 34rem); aspect-ratio: .96; }
+  .stage { max-height: none; aspect-ratio: 1; }
   .control { width: 2.4rem; height: 2.4rem; }
   .previous { left: .5rem; }
   .next { right: .5rem; }

@@ -16,6 +16,7 @@ import { getPublishedCmsPage } from "@/lib/content";
 import "@/app/globals.css";
 import "@/app/template-animate.css";
 import "@/app/home-hero.css";
+import "@/app/home-showcase.css";
 import "@/app/design-system.css";
 
 // Headings font (client reference: hairsbydinma.com). Body text stays in Open Sans for readability on small screens.
@@ -46,8 +47,6 @@ export default async function LocaleLayout({
   const locale: Locale = localeParam;
   const messages = getMessages(locale);
   const contactPage = await getPublishedCmsPage("contact", locale);
-  const emailLine = contactPage?.body.split("\n").find((line) => /e-?mail/i.test(line));
-  const contactEmail = emailLine?.replace(/^.*?e-?mail\s*:?\s*/i, "").trim() || null;
   const whatsappNumber = contactPage?.body.match(/WhatsApp\s*:?\s*([+\d][\d\s().-]+)/i)?.[1]?.replace(/\D/g, "");
   const whatsappHref = whatsappNumber ? `https://wa.me/${whatsappNumber}` : null;
 
@@ -60,7 +59,7 @@ export default async function LocaleLayout({
           <WishlistProvider>
           <CartProvider locale={locale}>
             <StoreChrome
-              header={<SiteHeader locale={locale} contactEmail={contactEmail} whatsappHref={whatsappHref} />}
+              header={<SiteHeader locale={locale} />}
               footer={<SiteFooter locale={locale} />}
               whatsappHref={whatsappHref}
               whatsappLabel={messages.whatsappChatLabel}

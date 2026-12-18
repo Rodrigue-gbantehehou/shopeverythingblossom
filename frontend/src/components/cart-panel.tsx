@@ -21,11 +21,11 @@ export function CartPanel({ locale }: { locale: Locale }) {
 
   useEffect(() => setIsOpen(false), [pathname]);
 
-  // Open the drawer after "Add to bag" (cards and product page) so the customer sees the result.
+  // Open the drawer only when the customer explicitly chooses "View bag".
   useEffect(() => {
     const open = () => setIsOpen(true);
-    window.addEventListener("seb:cart-item-added", open);
-    return () => window.removeEventListener("seb:cart-item-added", open);
+    window.addEventListener("seb:cart-view-requested", open);
+    return () => window.removeEventListener("seb:cart-view-requested", open);
   }, []);
 
   useEffect(() => {

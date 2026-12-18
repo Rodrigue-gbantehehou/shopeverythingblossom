@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import Script from "next/script";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { formatPrice, resolveProductImage } from "@/lib/catalog";
 import { useCart, type Cart } from "@/lib/cart";
 import { getMessages, type Locale } from "@/lib/i18n";
@@ -71,9 +71,11 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
   const [paymentError, setPaymentError] = useState("");
   const [paymentNotice, setPaymentNotice] = useState("");
   const [paymentVerificationPending, setPaymentVerificationPending] = useState(false);
+  const [paymentVerificationDelayed, setPaymentVerificationDelayed] = useState(false);
   const [kkiapayReady, setKkiapayReady] = useState(false);
   const [activePayment, setActivePayment] = useState<ActivePayment | null>(null);
   const idempotencyKey = useRef<string | null>(null);
+  const checkoutFormRef = useRef<HTMLFormElement>(null);
 
   const loadQuote = useCallback(async () => {
     setQuoteLoading(true);
@@ -86,7 +88,13 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
     } finally { setQuoteLoading(false); }
   }, [locale, request]);
 
-  useEffect(() => { void loadQuote(); }, [loadQuote]);
+  const refreshAndLoadQuote = useCallback(async () => {
+    try { await refresh(); } catch { /* loadQuote will show the current request error */ }
+    await loadQuote();
+  }, [loadQuote, refresh]);
+
+  // The cart GET establishes the guest cookie used by the quote endpoint.
+  useEffect(() => { if (!isLoading) void loadQuote(); }, [isLoading, loadQuote]);
 
   useEffect(() => {
     const paymentMethods = quote?.checkout.paymentMethods ?? [];
@@ -100,16 +108,19 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
     const url = new URL(window.location.href);
     if (url.searchParams.get("payment") === "verification_pending") {
       setPaymentVerificationPending(true);
+      setPaymentVerificationDelayed(true);
       const orderId = url.searchParams.get("orderId");
       const paymentId = url.searchParams.get("paymentId");
       if (orderId && paymentId) {
         try {
           const stored = sessionStorage.getItem(`blossom-payment:${paymentId}`);
           const access = stored ? JSON.parse(stored) as ActivePayment : null;
-          if (access?.orderId === orderId && access.paymentId === paymentId && access.statusToken) setActivePayment(access);
+          if (access?.orderId === orderId && access.paymentId === paymentId && access.statusToken) {
+            setActivePayment(access);
+            setPaymentVerificationDelayed(false);
+          }
         } catch { /* The order status remains pending if this browser session lost its checkout token. */ }
       }
-      void loadQuote();
     }
   }, [loadQuote]);
 
@@ -127,32 +138,33 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
         if (!active) return;
         if (status.paymentStatus === "paid") {
           setPaymentVerificationPending(false);
+          setPaymentVerificationDelayed(false);
           setPaymentNotice(status.orderStatus === "paid_stock_review" ? m.checkoutPaymentStockReview : m.checkoutPaymentConfirmed);
           sessionStorage.removeItem(`blossom-payment:${activePayment.paymentId}`);
           window.history.replaceState({}, document.title, window.location.pathname);
           setActivePayment(null);
-          void refresh().catch(() => undefined);
-          void loadQuote();
+          void refreshAndLoadQuote();
           return;
         }
         if (status.paymentStatus === "failed" || status.paymentStatus === "expired") {
           setPaymentVerificationPending(false);
+          setPaymentVerificationDelayed(false);
           setPaymentError(status.paymentStatus === "failed" ? m.checkoutPaymentFailed : m.checkoutPaymentExpired);
           sessionStorage.removeItem(`blossom-payment:${activePayment.paymentId}`);
           window.history.replaceState({}, document.title, window.location.pathname);
           idempotencyKey.current = null;
           setActivePayment(null);
-          void refresh().catch(() => undefined);
-          void loadQuote();
+          void refreshAndLoadQuote();
           return;
         }
       } catch { /* A transient polling error must not decide payment state. */ }
       attempts++;
-      if (active && attempts < 60) timer = setTimeout(checkStatus, 2500);
+      if (active && attempts === 60) setPaymentVerificationDelayed(true);
+      if (active) timer = setTimeout(checkStatus, attempts < 60 ? 2500 : 10000);
     };
     void checkStatus();
     return () => { active = false; if (timer) clearTimeout(timer); };
-  }, [activePayment, loadQuote, m.checkoutPaymentConfirmed, m.checkoutPaymentExpired, m.checkoutPaymentFailed, m.checkoutPaymentStockReview, refresh, request]);
+  }, [activePayment, m.checkoutPaymentConfirmed, m.checkoutPaymentExpired, m.checkoutPaymentFailed, m.checkoutPaymentStockReview, refreshAndLoadQuote, request]);
 
   useEffect(() => {
     if (isRestoring || !isAuthenticated) return;
@@ -216,6 +228,9 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
     setPaymentBusy(true);
     setPaymentError("");
     setPaymentNotice("");
+    setPaymentVerificationPending(false);
+    setPaymentVerificationDelayed(false);
+    let intentCreated = false;
     if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID();
     const payload = {
       provider: paymentProvider,
@@ -240,14 +255,29 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
         body: JSON.stringify(payload),
       });
       if (intent.mode !== "client_widget" || intent.provider !== "kkiapay") throw new Error(m.checkoutPaymentLaunchFailed);
+      intentCreated = true;
       const access = { orderId: intent.orderId, paymentId: intent.paymentId, statusToken: intent.statusToken };
       sessionStorage.setItem(`blossom-payment:${intent.paymentId}`, JSON.stringify(access));
       setActivePayment(access);
       setPaymentVerificationPending(true);
       window.openKkiapayWidget(intent.clientPayload);
     } catch (reason) {
-      setPaymentError(reason instanceof Error ? reason.message : m.checkoutPaymentLaunchFailed);
+      if (intentCreated) setPaymentVerificationPending(true);
+      else setPaymentError(reason instanceof Error ? reason.message : m.checkoutPaymentLaunchFailed);
     } finally { setPaymentBusy(false); }
+  }
+
+  function handleCheckoutSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = checkoutFormRef.current;
+    const firstInvalidField = form?.querySelector<HTMLInputElement>("input:invalid");
+    if (firstInvalidField) {
+      firstInvalidField.scrollIntoView({ behavior: "smooth", block: "center" });
+      firstInvalidField.focus({ preventScroll: true });
+      firstInvalidField.reportValidity();
+      return;
+    }
+    void startPayment();
   }
 
   return (
@@ -255,7 +285,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
       <Script src="https://cdn.kkiapay.me/k.js" strategy="afterInteractive" onReady={() => {
         setKkiapayReady(typeof window.openKkiapayWidget === "function");
         window.addSuccessListener?.(() => setPaymentVerificationPending(true));
-        window.addFailedListener?.(() => setPaymentError(m.checkoutPaymentFailed));
+        window.addFailedListener?.(() => setPaymentVerificationPending(true));
       }} />
       <section className={styles.banner} aria-labelledby="checkout-title">
         <div className={styles.bannerInner}>
@@ -270,7 +300,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
       </section>
 
       <div className={styles.content}>
-        <div className={styles.layout}>
+        <form ref={checkoutFormRef} className={styles.layout} noValidate onSubmit={handleCheckoutSubmit}>
           <div className={styles.mainColumn}>
             <section className={styles.section} aria-labelledby="checkout-contact-title">
               <header className={styles.sectionHeading}><span>01</span><div><h2 id="checkout-contact-title">{m.checkoutContact}</h2><p>{m.checkoutContactNote}</p></div></header>
@@ -322,7 +352,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
 
           <aside className={styles.summary} aria-labelledby="checkout-summary-title">
             <h2 id="checkout-summary-title">{m.checkoutSummary}</h2>
-            {quoteLoading || isLoading || isRestoring ? <p className={styles.status} role="status">{m.loading}</p> : quoteError || hasError || !quote ? <div className={styles.error} role="alert"><p>{m.checkoutQuoteError}</p><button type="button" onClick={() => { void refresh().catch(() => undefined); void loadQuote(); }}>{m.retry}</button></div> : !quoteCart || quoteCart.items.length === 0 ? <div className={styles.error}><p>{m.emptyCart}</p><Link href={`/${locale}/shop`}>{m.continueShopping}</Link></div> : <>
+            {quoteLoading || isLoading || isRestoring ? <p className={styles.status} role="status">{m.loading}</p> : quoteError || hasError || !quote ? <div className={styles.error} role="alert"><p>{m.checkoutQuoteError}</p><button type="button" onClick={() => void refreshAndLoadQuote()}>{m.retry}</button></div> : !quoteCart || quoteCart.items.length === 0 ? <div className={styles.error}><p>{m.emptyCart}</p><Link href={`/${locale}/shop`}>{m.continueShopping}</Link></div> : <>
               <ul className={styles.items}>{quoteCart.items.map((item) => {
                 const cover = item.product.images.find((image) => image.cover) ?? item.product.images[0];
                 const image = cover ? resolveProductImage(cover.path) : null;
@@ -343,19 +373,27 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
             </>}
             {paymentError && <p className={styles.error} role="alert">{paymentError}</p>}
             {paymentNotice && <p className={styles.status} role="status">{paymentNotice}</p>}
-            {paymentVerificationPending && <p className={styles.status} role="status">{m.checkoutPaymentVerificationPending}</p>}
-            {!checkoutReady && <div className={styles.availability} role={quoteError ? "alert" : "status"}>
+            {paymentVerificationPending && !paymentVerificationDelayed && <p className={styles.status} role="status">{m.checkoutPaymentVerificationPending}</p>}
+            {paymentVerificationDelayed && <p className={styles.status} role="status">{m.checkoutPaymentVerificationDelayed}</p>}
+            {!checkoutReady && !activePayment && !paymentVerificationPending && <div className={styles.availability} role={quoteError ? "alert" : "status"}>
               <strong>{m.checkoutUnavailable}</strong>
               <p>{quoteError ? m.checkoutQuoteError : m.checkoutAvailabilityNote}</p>
               {visibleBlockers.length > 0 && <ul>{visibleBlockers.map((blocker) => <li key={blocker}>{blockerLabel(blocker)}</li>)}</ul>}
               {quoteError && <button type="button" onClick={() => void loadQuote()}>{m.retry}</button>}
             </div>}
 
-            <button className={styles.continueButton} type="button" disabled={!checkoutReady || paymentBusy || Boolean(activePayment) || !kkiapayReady} onClick={() => void startPayment()}>{paymentBusy ? m.checkoutPaymentStarting : m.checkoutContinueToPayment}</button>
+            <button className={styles.continueButton} type="submit" disabled={!checkoutReady || paymentBusy || Boolean(activePayment) || !kkiapayReady}>{paymentBusy ? m.checkoutPaymentStarting : m.checkoutContinueToPayment}</button>
             <Link className={styles.backLink} href={`/${locale}/cart`}>{m.cartTitle}</Link>
           </aside>
-        </div>
+        </form>
       </div>
+      {paymentVerificationPending && <div className={styles.verificationOverlay} role="status" aria-live="polite" aria-busy="true">
+        <div className={styles.verificationCard}>
+          <span className={styles.verificationSpinner} aria-hidden="true" />
+          <h2>{m.checkoutPaymentVerificationTitle}</h2>
+          <p>{paymentVerificationDelayed ? m.checkoutPaymentVerificationDelayed : m.checkoutPaymentVerificationPending}</p>
+        </div>
+      </div>}
     </main>
   );
 }

@@ -9,11 +9,13 @@ import { WishlistToggle } from "@/components/wishlist-toggle";
 /** Quantity stepper + add-to-bag + wishlist. Price and stock are shown by the page above; feedback comes from the cart toast. */
 export function ProductPurchasePanel({ product, locale }: { product: Product; locale: Locale }) {
   const messages = getMessages(locale);
-  const { add } = useCart();
+  const { add, cart } = useCart();
   const [quantity, setQuantity] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const canBuy = product.price !== null && product.inStock && product.stockQuantity > 0;
-  const max = Math.max(1, product.stockQuantity);
+  const cartQuantity = cart?.items.find((item) => item.product.id === product.id)?.quantity ?? 0;
+  const remainingStock = Math.max(0, product.stockQuantity - cartQuantity);
+  const canBuy = product.price !== null && product.inStock && remainingStock > 0;
+  const max = Math.max(1, remainingStock);
   const unit = product.price ? (product.promotionPrice ?? product.price).amountMinor : null;
   const clamp = (value: number) => Math.min(max, Math.max(1, value));
 
@@ -32,7 +34,7 @@ export function ProductPurchasePanel({ product, locale }: { product: Product; lo
         <button type="button" aria-label={messages.pdpIncrease} disabled={!canBuy || quantity >= max} onClick={() => setQuantity((value) => clamp(value + 1))}>+</button>
       </div>
       <button className="button button-primary pdp-add" type="button" aria-busy={isSubmitting} disabled={!canBuy || isSubmitting} onClick={handleAdd}>
-        <span>{isSubmitting ? messages.loading : canBuy ? messages.addToBag : messages.outOfStock}</span>
+        <span>{isSubmitting ? messages.loading : canBuy ? messages.addToBag : remainingStock === 0 && cartQuantity > 0 ? messages.cartStockAlreadyInBag : messages.outOfStock}</span>
         {canBuy && unit !== null && !isSubmitting && <span className="pdp-add-total">{formatPrice(unit * quantity, "XOF", locale)}</span>}
       </button>
       <WishlistToggle productId={product.id} locale={locale} />

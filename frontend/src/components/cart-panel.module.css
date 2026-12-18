@@ -19,7 +19,7 @@
 .media { position: relative; display: grid; width: 5rem; height: 5rem; overflow: hidden; place-items: center; border: 1px solid rgb(78 5 25 / 8%); background: var(--ivory-cream); color: var(--cacao); font-size: 1.35rem; font-weight: 600; }
 .media img { object-fit: cover; }
 .itemContent { min-width: 0; }
-.itemTitle { display: block; overflow: hidden; color: var(--cacao); font-family: var(--font-editorial), Georgia, serif; font-size: 1rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.itemTitle { display: block; overflow: hidden; color: var(--cacao); font-family: var(--font-editorial), Georgia, serif; font-size: .92rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .productDetails { overflow: hidden; margin: .2rem 0 .65rem; color: var(--bs-body-color); font-size: .68rem; text-overflow: ellipsis; white-space: nowrap; }
 .imageCredit { margin: -.35rem 0 .55rem; color: var(--bs-body-color); font-size: .58rem; line-height: 1.45; }
 .imageCredit a { color: var(--cacao); text-decoration: underline; text-underline-offset: .1rem; }

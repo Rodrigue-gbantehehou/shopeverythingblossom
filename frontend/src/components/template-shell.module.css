@@ -133,3 +133,16 @@
   .searchToggle { width: 2.75rem; height: 2.75rem; flex-basis: 2.75rem; border: 0; }
   .searchToggle svg { width: 1.35rem; height: 1.35rem; }
 }
+
+/* Keep the scrolling announcement above the header and center the desktop navigation below it. */
+@media (min-width: 992px) {
+  :global(.site-header.template-header).headerLayout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; column-gap: clamp(1rem, 2.5vw, 2.5rem); padding: 0 0 .45rem; }
+  .headerLayout > :global(.announcement-bar) { grid-column: 1 / -1; grid-row: 1; width: 100%; }
+  .headerMain { display: contents; }
+  .headerMain :global(.wordmark) { grid-column: 1; grid-row: 2; width: clamp(7.5rem, 9vw, 8.75rem); margin-left: clamp(1rem, 4vw, 4rem); }
+  .headerActions { grid-column: 3; grid-row: 2; gap: .75rem; margin-right: clamp(1rem, 4vw, 4rem); }
+  .headerNav { position: static; display: block; grid-column: 2; grid-row: 2; min-height: 0; border-top: 0; background: transparent; }
+  .headerNav > .menu { position: static; display: block; min-height: 4rem; max-height: none; overflow: visible; opacity: 1; visibility: visible; transform: none; }
+  .headerNav > .menu .menuLinks { min-height: 4rem; justify-content: center; }
+  .headerNav > .menu .menuLink { min-height: 4rem; }
+}

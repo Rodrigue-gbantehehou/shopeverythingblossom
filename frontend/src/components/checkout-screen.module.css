@@ -16,7 +16,7 @@
 .sectionHeading h2 { margin: 0; color: var(--cacao); font-family: var(--font-editorial), Georgia, serif; font-size: clamp(1.35rem, 2vw, 1.75rem); font-weight: 500; }
 .sectionHeading p { margin: .35rem 0 0; color: var(--c-ink-3); font-size: .76rem; line-height: 1.55; }
 .field { display: grid; gap: .45rem; color: var(--cacao); font-size: .72rem; font-weight: 650; }
-.field input { width: 100%; min-height: 2.9rem; border: 1px solid rgb(78 5 25 / 24%); border-radius: 0; padding: .7rem .8rem; background: #fff; color: var(--c-ink); font: inherit; font-size: .82rem; font-weight: 400; }
+.field input { width: 100%; min-height: 2.9rem; scroll-margin-block: 7.5rem 2rem; border: 1px solid rgb(78 5 25 / 24%); border-radius: 0; padding: .7rem .8rem; background: #fff; color: var(--c-ink); font: inherit; font-size: .82rem; font-weight: 400; }
 .field input:focus-visible { outline: 2px solid var(--cacao); outline-offset: 2px; }
 .field input[readonly] { background: var(--c-bg-alt); }
 .fieldHint, .status { margin: .5rem 0 0; color: var(--c-ink-3); font-size: .74rem; line-height: 1.6; }
@@ -69,6 +69,13 @@
 .error { display: grid; justify-items: start; gap: .3rem; padding: .8rem; background: #fff; color: var(--c-ink-2); font-size: .76rem; }
 .error p { margin: 0; }
 .error a { color: var(--cacao); text-decoration: underline; text-underline-offset: .2rem; }
+.verificationOverlay { position: fixed; z-index: 1200; inset: 0; display: grid; place-items: center; padding: 1.25rem; background: rgb(53 41 43 / 62%); }
+.verificationCard { display: grid; width: min(100%, 28rem); justify-items: center; gap: .9rem; border-top: 4px solid var(--rose-strong); padding: clamp(1.5rem, 6vw, 2.5rem); background: var(--ivory-cream); color: var(--cacao); text-align: center; box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 22%); }
+.verificationSpinner { width: 2.5rem; height: 2.5rem; border: 3px solid rgb(78 5 25 / 18%); border-top-color: var(--cacao); border-radius: 50%; animation: checkout-spin .8s linear infinite; }
+.verificationCard h2 { margin: 0; font-family: var(--font-editorial), Georgia, serif; font-size: clamp(1.45rem, 6vw, 1.9rem); font-weight: 500; }
+.verificationCard p { max-width: 23rem; margin: 0; color: var(--c-ink-2); font-size: .82rem; line-height: 1.6; }
+@keyframes checkout-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .verificationSpinner { animation: none; border-top-color: var(--rose-strong); } }
 
-@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .summary { position: static; grid-row: 1; } }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .summary { position: static; grid-row: 2; } }
 @media (max-width: 560px) { .content { width: min(100% - 2rem, 90rem); } .banner { min-height: 15rem; padding-inline: 1.2rem; } .steps { gap: .6rem .9rem; font-size: .66rem; } .section { padding: 1.1rem; } .addressFields { grid-template-columns: 1fr; } .addressFields .field:nth-child(n) { grid-column: auto; } .summary { padding: 1rem; } }

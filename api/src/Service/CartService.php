@@ -159,7 +159,13 @@ final class CartService
     }
 
     private function activeProduct(string $id): Product { $p=$this->entityManager->find(Product::class,$id); if (!$p instanceof Product || !$p->isActive()) throw new CartOperationException('product_unavailable','This product is not available.',409); return $p; }
-    private function assertPurchasable(Product $p,int $quantity): void { if (!$p->isActive() || $p->getPriceMinor()===null || $p->getStockQuantity() < $quantity) throw new CartOperationException($p->getPriceMinor()===null?'product_unpriced':'insufficient_stock','The requested product quantity is not currently available.',409); if ($p->getPromotionPriceMinor()!==null && $p->getPromotionPriceMinor()>=$p->getPriceMinor()) throw new CartOperationException('product_price_invalid','This product price is not available.',409); }
+    private function assertPurchasable(Product $p,int $quantity): void
+    {
+        if (!$p->isActive()) throw new CartOperationException('product_unavailable','This product is no longer available.',409);
+        if ($p->getPriceMinor()===null) throw new CartOperationException('product_unpriced','The price of this product has not been confirmed yet.',409);
+        if ($p->getStockQuantity() < $quantity) throw new CartOperationException('insufficient_stock','The requested quantity exceeds the available stock.',409);
+        if ($p->getPromotionPriceMinor()!==null && $p->getPromotionPriceMinor()>=$p->getPriceMinor()) throw new CartOperationException('product_price_invalid','This product price is not available.',409);
+    }
     private function findItem(ShoppingCart $cart,string $id): ?CartItem { return $this->cartItems->findForCartAndProduct($cart,$id); }
     private function mergeGuestCart(ShoppingCart $guest,ShoppingCart $user): void { $existing=[]; foreach($this->cartItems->findForCart($user) as $item)$existing[$item->getProduct()->getId()]=$item; foreach($this->cartItems->findForCart($guest) as $item){$id=$item->getProduct()->getId();if(isset($existing[$id]))$existing[$id]->setQuantity($existing[$id]->getQuantity()+$item->getQuantity());else{$copy=new CartItem($item->getProduct(),$item->getQuantity());$user->addItem($copy);$this->entityManager->persist($copy);$existing[$id]=$copy;}} $user->setExpiresAt($this->expirationFromNow()); }
     private function assertEditable(ShoppingCart $cart): void { if($cart->getActiveCheckoutOrderId()!==null)throw new CartOperationException('checkout_payment_pending','The cart is locked while its payment is pending.',409); }

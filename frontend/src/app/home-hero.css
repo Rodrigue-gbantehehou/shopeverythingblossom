@@ -40,7 +40,7 @@
 .hero-stack-image > span:not(:has(img)) { display: grid; height: 100%; place-items: center; padding: 1rem; color: #4E0519; font-size: .75rem; text-align: center; }
 .hero-stack-copy { display: grid; gap: .32rem; padding: .9rem .65rem 0; }
 .hero-stack-kicker { overflow: hidden; border-bottom: 1px solid var(--brand-champagne); color: #82032B; font-size: .62rem; font-weight: 700; letter-spacing: .12em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-.hero-stack-copy strong { display: -webkit-box; min-height: 2.4em; overflow: hidden; font-family: var(--font-editorial); font-size: clamp(.9rem, 1.3vw, 1.1rem); font-weight: 500; line-height: 1.2; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.hero-stack-copy strong { display: -webkit-box; min-height: 2.4em; overflow: hidden; font-family: var(--font-editorial); font-size: clamp(.85rem, 1.2vw, 1rem); font-weight: 500; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .hero-stack-price { display: flex; flex-wrap: wrap; gap: .25rem .6rem; color: #4E0519; font-size: .75rem; font-weight: 700; }
 .hero-stack-controls { position: absolute; z-index: 7; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; gap: .85rem; }
 .hero-stack-controls button { display: grid; width: 2.5rem; height: 2.5rem; place-items: center; border: 1px solid #F8F5F1; border-radius: 50%; background: #F8F5F1; color: #4E0519; cursor: pointer; }

@@ -89,11 +89,23 @@ export default async function HomePage({
     const match = heroProducts.find(({ product }) => product.images.some((image) => image.path === banner.imagePath || image.path === banner.mobileImagePath));
     return match ? [productSlide(match.product, match.imageCandidates, `banner-${banner.id}`)] : [];
   });
-  const bannerProductIds = new Set(bannerSlides.map((slide) => slide.href));
-  const productSlides = heroProducts
-    .filter(({ product }) => !bannerProductIds.has(productHref(product)))
-    .map(({ product, imageCandidates }) => productSlide(product, imageCandidates));
-  const slides: HeroSlide[] = [...bannerSlides, ...productSlides].slice(0, 4);
+  const marketingSlides = bannerSlides.filter((slide) => slide.kind === "message");
+  const campaignProductSlides = bannerSlides.filter((slide) => slide.kind === "product");
+  const campaignProductIds = new Set(campaignProductSlides.map((slide) => slide.href));
+  const productSlides = [
+    ...campaignProductSlides,
+    ...heroProducts
+      .filter(({ product }) => !campaignProductIds.has(productHref(product)))
+      .map(({ product, imageCandidates }) => productSlide(product, imageCandidates)),
+  ];
+  // Alternate catalogue products with owner-authored message campaigns when available.
+  const slides: HeroSlide[] = [];
+  let productIndex = 0;
+  let marketingIndex = 0;
+  while (slides.length < 4 && (productIndex < productSlides.length || marketingIndex < marketingSlides.length)) {
+    if (productIndex < productSlides.length) slides.push(productSlides[productIndex++]);
+    if (slides.length < 4 && marketingIndex < marketingSlides.length) slides.push(marketingSlides[marketingIndex++]);
+  }
   const heroImageOf = (product: Product) => heroProducts.find((item) => item.product.id === product.id)?.imageCandidates[0] ?? null;
   // The API returns products newest first; use the first one with a usable hero image.
   const newInProduct = products.find((product) => heroImageOf(product) !== null);

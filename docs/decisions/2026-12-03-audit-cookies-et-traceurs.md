@@ -16,6 +16,10 @@
 - WhatsApp apparaît sous forme de lien externe activé par clic ; aucune iframe ou ressource de suivi tierce intégrée n’a été trouvée dans le code inspecté.
 - Le backend utilise des cookies fonctionnels pour panier invité et renouvellement JWT. Les routes d’authentification et de panier sont configurées stateless ; aucun usage applicatif de session serveur n’a été trouvé dans `api/src`.
 
+## Correctif local du panier invité — 2026-12-18
+
+Le cookie `cart_token` était marqué `Secure` même quand l’API locale répondait en HTTP. Les clients HTTP ne le renvoyaient alors pas entre l’ajout d’articles et la lecture du panier, ce qui créait des paniers invités distincts et donnait l’impression que les articles se remplaçaient. En environnement local, `Secure` suit désormais le schéma de la requête ; en environnement `prod`, il reste toujours activé. `HttpOnly`, `SameSite=Lax` et le chemin limité à `/api/v1` sont conservés.
+
 ## Décision de mise en œuvre
 
 - A la demande du proprietaire, afficher un bandeau bilingue de preferences meme si aucun traceur analytique ou publicitaire n est actuellement installe. Le bandeau annonce clairement cette limite et ne laisse pas croire qu un service facultatif est actif.

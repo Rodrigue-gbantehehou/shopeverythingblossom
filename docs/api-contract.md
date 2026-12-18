@@ -5,7 +5,8 @@ Ce document décrit le contrat backend produit après la décision du 2026-12-14
 ## Conventions communes
 
 - Préfixe métier : `/api/v1`.
-- Les réponses suivent `{ "data": ..., "meta": ..., "errors": [] }` ; les erreurs suivent le même enveloppe avec `data: null` et des erreurs non sensibles.
+- Les requêtes cross-origin du checkout autorisent les en-têtes `Idempotency-Key` (création de paiement) et `X-Order-Access-Token` (lecture du statut de paiement), en plus des en-têtes d'authentification et de contenu.
+- Les réponses suivent `{ "data": ..., "meta": ..., "errors": [] }` ; les erreurs suivent le même enveloppe avec `data: null` et des erreurs non sensibles. Le panier invité utilise un cookie `HttpOnly`, `SameSite=Lax`, limité à `/api/v1` ; `Secure` est obligatoire en production et suit HTTPS en développement local.
 - Les ressources et références exposées utilisent des UUID ; le produit fournit également son slug API.
 - Les listes prennent `page` (défaut `1`) et `size` (taille maximale `100`) et renvoient `meta.pagination` avec page, taille, total d'éléments et nombre de pages.
 - La langue explicite est transmise avec `?lang=en` ou `?lang=fr`. Si elle est absente ou invalide, l'API négocie `Accept-Language`, avec anglais par défaut. La réponse indique la langue choisie dans `Content-Language` ; `contentLocale` sur les données localisées indique la langue de la traduction utilisée après repli.
@@ -70,11 +71,11 @@ Ce document décrit le contrat backend produit après la décision du 2026-12-14
 | `GET` | `/api/v1/checkout/availability` | public | Lire l'état global du checkout sans exiger une configuration de livraison |
 | `POST` | `/api/v1/checkout/payment-intent` | JWT ou cookie invité | Recalculer le panier et créer commande/tentative idempotente; le paiement porte uniquement sur les articles après réductions, livraison convenue après commande |
 | `POST` | `/api/v1/payment-webhooks/{provider}` | webhook fournisseur | Vérifier signature et transaction via l'adaptateur serveur, appliquer l'état de paiement de manière idempotente; aucun retour navigateur ne peut confirmer le paiement |
-| `POST` | `/api/v1/cart/items` | JWT ou cookie invité | Ajouter un produit avec `{productId,quantity}` ; prix et stock revérifiés côté serveur |
-| `PUT` | `/api/v1/cart/items/{productId}` | JWT ou cookie invité | Définir la quantité d'un produit déjà présent |
-| `DELETE` | `/api/v1/cart/items/{productId}` | JWT ou cookie invité | Retirer un produit du panier |
-| `POST` | `/api/v1/cart/coupon` | JWT ou cookie invité | Valider et appliquer un coupon au panier courant, uniquement aux lignes sans promotion ; corps `{code}` ; erreur `422 coupon_no_eligible_items` si aucune ligne au prix normal n'est éligible |
-| `DELETE` | `/api/v1/cart/coupon` | JWT ou cookie invité | Retirer le coupon du panier |
+| `POST` | `/api/v1/cart/items` | JWT ou cookie invité | Ajouter un produit avec `{productId,quantity}` ; prix et stock revérifiés côté serveur ; succès : `data.cart` |
+| `PUT` | `/api/v1/cart/items/{productId}` | JWT ou cookie invité | Définir la quantité d'un produit déjà présent ; succès : `data.cart` |
+| `DELETE` | `/api/v1/cart/items/{productId}` | JWT ou cookie invité | Retirer un produit du panier ; succès : `data.cart` |
+| `POST` | `/api/v1/cart/coupon` | JWT ou cookie invité | Valider et appliquer un coupon au panier courant, uniquement aux lignes sans promotion ; corps `{code}` ; succès : `data.cart` ; erreur `422 coupon_no_eligible_items` si aucune ligne au prix normal n'est éligible |
+| `DELETE` | `/api/v1/cart/coupon` | JWT ou cookie invité | Retirer le coupon du panier ; succès : `data.cart` |
 | `GET` | `/api/v1/admin/commerce-settings?lang=en\|fr` | permission `commerce_settings.read` | Lire paramètres checkout/livraison/politiques et métadonnées des adaptateurs; les secrets sont uniquement représentés par des indicateurs de configuration |
 | `PUT` | `/api/v1/admin/commerce-settings` | permission `commerce_settings.manage` | Enregistrer les paramètres commerciaux et saisir/faire tourner les credentials de fournisseurs (write-only); les secrets sont chiffrés en base et ne sont jamais renvoyés |
 | `GET` | `/api/v1/admin/pages?page=1&size=50` | permission `content.read` | Lister les pages CMS et traductions avec pagination (`size` maximum : 100) |

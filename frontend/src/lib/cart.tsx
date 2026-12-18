@@ -58,18 +58,29 @@ export function CartProvider({ children, locale }: { children: ReactNode; locale
   const [cart, setCart] = useState<Cart | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
+  const refreshInFlight = useRef<Promise<void> | null>(null);
+  const addQueue = useRef<Promise<void>>(Promise.resolve());
 
-  const refresh = useCallback(async () => {
-    try {
-      const result = await request<{ cart: Cart }>(`/api/v1/cart?lang=${locale}`);
-      setCart(result.cart);
-      setHasError(false);
-    } catch (error) {
-      setHasError(true);
-      throw error;
-    } finally {
-      setIsLoading(false);
-    }
+  const refresh = useCallback(() => {
+    if (refreshInFlight.current) return refreshInFlight.current;
+    const pending = (async () => {
+      try {
+        const result = await request<{ cart: Cart }>(`/api/v1/cart?lang=${locale}`);
+        setCart(result.cart);
+        setHasError(false);
+      } catch (error) {
+        setHasError(true);
+        throw error;
+      } finally {
+        setIsLoading(false);
+      }
+    })();
+    refreshInFlight.current = pending;
+    void pending.then(
+      () => { if (refreshInFlight.current === pending) refreshInFlight.current = null; },
+      () => { if (refreshInFlight.current === pending) refreshInFlight.current = null; },
+    );
+    return pending;
   }, [locale, request]);
 
   useEffect(() => {
@@ -96,18 +107,33 @@ export function CartProvider({ children, locale }: { children: ReactNode; locale
 
   // Every "Add to bag" (cards, product page) goes through here, so feedback is always visible.
   const add = useCallback(async (productId: string, quantity: number) => {
+    let release: () => void = () => undefined;
+    const previousAdd = addQueue.current;
+    addQueue.current = new Promise<void>((resolve) => { release = resolve; });
     try {
+      // The first cart GET creates the guest cookie. Do not race a product POST against it.
+      if (refreshInFlight.current) await refreshInFlight.current;
+      else if (isLoading) await refresh();
+      // Keep rapid additions in order so each response includes the prior product line.
+      await previousAdd;
       const result = await request<{ cart: Cart }>(`/api/v1/cart/items?lang=${locale}`, { method: "POST", body: JSON.stringify({ productId, quantity }) });
       setCart(result.cart);
       setHasError(false);
       const added = result.cart.items.find((item) => item.product.id === productId);
       showToast({ kind: "ok", text: messages.cartToastAdded, detail: added?.product.name ?? undefined });
-      window.dispatchEvent(new Event("seb:cart-item-added"));
     } catch (error) {
-      showToast({ kind: "error", text: error instanceof ApiRequestError ? error.message : messages.requestFailed });
+      const errorText = error instanceof ApiRequestError
+        ? error.code === "insufficient_stock" ? messages.cartInsufficientStock
+          : error.code === "product_unpriced" ? messages.cartProductUnpriced
+            : error.code === "product_unavailable" ? messages.cartProductUnavailable
+              : error.message
+        : messages.requestFailed;
+      showToast({ kind: "error", text: errorText });
       throw error;
+    } finally {
+      release();
     }
-  }, [locale, messages.cartToastAdded, messages.requestFailed, request, showToast]);
+  }, [isLoading, locale, messages.cartToastAdded, messages.requestFailed, refresh, request, showToast]);
 
   const update = useCallback((productId: string, quantity: number) =>
     mutate(`/api/v1/cart/items/${encodeURIComponent(productId)}?lang=${locale}`, "PUT", { quantity }), [locale, mutate]);
@@ -137,7 +163,7 @@ export function CartProvider({ children, locale }: { children: ReactNode; locale
   return <CartContext.Provider value={value}>{children}{toast && <div className={`cart-toast cart-toast-${toast.kind}`} role={toast.kind === "error" ? "alert" : "status"}>
     <span className="cart-toast-icon" aria-hidden="true">{toast.kind === "ok" ? "✓" : "!"}</span>
     <span className="cart-toast-text"><strong>{toast.text}</strong>{toast.detail && <small>{toast.detail}</small>}</span>
-    {toast.kind === "ok" && <button type="button" onClick={() => { setToast(null); window.dispatchEvent(new Event("seb:cart-item-added")); }}>{messages.cartToastView}</button>}
+    {toast.kind === "ok" && <button type="button" onClick={() => { setToast(null); window.dispatchEvent(new Event("seb:cart-view-requested")); }}>{messages.cartToastView}</button>}
   </div>}</CartContext.Provider>;
 }
 

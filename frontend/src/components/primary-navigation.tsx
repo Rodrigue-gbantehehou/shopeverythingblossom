@@ -82,7 +82,6 @@ export function PrimaryNavigation({ locale }: { locale: Locale }) {
   const renderLinks = () => navigationItems.map(({ key, href, activeFor }) => <div key={href}>
     <Link className={styles.menuLink} href={`/${locale}${href ? `/${href}` : ""}`} aria-current={activeFor(localizedPath) ? "page" : undefined} onClick={closeMenu}>
       <span>{messages[key]}</span>
-      <svg className={styles.menuLinkArrow} viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
     </Link>
   </div>);
 
@@ -94,7 +93,6 @@ export function PrimaryNavigation({ locale }: { locale: Locale }) {
       onClick={closeMenu}
     >
       <span>{messages.admin}</span>
-      <svg className={styles.menuLinkArrow} viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
     </Link>
   ) : null;
 

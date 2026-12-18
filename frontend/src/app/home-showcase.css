@@ -20,6 +20,7 @@
 .hs-slide-copy { position: relative; z-index: 1; display: grid; justify-items: start; align-content: center; gap: 1rem; max-width: 42rem; }
 .hs-kicker { padding: .3rem .6rem; background: #D1AC5D; color: #35292B; font-size: .66rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
 .hs-slide-copy h1, .hs-slide-copy h2 { max-width: 16ch; margin: 0; color: #F8F5F1; font-family: var(--font-editorial, Georgia, serif); font-size: clamp(2.4rem, 4.2vw, 4.35rem); font-weight: 500; letter-spacing: -.035em; line-height: 1.02; }
+.hs-slide-product .hs-slide-copy h1, .hs-slide-product .hs-slide-copy h2 { max-width: 20ch; overflow: hidden; font-size: clamp(1.8rem, 3vw, 3.1rem); line-height: 1.1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .hs-slide-copy p { max-width: 34rem; margin: 0; color: rgb(248 245 241 / 88%); font-size: .95rem; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .hs-slide-copy .hs-price { color: #F8F5F1; font-family: var(--font-editorial, Georgia, serif); font-size: 1.2rem; font-weight: 600; }
 .hs-cta { display: inline-flex; min-height: 3.1rem; align-items: center; gap: .65rem; margin-top: .2rem; padding: .8rem 1.3rem; background: #D1AC5D; color: #35292B; font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-decoration: none; text-transform: uppercase; transition: background-color .15s ease, color .15s ease; }
@@ -101,6 +102,7 @@
   .hs-slide-copy { grid-column: 1; grid-row: 2; align-content: center; gap: .35rem; max-width: none; min-width: 0; min-height: 0; padding: .75rem 1rem 1rem; border: 0; border-top: 1px solid rgb(248 245 241 / 22%); background: #82032B; color: #F8F5F1; }
   .hs-slide-copy .hs-kicker { width: fit-content; padding: 0; background: transparent; color: #E8CC8D; font-size: .58rem; letter-spacing: .12em; }
   .hs-slide-copy h1, .hs-slide-copy h2 { max-width: 30ch; color: #F8F5F1; font-family: var(--font-editorial, Georgia, serif); font-size: clamp(1.15rem, 5.2vw, 1.45rem); font-weight: 500; letter-spacing: -.015em; line-height: 1.16; }
+  .hs-slide-product .hs-slide-copy h1, .hs-slide-product .hs-slide-copy h2 { max-width: 30ch; font-size: clamp(1.05rem, 4.6vw, 1.3rem); line-height: 1.2; -webkit-line-clamp: 2; }
   .hs-slide-copy p { max-width: none; color: rgb(248 245 241 / 86%); font-size: .75rem; line-height: 1.4; -webkit-line-clamp: 2; }
   .hs-slide-copy .hs-price { color: #F8F5F1; font-family: inherit; font-size: .88rem; }
   .hs-cta { width: fit-content; min-height: 2.6rem; justify-content: center; margin-top: .2rem; padding: .55rem .95rem; background: #D1AC5D; color: #35292B; font-size: .66rem; letter-spacing: .05em; }

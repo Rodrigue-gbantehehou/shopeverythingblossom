@@ -4,6 +4,7 @@ export type Locale = (typeof locales)[number];
 
 export const messages = {
   en: {
+    cartInsufficientStock: "The requested quantity exceeds the available stock, including units already in your bag.", cartStockAlreadyInBag: "In your bag", cartProductUnpriced: "This product’s price has not been confirmed yet, so it cannot be ordered.", cartProductUnavailable: "This product is no longer available.",
     adminQuickActions: "What would you like to do?", quickAddProduct: "Add a product", quickViewOrders: "View orders", teamSectionLabel: "Team", teamMembers: "Team members", teamAdminNote: "See who can access your shop administration and manage their access.", addTeamMember: "Add existing account", editTeamAccess: "Edit team access", teamAccountRequired: "The person must already have an account on the shop. Enter their account email to add them.", accessRoles: "Access roles", advancedPermissions: "Advanced permission settings", teamRoles: "Access roles", noTeamMembers: "No team members yet. Add an existing account to give it shop access.",
     priceAmount: "Price customers will see", priceAmountHint: "Enter the amount in XOF. A promotion price stays active while it is set.", stockQuantity: "Quantity", announcement: "Beauty, fashion, home & everyday finds — all in one place",
     homeLabel: "Blossom Treasure Cosmetics home",
@@ -132,7 +133,9 @@ export const messages = {
     checkoutContinueToPayment: "Continue to payment",
     checkoutPaymentStarting: "Preparing secure payment…",
     checkoutPaymentLaunchFailed: "The secure payment window could not be opened. Please retry.",
+    checkoutPaymentVerificationTitle: "Verifying your payment",
     checkoutPaymentVerificationPending: "Your payment is being verified. Do not submit it again; the order status will update after provider confirmation.",
+    checkoutPaymentVerificationDelayed: "Verification is taking longer than usual. Keep this page open and do not submit the payment again.",
     checkoutPaymentFailed: "The payment was not completed. You can retry securely.",
     checkoutPaymentConfirmed: "Payment confirmed. Your order is being prepared.",
     checkoutPaymentStockReview: "Payment confirmed. The store is reviewing stock availability and will contact you if needed.",
@@ -147,7 +150,7 @@ export const messages = {
     checkoutBlockerOwnerDisabled: "Checkout has not been enabled by the store owner.", checkoutBlockerShippingChoice: "Delivery arrangements and cost are agreed with you after your order; no delivery fee is due at checkout.",
     checkoutBlockerCart: "The current cart could not be found.",
     checkoutBlockerEmpty: "Add an item to your cart before checkout.",
-    checkoutBlockerStock: "One or more cart items are currently unavailable.",
+    checkoutBlockerStock: "Some items can’t be ordered.",
     checkoutBlockerCurrency: "A checkout cannot combine multiple currencies.",
     checkoutDiscountedCartSubtotal: "Cart subtotal after discount",
     checkoutQuotePayableDisclaimer: "The displayed payable amount is provided by the checkout quote and may change when the order is created.",
@@ -326,6 +329,7 @@ export const messages = {
     filtersTitle: "Filter products", searchProducts: "Search products", searchProductsPlaceholder: "Product or brand name", filterCategory: "Category", filterBrand: "Brand", filterAvailability: "Availability", filterAll: "All", filterAvailableOnly: "Available only", filterUnavailableOnly: "Unavailable only", clearFilters: "Clear filters", filterNoResults: "No products match these filters.", showFilters: "Filters", closeFilters: "Close filters", filterResultCount: "results", applyFilters: "Show {count} results", applyFiltersSingle: "Show 1 result",
   },
   fr: {
+    cartInsufficientStock: "La quantité demandée dépasse le stock disponible, en comptant les unités déjà dans votre panier.", cartStockAlreadyInBag: "Dans le panier", cartProductUnpriced: "Le prix de ce produit n’a pas encore été confirmé ; il ne peut pas être commandé.", cartProductUnavailable: "Ce produit n’est plus disponible.",
     adminQuickActions: "Que souhaitez-vous faire ?", quickAddProduct: "Ajouter un produit", quickViewOrders: "Voir les commandes", teamSectionLabel: "Équipe", teamMembers: "Membres de l’équipe", teamAdminNote: "Consultez les personnes qui accèdent à l’administration et gérez leurs accès.", addTeamMember: "Ajouter un compte existant", editTeamAccess: "Modifier l’accès de l’équipe", teamAccountRequired: "La personne doit déjà avoir un compte sur la boutique. Saisissez l’adresse e-mail de ce compte pour l’ajouter.", accessRoles: "Rôles d’accès", advancedPermissions: "Réglages avancés des permissions", teamRoles: "Rôles d’accès", noTeamMembers: "Aucun membre pour le moment. Ajoutez un compte existant pour lui donner accès à la boutique.",
     priceAmount: "Prix affiché au client", priceAmountHint: "Saisissez le montant en XOF. Le prix promotionnel reste actif tant qu’il est renseigné.", stockQuantity: "Quantité", announcement: "Beauté, mode, maison et trouvailles du quotidien — tout au même endroit",
     homeLabel: "Accueil Blossom Treasure Cosmetics",
@@ -454,7 +458,9 @@ export const messages = {
     checkoutContinueToPayment: "Continuer vers le paiement",
     checkoutPaymentStarting: "Préparation du paiement sécurisé…",
     checkoutPaymentLaunchFailed: "La fenêtre de paiement sécurisé n’a pas pu s’ouvrir. Réessayez.",
+    checkoutPaymentVerificationTitle: "Vérification du paiement",
     checkoutPaymentVerificationPending: "Votre paiement est en cours de vérification. Ne le soumettez pas une seconde fois; la commande sera mise à jour après confirmation du prestataire.",
+    checkoutPaymentVerificationDelayed: "La vérification prend plus de temps que prévu. Gardez cette page ouverte et ne relancez pas le paiement.",
     checkoutPaymentFailed: "Le paiement n’a pas abouti. Vous pouvez réessayer en toute sécurité.",
     checkoutPaymentConfirmed: "Paiement confirmé. Votre commande est en préparation.",
     checkoutPaymentStockReview: "Paiement confirmé. La boutique vérifie la disponibilité du stock et vous contactera si nécessaire.",
@@ -469,7 +475,7 @@ export const messages = {
     checkoutBlockerOwnerDisabled: "Le propriétaire de la boutique n’a pas encore ouvert le checkout.", checkoutBlockerShippingChoice: "Les modalités et le coût de livraison seront convenus après la commande ; aucun frais de livraison n’est dû au paiement en ligne.",
     checkoutBlockerCart: "Le panier actuel est introuvable.",
     checkoutBlockerEmpty: "Ajoutez un article au panier avant de continuer.",
-    checkoutBlockerStock: "Un ou plusieurs articles du panier sont actuellement indisponibles.",
+    checkoutBlockerStock: "Certains articles ne peuvent pas être commandés.",
     checkoutBlockerCurrency: "Une commande ne peut pas regrouper plusieurs devises.",
     checkoutDiscountedCartSubtotal: "Sous-total du panier après réduction",
     checkoutQuotePayableDisclaimer: "Le montant à payer provient du devis de commande et peut changer lors de la création de la commande.",

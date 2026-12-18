@@ -87,7 +87,7 @@ La décision [`decisions/2026-12-03-commandes-sur-reapprovisionnement.md`](decis
 
 Le nom Blossom Treasure Cosmetics, le sigle BTC, les destinations annoncées et les coordonnées fournies le 2026-12-02 sont consignés dans [`decisions/2026-12-02-identite-et-coordonnees-commerciales.md`](decisions/2026-12-02-identite-et-coordonnees-commerciales.md) et [`business-inputs.md`](business-inputs.md). About et Contact sont publiées en anglais/français via le CMS/API.
 
-Les pages CMS publiques About et Contact sont exposées par `GET /api/v1/content/pages/{key}` et les contenus anglais/français communiqués ont été publiés dans la base locale avec `app:content:publish-brand-pages`. Le frontend les lit via l'API ; voir [`api-contract.md`](api-contract.md).
+Les pages CMS publiques About et Contact sont exposées par `GET /api/v1/content/pages/{key}` et le frontend les lit via l'API ; voir [`api-contract.md`](api-contract.md). Pour actualiser et publier le contenu bilingue factuel de la page About sans remplacer Contact, exécuter `cd api; php bin/console app:content:update-about` (puis ajouter `--env=prod --no-interaction` sur le serveur). Les coordonnées de contact utilisées dans le texte proviennent des informations métier confirmées.
 
 Les prix de référence XOF enregistrés pour les neuf références du catalogue de démonstration, avec leurs sources et incertitudes, sont dans [`proposals/2026-11-29-prix-catalogue-xof.md`](proposals/2026-11-29-prix-catalogue-xof.md). Ils ne valent pas validation des prix de vente réels; le stock doit être renseigné par produit à partir d'un inventaire confirmé.
 

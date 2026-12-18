@@ -88,7 +88,7 @@
 }
 
 @media (max-width: 640px) {
-  :global(body:has(.hs) .site-header.template-header) { position: relative; top: auto; }
+  :global(body:has(.hs)) .headerLayout:global(.site-header.template-header) { position: relative; top: auto; }
   .headerNav > .menu .menuLinks { grid-template-columns: minmax(0, 1fr); }
 }
 

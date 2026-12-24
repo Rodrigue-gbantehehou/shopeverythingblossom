@@ -595,7 +595,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--cacao); outline
 .admin-form-page .admin-workspace > .admin-section > header:not(.admin-form-page-title) { display: none !important; }
 .admin-form-page .admin-workspace .admin-form { width: min(100%, 52rem); max-height: none; overflow: visible; }
 .admin-form-return:focus-visible { outline: 2px solid var(--admin-ink); outline-offset: 3px; }
-.admin-shell:not(.admin-form-page) .admin-workspace form:not(.admin-table-search-form):not(.admin-role-assignment-form) { display: none !important; }
+.admin-shell:not(.admin-form-page) .admin-workspace form:not(.admin-table-search-form):not(.admin-role-assignment-form):not(.commerce-settings-form) { display: none !important; }
 .admin-form-page .admin-workspace .admin-media-upload-page .admin-section-heading,
 .admin-form-page .admin-workspace .admin-media-upload-page .admin-media-tabs,
 .admin-form-page .admin-workspace .admin-media-upload-page .admin-media-toolbar,
@@ -669,6 +669,16 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--cacao); outline
 }
 
 @media (max-width: 640px) {
+  .admin-main-column, .admin-content, .admin-workspace, .admin-dashboard, .dash-panel { min-width: 0; }
+  .admin-topbar > div { min-width: 0; }
+  .admin-topbar-title { overflow-wrap: anywhere; font-size: .8rem; }
+  .dash-panel { padding: .9rem; }
+  .dash-card { min-width: 0; padding: .9rem; }
+  .dash-card strong { overflow-wrap: anywhere; font-size: clamp(1.2rem, 6vw, 1.65rem); }
+  .dash-todo button { grid-template-columns: 2.2rem minmax(0, 1fr); gap: .7rem; }
+  .dash-count { width: 2.2rem; height: 2.2rem; }
+  .dash-todo-text { min-width: 0; }
+  .dash-open { grid-column: 2; grid-row: 2; white-space: normal; }
   .admin-product-image-field { grid-template-columns: 1fr; }
   .admin-quick-actions > div { display: grid; grid-template-columns: 1fr; }
   .admin-quick-actions button { width: 100%; text-align: left; }
@@ -746,6 +756,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--cacao); outline
 }
 
 @media (max-width: 360px) {
+  .dash-sales { grid-template-columns: minmax(0, 1fr); }
+  .dash-card-main { grid-column: auto; }
   .product-grid.home-product-carousel-viewport { grid-auto-columns: calc((100% - 0.5rem) / 2); gap: 0.5rem; padding-inline: 1rem; scroll-padding-inline: 1rem; }
   .home-product-carousel-viewport .dz-content { padding: 0.75rem; }
   .product-card-mobile-actions { gap: 0.25rem; }

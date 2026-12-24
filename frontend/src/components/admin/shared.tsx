@@ -53,7 +53,7 @@ export type ReviewRecord = { id: string; productId: string; authorId: string | n
 
 export type Shipment = { id: string; orderId: string; orderNumber: string; methodCode: string; carrier: string | null; trackingNumber: string | null; status: "pending" | "shipped" | "delivered"; cost: { amountMinor: number; currency: string }; shippedAt: string | null; deliveredAt: string | null };
 
-export type Tab = "dashboard" | "stock" | "products" | "categories" | "roles" | "permissions" | "users" | "pages" | "faqs" | "customers" | "orders" | "media" | "banners" | "coupons" | "newsletter" | "contacts" | "reviews";
+export type Tab = "dashboard" | "stock" | "products" | "categories" | "roles" | "permissions" | "users" | "commerce" | "pages" | "faqs" | "customers" | "orders" | "media" | "banners" | "coupons" | "newsletter" | "contacts" | "reviews";
 
 export type ListResource = "products" | "categories" | "roles" | "permissions" | "team" | "customers" | "orders" | "newsletter" | "contacts" | "reviews" | "pages";
 
@@ -82,7 +82,7 @@ export const adminNavGroups: { label: keyof Copy; items: Tab[] }[] = [
   { label: "adminGroupCatalog", items: ["products", "stock", "categories"] },
   { label: "adminGroupCustomers", items: ["customers", "contacts", "reviews"] },
   { label: "adminGroupMarketing", items: ["coupons", "newsletter", "pages", "faqs", "banners", "media"] },
-  { label: "adminGroupSettings", items: ["users"] },
+  { label: "adminGroupSettings", items: ["users", "commerce"] },
 ];
 
 export const tabPermissionCodes: Record<Tab, string[]> = {
@@ -93,6 +93,7 @@ export const tabPermissionCodes: Record<Tab, string[]> = {
   pages: ["content.read", "content.manage"], faqs: ["content.read", "content.manage"], banners: ["content.read", "content.manage"],
   customers: ["customers.read", "customers.manage"], orders: ["orders.read", "orders.manage"], media: ["media.read", "media.manage"], coupons: ["coupons.read", "coupons.manage"],
   newsletter: ["newsletter.read", "newsletter.manage"], contacts: ["contact.read", "contact.manage"], reviews: ["reviews.read", "reviews.manage"],
+  commerce: ["commerce_settings.read"],
 };
 
 export function canAccessAdminTab(tab: Tab, permissions: string[]): boolean {

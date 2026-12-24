@@ -14,6 +14,7 @@ import { DashboardManager } from "./admin/dashboard";
 import { StockManager } from "./admin/stock";
 import { MediaManager, BannerManager } from "./admin/media";
 import { CustomerManager, OrderManager, CouponManager } from "./admin/sales";
+import { CommerceSettingsManager } from "./commerce-settings-manager";
 import { Product, Category, Permission, Role, TeamMember, CmsPage, FaqItem, Customer, Order, Media, Banner, Coupon, DashboardData, NewsletterRecord, NewsletterCampaign, ContactRecord, ReviewRecord, Tab, ListResource, Copy, tabByFormResource, adminRootPath, adminResourceFormPath, adminNavGroups, canAccessAdminTab, recordList, ReadOnlyRecords } from "./admin/shared";
 
 export function AdminConsole({ locale }: { locale: Locale }) {
@@ -232,6 +233,7 @@ export function AdminConsole({ locale }: { locale: Locale }) {
       {tab === "stock" && <StockManager locale={locale} products={products} m={m} onUpdated={(updated) => setProducts((items) => items.map((item) => item.id === updated.id ? { ...item, stockQuantity: updated.stockQuantity } : item))} onOpenProduct={(id) => router.push(adminResourceFormPath(pathname, "products", id))} />}
       {tab === "categories" && <CategoryManager locale={locale} categories={categories} busy={busy} m={m} submit={submit} hasMore={hasMore} loadingMore={loadingMore} loadMore={loadMore} />}
     {tab === "users" && <UserAccessManager locale={locale} initialView={formSegments?.[1] === "roles" ? "roles" : formSegments?.[1] === "permissions" ? "permissions" : "members"} formRecord={formRecord} teamMembers={teamMembers} roles={roles} permissions={permissions} canAssignRoles={accountPermissions?.includes("users.assign_roles") === true} canReadRoles={accountPermissions?.includes("roles.read") === true} canManageRoles={accountPermissions?.includes("roles.manage") === true} canReadPermissions={accountPermissions?.includes("permissions.read") === true} canManagePermissions={accountPermissions?.includes("permissions.manage") === true} busy={busy} m={m} submit={submit} hasMore={hasMore} loadingMore={loadingMore} loadMore={loadMore} />}
+      {tab === "commerce" && <CommerceSettingsManager locale={locale} canManage={accountPermissions?.includes("commerce_settings.manage") === true} />}
       {tab === "pages" && <CmsPageManager locale={locale} pages={pages} busy={busy} m={m} submit={submit} listProps={{ hasMore, loadingMore, loadMore, m }} />}
       {tab === "faqs" && <FaqManager locale={locale} faqs={faqs} busy={busy} m={m} submit={submit} />}
       {tab === "customers" && <CustomerManager locale={locale} customers={customers} selected={customerDetail} canManage={accountPermissions?.includes("customers.manage") ?? false} canReadOrders={accountPermissions?.includes("orders.read") ?? false} setActive={(customer, active) => void submit(`/api/v1/admin/customers/${encodeURIComponent(customer.id)}`, "PUT", { active }, m.adminSaved, () => { setCustomers((rows) => rows.map((row) => row.id === customer.id ? { ...row, active } : row)); void request<Customer>(`/api/v1/admin/customers/${encodeURIComponent(customer.id)}`, {}, { requiresAuth: true }).then(setCustomerDetail).catch((reason) => setError(reason instanceof Error ? reason.message : m.requestFailed)); })} select={async (id) => { try { setCustomerDetail(await request<Customer>(`/api/v1/admin/customers/${encodeURIComponent(id)}`, {}, { requiresAuth: true })); setError(""); } catch (reason) { setError(reason instanceof Error ? reason.message : m.requestFailed); } }} busy={busy} listProps={{ hasMore, loadingMore, loadMore, m }} />}
@@ -248,7 +250,7 @@ export function AdminConsole({ locale }: { locale: Locale }) {
   </main>;
 }
 
-export const tabMessageKey: Record<Tab, keyof Copy> = { dashboard: "adminDashboard", stock: "adminStock", products: "adminProducts", categories: "adminCategories", roles: "adminRoles", permissions: "adminPermissions", users: "teamSectionLabel", pages: "adminContentPages", faqs: "adminFaqs", customers: "adminCustomers", orders: "adminOrders", media: "adminMedia", banners: "adminBanners", coupons: "adminCoupons", newsletter: "adminNewsletter", contacts: "adminContacts", reviews: "adminReviews" };
+export const tabMessageKey: Record<Tab, keyof Copy> = { dashboard: "adminDashboard", stock: "adminStock", products: "adminProducts", categories: "adminCategories", roles: "adminRoles", permissions: "adminPermissions", users: "teamSectionLabel", commerce: "commerceSettings", pages: "adminContentPages", faqs: "adminFaqs", customers: "adminCustomers", orders: "adminOrders", media: "adminMedia", banners: "adminBanners", coupons: "adminCoupons", newsletter: "adminNewsletter", contacts: "adminContacts", reviews: "adminReviews" };
 
 export function AdminNavIcon({ tab }: { tab: Tab }) {
   const shared = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -260,6 +262,7 @@ export function AdminNavIcon({ tab }: { tab: Tab }) {
     roles: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></>,
     permissions: <><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8 3 3-3 3h-3v3h-3"/></>,
     users: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></>,
+    commerce: <><path d="M4 7h16l1 14H3L4 7Z"/><path d="M8 7V5a4 4 0 0 1 8 0v2M8 12h8"/></>,
     pages: <><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></>,
     faqs: <><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8A8.5 8.5 0 0 1 12.5 20a8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 8.7 4a8.4 8.4 0 0 1 3.8-.9h.5A8.5 8.5 0 0 1 21 11v.5Z"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 3.5M12 16h.01"/></>,
     customers: <><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8M18 14a6 6 0 0 1 4 5v2"/></>,

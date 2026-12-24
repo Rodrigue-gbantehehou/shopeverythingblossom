@@ -51,7 +51,7 @@ final class CommerceSettingsService
             foreach ($this->providers->get($provider)?->configurationFields() ?? [] as $field) {
                 if ($field['secret']) {
                     $configuredKey = $field['configuredKey'] ?? ($field['key'] . 'Configured');
-                    $providerSettings[$configuredKey] = $this->environmentCredential('kkiapay', $field['key']) !== '' || ($this->canDecrypt() && isset($encrypted[$field['key']]));
+                    $providerSettings[$configuredKey] = $this->environmentCredential($provider, $field['key']) !== '' || ($this->canDecrypt() && isset($encrypted[$field['key']]));
                 } else {
                     $default = $provider === 'kkiapay' ? match ($field['key']) { 'publicKey' => $this->kkiapayPublicKey, 'sandbox' => $this->kkiapaySandbox, default => null } : null;
                     $providerSettings[$field['key']] = $fields[$field['key']] ?? ($default ?? ($field['default'] ?? ($field['type'] === 'checkbox' ? false : '')));
@@ -243,15 +243,19 @@ final class CommerceSettingsService
         if ($settings['checkoutEnabled'] !== true) $blockers[] = 'checkout_disabled_by_owner';
         $options = $this->publicPaymentOptions();
         if ($options === []) {
-            $kkiapaySettings = $settings['providers']['kkiapay'] ?? [];
-            $kkiapay = $this->providers->gateway('kkiapay');
-            $credentials = $this->credentialsForProvider('kkiapay');
-            $missing = $kkiapay === null ? [] : array_values(array_map(
-                static fn (array $field): string => $field['key'],
-                array_filter($kkiapay->configurationFields(), static fn (array $field): bool => $field['required'] && !isset($credentials[$field['key']]))
-            ));
-            if (($kkiapaySettings['enabled'] ?? false) === true && $missing === ['webhookSecret']) $blockers[] = 'payment_provider_webhook_secret_missing';
-            else $blockers[] = 'payment_provider_credentials_missing';
+            $enabledProviders = array_filter($settings['providers'], static fn (array $provider): bool => ($provider['enabled'] ?? false) === true);
+            $missingWebhookSecret = false;
+            foreach ($enabledProviders as $providerCode => $_providerSettings) {
+                $gateway = $this->providers->gateway((string) $providerCode);
+                if (!$gateway instanceof \App\Payment\PaymentGatewayInterface) continue;
+                $credentials = $this->credentialsForProvider((string) $providerCode);
+                $missing = array_values(array_map(
+                    static fn (array $field): string => $field['key'],
+                    array_filter($gateway->configurationFields(), static fn (array $field): bool => $field['required'] && !isset($credentials[$field['key']]))
+                ));
+                if (count($missing) === 1 && $missing[0] === 'webhookSecret') $missingWebhookSecret = true;
+            }
+            $blockers[] = $missingWebhookSecret ? 'payment_provider_webhook_secret_missing' : 'payment_provider_credentials_missing';
         }
         return $blockers;
     }

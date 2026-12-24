@@ -17,6 +17,7 @@ use App\Exception\PaymentCheckoutException;
 use App\Payment\Dto\PaymentInitiationRequest;
 use App\Payment\PaymentGatewayInterface;
 use App\Payment\PaymentProviderRegistry;
+use App\Payment\FedaPayProviderDefinition;
 use App\Repository\AddressRepository;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -181,10 +182,17 @@ final class PaymentOrderService
         $order = $payment->getOrder();
         $callback = rtrim($this->frontendUrl, '/').'/'.($order->getLocale()).'/checkout?payment=verification_pending&orderId='.rawurlencode($order->getId()).'&paymentId='.rawurlencode($payment->getId());
         $statusToken = rtrim(strtr(base64_encode(hash_hmac('sha256', $order->getId().':'.$payment->getId(), $this->statusTokenSecret, true)), '+/', '-_'), '=');
-        $result = $gateway->initiate(new PaymentInitiationRequest(
-            $order->getId(), $order->getOrderNumber(), $payment->getAmountMinor(), $payment->getCurrency(),
-            $order->getEmail(), $callback, $payment->getIdempotencyKey() ?? '',
-        ), $this->commerce->credentialsForProvider($provider));
+        $credentials = $this->commerce->credentialsForProvider($provider);
+        $result = $provider === 'fedapay' && $gateway instanceof FedaPayProviderDefinition && $payment->getProviderReference() !== null
+            ? $gateway->resume($payment->getProviderReference(), $credentials)
+            : $gateway->initiate(new PaymentInitiationRequest(
+                $order->getId(), $order->getOrderNumber(), $payment->getAmountMinor(), $payment->getCurrency(),
+                $order->getEmail(), $callback, $payment->getIdempotencyKey() ?? '',
+            ), $credentials);
+        if ($result->providerReference !== null) {
+            $payment->setProviderReference($result->providerReference);
+            $this->entityManager->flush();
+        }
 
         return [
             'orderId' => $order->getId(),

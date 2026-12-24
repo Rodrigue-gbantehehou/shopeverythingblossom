@@ -21,16 +21,17 @@ type CommerceSettings = {
   supportedProviders?: ProviderDefinition[];
 };
 
-const fallbackProviders: ProviderDefinition[] = ["flutterwave", "kkiapay"].map((id) => ({
-  id, label: id === "flutterwave" ? "Flutterwave" : "Kkiapay",
-  fields: [{ id: "publicKey", secret: false }, { id: "secretKey", secret: true, required: true, configuredKey: "secretConfigured" }, { id: "webhookSecret", secret: true, required: true, configuredKey: "webhookSecretConfigured" }],
-}));
+const fallbackProviders: ProviderDefinition[] = [
+  { id: "flutterwave", label: "Flutterwave", fields: [{ id: "publicKey", secret: false }, { id: "secretKey", secret: true, required: true, configuredKey: "secretConfigured" }, { id: "webhookSecret", secret: true, required: true, configuredKey: "webhookSecretConfigured" }] },
+  { id: "kkiapay", label: "Kkiapay", fields: [{ id: "publicKey", secret: false }, { id: "privateKey", secret: true, required: true, configuredKey: "privateKeyConfigured" }, { id: "secretKey", secret: true, required: true, configuredKey: "secretConfigured" }, { id: "webhookSecret", secret: true, required: true, configuredKey: "webhookSecretConfigured" }, { id: "sandbox", type: "checkbox", secret: false }] },
+  { id: "fedapay", label: "FedaPay", fields: [{ id: "secretKey", type: "password", label: { en: "Live API secret key", fr: "Clé secrète API Live" }, secret: true, required: true, configuredKey: "secretConfigured" }, { id: "webhookSecret", type: "password", label: { en: "Live webhook signing secret", fr: "Secret de signature webhook Live" }, secret: true, required: true, configuredKey: "webhookSecretConfigured" }] },
+];
 const emptyProvider = (): Provider => ({ enabled: false, publicKey: "", sandbox: false, privateKeyConfigured: false, secretConfigured: false, webhookSecretConfigured: false });
 const emptySettings = (): CommerceSettings => ({
   checkoutEnabled: false,
   shipping: { methods: [] },
   policies: { cancellation: { en: "", fr: "" }, refund: { en: "", fr: "" } },
-  providers: { flutterwave: emptyProvider(), kkiapay: emptyProvider() },
+  providers: { flutterwave: emptyProvider(), kkiapay: emptyProvider(), fedapay: emptyProvider() },
 });
 
 export function CommerceSettingsManager({ locale, canManage }: { locale: Locale; canManage: boolean }) {

@@ -37,7 +37,7 @@ type Address = {
 type AddressDraft = Omit<Address, "id" | "defaultShipping">;
 type Profile = { email: string };
 type KkiapayWidgetOptions = { amount: number; key: string; partnerId: string; data: string; email: string; callback: string; position: string; sandbox: boolean };
-type PaymentIntent = { orderId: string; orderNumber: string; paymentId: string; statusToken: string; provider: string; mode: string; clientPayload: KkiapayWidgetOptions };
+type PaymentIntent = { orderId: string; orderNumber: string; paymentId: string; statusToken: string; provider: string; mode: string; redirectUrl?: string | null; clientPayload: KkiapayWidgetOptions };
 type ActivePayment = { orderId: string; paymentId: string; statusToken: string };
 
 declare global {
@@ -217,7 +217,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
 
   async function startPayment() {
     if (!checkoutReady || paymentBusy || !paymentProvider) return;
-    if (!kkiapayReady || !window.openKkiapayWidget) {
+    if (paymentProvider === "kkiapay" && (!kkiapayReady || !window.openKkiapayWidget)) {
       setPaymentError(m.checkoutPaymentLaunchFailed);
       return;
     }
@@ -254,10 +254,17 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
         headers: { "Idempotency-Key": idempotencyKey.current },
         body: JSON.stringify(payload),
       });
-      if (intent.mode !== "client_widget" || intent.provider !== "kkiapay") throw new Error(m.checkoutPaymentLaunchFailed);
+      if (intent.provider !== paymentProvider) throw new Error(m.checkoutPaymentLaunchFailed);
       intentCreated = true;
       const access = { orderId: intent.orderId, paymentId: intent.paymentId, statusToken: intent.statusToken };
       sessionStorage.setItem(`blossom-payment:${intent.paymentId}`, JSON.stringify(access));
+      if (intent.mode === "redirect" && typeof intent.redirectUrl === "string") {
+        const destination = new URL(intent.redirectUrl);
+        if (destination.protocol !== "https:" || !["process.fedapay.com", "sandbox-process.fedapay.com"].includes(destination.hostname)) throw new Error(m.checkoutPaymentLaunchFailed);
+        window.location.assign(destination.toString());
+        return;
+      }
+      if (intent.mode !== "client_widget" || intent.provider !== "kkiapay" || !window.openKkiapayWidget) throw new Error(m.checkoutPaymentLaunchFailed);
       setActivePayment(access);
       setPaymentVerificationPending(true);
       window.openKkiapayWidget(intent.clientPayload);
@@ -339,7 +346,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
                 <legend className="visually-hidden">{m.checkoutChoosePayment}</legend>
                 {(quote?.checkout.paymentMethods ?? []).map((method) => <label className={styles.paymentOption} key={method.code}>
                   <input type="radio" name="payment-provider" value={method.code} checked={paymentProvider === method.code} onChange={() => setPaymentProvider(method.code)} />
-                  <span><strong>{method.code === "kkiapay" ? "Kkiapay" : method.code}</strong><small>{method.sandbox ? m.checkoutSandboxMode : m.checkoutPaymentSecureNote}</small></span>
+                  <span><strong>{method.code === "kkiapay" ? "Kkiapay" : method.code === "fedapay" ? "FedaPay" : method.code}</strong><small>{method.sandbox ? m.checkoutSandboxMode : m.checkoutPaymentSecureNote}</small></span>
                 </label>)}
                 {!(quote?.checkout.paymentMethods ?? []).length && <p className={styles.fieldHint}>
                   {blockers.some((code) => code === "payment_provider_credentials_missing" || code === "payment_currency_unsupported")
@@ -382,7 +389,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
               {quoteError && <button type="button" onClick={() => void loadQuote()}>{m.retry}</button>}
             </div>}
 
-            <button className={styles.continueButton} type="submit" disabled={!checkoutReady || paymentBusy || Boolean(activePayment) || !kkiapayReady}>{paymentBusy ? m.checkoutPaymentStarting : m.checkoutContinueToPayment}</button>
+            <button className={styles.continueButton} type="submit" disabled={!checkoutReady || paymentBusy || Boolean(activePayment) || (paymentProvider === "kkiapay" && !kkiapayReady)}>{paymentBusy ? m.checkoutPaymentStarting : m.checkoutContinueToPayment}</button>
             <Link className={styles.backLink} href={`/${locale}/cart`}>{m.cartTitle}</Link>
           </aside>
         </form>

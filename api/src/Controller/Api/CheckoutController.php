@@ -45,11 +45,11 @@ final class CheckoutController
     #[Route('/api/v1/checkout/payment-intent', name: 'api_v1_checkout_payment_intent', methods: ['POST'])]
     #[OA\Post(
         path: '/api/v1/checkout/payment-intent', operationId: 'createCheckoutPaymentIntent',
-        summary: 'Reprice the cart, create an order and prepare a verified Kkiapay widget payment', tags: ['Checkout'],
+        summary: 'Reprice the cart, create an order and prepare a verified payment with an enabled provider', tags: ['Checkout'],
         security: [['Bearer' => []], ['GuestCartCookie' => []]],
         parameters: [new OA\Parameter(name: 'Idempotency-Key', in: 'header', required: true, schema: new OA\Schema(type: 'string', minLength: 16, maxLength: 100)), new OA\Parameter(name: 'lang', in: 'query', schema: new OA\Schema(type: 'string', enum: ['en', 'fr']))],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/CreatePaymentIntentInput')),
-        responses: [new OA\Response(response: 200, description: 'Order and safe Kkiapay widget data'), new OA\Response(response: 409, description: 'Checkout, price, stock, shipping or provider is unavailable'), new OA\Response(response: 422, description: 'Invalid checkout details')],
+        responses: [new OA\Response(response: 200, description: 'Order and safe payment redirect or widget data'), new OA\Response(response: 409, description: 'Checkout, price, stock, shipping or provider is unavailable'), new OA\Response(response: 422, description: 'Invalid checkout details')],
     )]
     public function createPaymentIntent(
         Request $request,

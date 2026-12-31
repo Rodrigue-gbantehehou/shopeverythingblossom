@@ -18,5 +18,5 @@
 - La génération/envoi des codes individuels et leur association à l'adresse destinataire restent à raccorder au parcours de commande.
 - Le checkout reste désactivé par les réglages du propriétaire et la configuration d'envoi des courriels doit être opérationnelle avant l'émission des codes. Le texte public n'annonce plus la réduction : la fenêtre et le bas de page proposent seulement l'inscription.
 - À faire avant de l'annoncer à nouveau : un code par adresse, le contrôle « première commande » et « une fois par client » au paiement, l'exclusion des articles en promotion, puis l'envoi par e-mail.
-- Le compteur d'utilisation des codes promo n'augmente pas au paiement : une limite d'utilisation n'a donc pas encore d'effet.
+- La limite totale d'utilisation d'un code promo est appliquée depuis le 2026-12-31 (voir [`2026-12-31-limite-codes-promo.md`](2026-12-31-limite-codes-promo.md)). Il n'existe pas de limite par client.
 - Les campagnes newsletter restent des brouillons non envoyables.

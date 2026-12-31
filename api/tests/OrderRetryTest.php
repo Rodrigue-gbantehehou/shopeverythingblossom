@@ -265,6 +265,36 @@ final class OrderRetryTest extends CheckoutTestCase
         self::assertSame(['paid', 'processing'], [$this->payment($second)->getStatus(), $this->order($order)->getStatus()]);
     }
 
+    public function testARetryTakesTheCouponUseAgainOnlyOnce(): void
+    {
+        $this->product('promotion_price_minor = NULL');
+        $em = $this->em();
+        $em->persist((new \App\Entity\Coupon('LAST', 'percent', 10))->setUsageLimit(1));
+        $em->flush();
+        self::assertSame(200, $this->call('POST', '/api/v1/cart/coupon', ['code' => 'LAST'])[0]);
+        $uses = fn (): array => array_map(intval(...), $this->em()->getConnection()->fetchNumeric('SELECT usage_count, (SELECT COUNT(*) FROM coupon_redemption), (SELECT COUNT(*) FROM coupon_redemption WHERE released_at IS NULL) FROM coupon'));
+
+        $order = $this->failedOrder();
+        self::assertSame([0, 1, 0], $uses());
+        for ($i = 0; $i < 2; $i++) {
+            [$status, $try] = $this->retry($order, ['channel' => 'mtn', 'phone' => '0166000001'], 4500);
+            self::assertSame([200, [1, 1, 1]], [$status, $uses()]);
+            self::assertSame('failed', $this->poll($try)['paymentStatus']);
+            self::assertSame([0, 1, 0], $uses());
+        }
+
+        // Another order took the last use meanwhile: the full price must be confirmed.
+        $this->em()->getConnection()->executeStatement('UPDATE coupon SET usage_count = 1');
+        self::assertSame([409, 'coupon_exhausted'], $this->retry($order, total: 4500));
+        $cart = $this->quote($order)[1]['cart'];
+        self::assertSame(['LAST', null, 5000], [$cart['exhaustedCoupon'], $cart['coupon'], $cart['totalsByCurrency'][0]['totalMinor']]);
+        [$status, $last] = $this->retry($order, total: 5000);
+        self::assertSame([200, [1, 0, 0]], [$status, $uses()]);
+        FakeFeexPay::settle($this->reference($last), 'SUCCESSFUL');
+        self::assertSame('paid', $this->poll($last)['paymentStatus']);
+        self::assertSame([1, 0, 0], $uses());
+    }
+
     private function signIn(string $email): array
     {
         $em = $this->em();

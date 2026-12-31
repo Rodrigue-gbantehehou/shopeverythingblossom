@@ -33,6 +33,8 @@ export type CartItem = {
 export type Cart = {
   id: string;
   items: CartItem[];
+  /** Code still on the cart, but without effect: it reached its maximum number of uses. */
+  exhaustedCoupon?: string | null;
   coupon: null | { code: string; discountType: "percent" | "fixed"; discountValue: number; currency: string | null };
   totalsByCurrency: { currency: string; subtotalMinor: number; promotionDiscountMinor?: number; couponDiscountMinor?: number; discountMinor: number; totalMinor: number }[];
   expiresAt: string;

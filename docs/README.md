@@ -55,6 +55,8 @@ E-mails de commande payée, reçu PDF, alertes de la boutique et statut des exp�
 Une commande non payée peut être payée à nouveau pendant 24 heures : voir [`decisions/2026-12-31-reessayer-paiement-24h.md`](decisions/2026-12-31-reessayer-paiement-24h.md).
 Les rôles de l'équipe se règlent rubrique par rubrique (aucun accès, voir, gérer) : voir [`decisions/2026-12-31-roles-par-rubrique.md`](decisions/2026-12-31-roles-par-rubrique.md).
 Annuler une commande et noter un remboursement fait hors du site : voir [`decisions/2026-12-31-annulation-remboursement.md`](decisions/2026-12-31-annulation-remboursement.md).
+
+Limite d'utilisation des codes promo : voir [`decisions/2026-12-31-limite-codes-promo.md`](decisions/2026-12-31-limite-codes-promo.md).
 Connexions, actions de l'équipe et paiements sont tracés pendant 12 mois : voir [`decisions/2026-12-31-journal-activite.md`](decisions/2026-12-31-journal-activite.md).
 
 Le propriétaire a étendu Sikaluxart comme référence visuelle à tout le frontend tout en maintenant la palette Blossom et les règles métier/API ; voir [`decisions/2026-12-02-design-sikaluxart-frontend.md`](decisions/2026-12-02-design-sikaluxart-frontend.md).

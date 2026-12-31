@@ -83,6 +83,7 @@ function intentErrorMessage(reason: unknown, m: ReturnType<typeof getMessages>, 
     insufficient_stock: m.checkoutBlockerStock,
     cart_item_unavailable: m.checkoutBlockerStock,
     order_total_changed: m.retryTotalChangedAgain,
+    coupon_exhausted: m.checkoutCouponExhausted,
     order_not_found: m.retryNotPayable,
     order_not_payable: m.retryNotPayable,
     previous_payment_unreadable: m.checkoutRetryUnreadable,
@@ -338,7 +339,9 @@ export function CheckoutScreen({ locale, retryOrderId = null }: { locale: Locale
     setPaymentVerificationDelayed(false);
     if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID();
     const feexPayInput = flow === "bank_page" ? { channel, bankCode } : flow === "card" || flow === "bank_transfer" ? { channel } : { channel, phone: payerPhone, ...(flow === "code" ? { code: paymentCode } : {}) };
-    const payload = retryId ? { feexPay: feexPayInput, expectedTotalMinor: quoteCart?.totalsByCurrency[0]?.totalMinor } : {
+    const expectedTotalMinor = quoteCart?.totalsByCurrency[0]?.totalMinor;
+    const payload = retryId ? { feexPay: feexPayInput, expectedTotalMinor } : {
+      expectedTotalMinor,
       provider: "feexpay",
       feexPay: feexPayInput,
       ...(currentAddress && !useNewAddress ? { addressId: currentAddress.id } : {
@@ -378,7 +381,9 @@ export function CheckoutScreen({ locale, retryOrderId = null }: { locale: Locale
         setPaymentNotice(m.checkoutPreviousConfirmed);
         if (retryId) { setRetryPaid(true); setQuote(null); } else void refreshAndLoadQuote();
       } else {
-        setPaymentError(intentErrorMessage(reason, m, phoneInvalid));
+        const code = reason instanceof ApiRequestError ? reason.code : undefined;
+        setPaymentError(!retryId && code === "order_total_changed" ? m.checkoutTotalChanged : intentErrorMessage(reason, m, phoneInvalid));
+        if (!retryId && (code === "coupon_exhausted" || code === "order_total_changed")) await refreshAndLoadQuote();
         // The price, the stock or the state of the order is no longer the one on screen.
         if (retryId && reason instanceof ApiRequestError && reason.status === 409) { idempotencyKey.current = null; await loadQuote(); }
       }
@@ -524,6 +529,7 @@ export function CheckoutScreen({ locale, retryOrderId = null }: { locale: Locale
                 {quoteCart.totalsByCurrency.map((total) => <div className={styles.total} key={`cart-subtotal-${total.currency}`}><dt>{m.orderTotalLabel} · {total.currency}</dt><dd>{formatPrice(total.totalMinor, total.currency, locale)}</dd></div>)}
                 {payCountry && payCountry.currency !== "XOF" && payCountry.amountMinor !== null && channel !== "card" && <div className={styles.total}><dt>{payCountry.currency === "NGN" ? m.checkoutNairaTotal : m.checkoutXafTotal}</dt><dd>{formatPrice(payCountry.amountMinor, payCountry.currency, locale)}</dd></div>}
               </dl>
+              {quoteCart.exhaustedCoupon && <div className={styles.availability} role="status"><p>{m.couponExhaustedNotice.replace("{code}", quoteCart.exhaustedCoupon)}</p></div>}
               {totalChanged && quote.order && <div className={styles.availability} role="alert">
                 <strong>{m.retryTotalChanged}</strong>
                 <p>{m.retryTotalChangedNote.replace("{old}", formatPrice(quote.order.totalMinor, quote.order.currency, locale)).replace("{new}", formatPrice(quoteCart.totalsByCurrency[0].totalMinor, quoteCart.totalsByCurrency[0].currency, locale))}</p>

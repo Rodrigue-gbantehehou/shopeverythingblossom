@@ -10,7 +10,7 @@
 - L'API vérifie l'activation, les dates et la limite globale d'utilisation à l'application.
 - Les types techniques `percent` (1 à 100) et `fixed` (montant en unité mineure avec devise) calculent un aperçu à partir des prix serveur.
 - La remise fixe est plafonnée au sous-total correspondant ; les montants restent séparés par devise.
-- Le panier ne crée pas de rédemption et n'incrémente pas les utilisations. Ces opérations appartiennent au futur checkout transactionnel.
+- Le panier ne crée pas de rédemption et n'incrémente pas les utilisations : la création de la commande s'en charge, voir [`2026-12-31-limite-codes-promo.md`](2026-12-31-limite-codes-promo.md).
 
 ## Règles restant à valider
 

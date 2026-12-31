@@ -20,6 +20,9 @@ final readonly class CreatePaymentIntentInput
         public ?string $email = null,
         #[Assert\Valid]
         public ?FeexPayInput $feexPay = null,
+        /** The total shown to the customer. It is never used as a price: a different total must be confirmed first. */
+        #[Assert\Positive]
+        public ?int $expectedTotalMinor = null,
     ) {
     }
 }

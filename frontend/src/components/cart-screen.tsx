@@ -41,7 +41,7 @@ export function CartScreen({ locale }: { locale: Locale }) {
     if (couponBusy) return;
     setCouponBusy(true); setCouponError("");
     try { await applyCoupon(couponCode.trim()); setCouponCode(""); }
-    catch (reason) { setCouponError(reason instanceof ApiRequestError && reason.code === "coupon_no_eligible_items" ? messages.storePromoCouponOnlyFullPrice : reason instanceof ApiRequestError && reason.code === "coupon_unavailable" ? messages.couponInvalid : reason instanceof ApiRequestError && (reason.code === "coupon_configuration_invalid" || reason.code === "coupon_currency_mismatch") ? messages.couponUnavailable : reason instanceof ApiRequestError && reason.code === "cart_empty" ? messages.couponCartEmpty : messages.requestFailed); }
+    catch (reason) { setCouponError(reason instanceof ApiRequestError && reason.code === "coupon_no_eligible_items" ? messages.storePromoCouponOnlyFullPrice : reason instanceof ApiRequestError && reason.code === "coupon_exhausted" ? messages.couponExhausted : reason instanceof ApiRequestError && reason.code === "coupon_unavailable" ? messages.couponInvalid : reason instanceof ApiRequestError && (reason.code === "coupon_configuration_invalid" || reason.code === "coupon_currency_mismatch") ? messages.couponUnavailable : reason instanceof ApiRequestError && reason.code === "cart_empty" ? messages.couponCartEmpty : messages.requestFailed); }
     finally { setCouponBusy(false); }
   }
 
@@ -132,6 +132,7 @@ export function CartScreen({ locale }: { locale: Locale }) {
                 <p className={styles.couponPolicy}>{messages.storePromoCouponOnlyFullPrice}</p>
                 <div><input id="cart-coupon-code" autoComplete="off" value={couponCode} onChange={(event) => setCouponCode(event.target.value)} disabled={couponBusy || Boolean(cart.coupon)} /><button type="submit" disabled={couponBusy || Boolean(cart.coupon) || !couponCode.trim()}>{couponBusy ? messages.loading : messages.applyCoupon}</button></div>
                 {cart.coupon && <p className={styles.couponApplied}>{messages.couponApplied}: <strong>{cart.coupon.code}</strong> <button type="button" disabled={couponBusy} onClick={() => void clearCoupon()}>{messages.remove}</button></p>}
+                {cart.exhaustedCoupon && !couponError && <p className={styles.inlineError} role="status">{messages.couponExhaustedNotice.replace("{code}", cart.exhaustedCoupon)}</p>}
                 {couponError && <p className={styles.inlineError} role="alert">{couponError}</p>}
               </form>
               <p className={styles.checkoutNote}>{messages.checkoutExplanation}</p>

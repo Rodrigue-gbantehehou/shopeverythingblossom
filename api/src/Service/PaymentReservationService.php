@@ -13,10 +13,17 @@ final class PaymentReservationService
 {
     public const ABANDONED = 'abandoned';
 
-    public function __construct(private readonly EntityManagerInterface $entityManager) {}
+    public function __construct(private readonly EntityManagerInterface $entityManager, private readonly CouponUsageService $couponUses) {}
 
-    /** Restores quantities held by an unpaid attempt exactly once. */
+    /** Restores the quantities and the coupon use held by an unpaid attempt exactly once. */
     public function release(CustomerOrder $order): void
+    {
+        $this->returnReserved($order);
+        $this->couponUses->giveBack($order);
+        $this->closeCart($order, false);
+    }
+
+    private function returnReserved(CustomerOrder $order): void
     {
         foreach ($order->getItems() as $item) {
             $quantity = $item->getReservedQuantity();
@@ -26,11 +33,10 @@ final class PaymentReservationService
             $product->setStockQuantity($product->getStockQuantity() + $quantity);
             $item->setReservedQuantity(0);
         }
-        $this->closeCart($order, false);
     }
 
-    /** Gives back everything that this order holds or has taken. The caller holds the lock on the order. @return int number of articles returned */
-    public function cancel(CustomerOrder $order): int
+    /** Gives back all the articles that this order holds or has taken; a paid order keeps its coupon use. The caller holds the lock on the order. @return int number of articles returned */
+    public function cancel(CustomerOrder $order, bool $isPaid): int
     {
         $returned = 0;
         $quantities = [];
@@ -40,7 +46,7 @@ final class PaymentReservationService
             if ($item->getStockTaken() > 0 && $item->getProductId() !== null) $quantities[$item->getProductId()] = ($quantities[$item->getProductId()] ?? 0) + $item->getStockTaken();
             $item->setStockTaken(0);
         }
-        $this->release($order);
+        $this->returnReserved($order);
         ksort($quantities);
         foreach ($quantities as $productId => $quantity) {
             $product = $this->entityManager->find(Product::class, $productId, LockMode::PESSIMISTIC_WRITE);
@@ -49,6 +55,8 @@ final class PaymentReservationService
             $product->setStockQuantity($product->getStockQuantity() + $quantity);
             $returned += $quantity;
         }
+        if (!$isPaid) $this->couponUses->giveBack($order);
+        $this->closeCart($order, false);
 
         return $returned;
     }
@@ -60,6 +68,7 @@ final class PaymentReservationService
     public function settle(CustomerOrder $order, ?string $cartId = null): void
     {
         foreach ($order->getItems() as $item) $item->setStockTaken($item->getStockTaken() + $item->getReservedQuantity())->setReservedQuantity(0);
+        $this->couponUses->keep($order);
         $this->closeCart($order, true);
 
         // The cart was reopened after a failure. If it still holds what was just paid, empty it so it is not paid again.

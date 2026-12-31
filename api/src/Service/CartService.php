@@ -27,6 +27,7 @@ final class CartService
         private readonly ShoppingCartRepository $carts,
         private readonly CartItemRepository $cartItems,
         private readonly CouponRepository $coupons,
+        private readonly CouponUsageService $couponUses,
         private readonly ProductTranslationRepository $productTranslations,
         private readonly ProductImageRepository $productImages,
         private readonly ProductImageTranslationRepository $productImageTranslations,
@@ -150,7 +151,8 @@ final class CartService
             $items = $this->cartItems->findForCart($cart);
             if ($items === []) throw new CartOperationException('cart_empty', 'Add an item before applying a coupon.', 409);
             $coupon = $this->coupons->findByCode($code);
-            if ($coupon === null || !$this->isCouponUsable($coupon)) throw new CartOperationException('coupon_unavailable', 'This coupon is invalid or unavailable.', 422);
+            if ($coupon !== null && $this->isCouponOffered($coupon) && self::isExhausted($coupon)) throw new CartOperationException('coupon_exhausted', 'This coupon has reached its maximum number of uses.', 422);
+            if ($coupon === null || !$this->isCouponOffered($coupon)) throw new CartOperationException('coupon_unavailable', 'This coupon is invalid or unavailable.', 422);
             if (!in_array($coupon->getDiscountType(), ['percent', 'fixed'], true) || ($coupon->getDiscountType() === 'percent' && ($coupon->getDiscountValue() < 1 || $coupon->getDiscountValue() > 100)) || ($coupon->getDiscountType() === 'fixed' && ($coupon->getDiscountValue() < 1 || $coupon->getCurrency() !== 'XOF'))) throw new CartOperationException('coupon_configuration_invalid', 'This coupon is not configured for XOF cart use.', 422);
             $eligible = array_filter($items, static fn (CartItem $item): bool => $item->getProduct()->getPromotionPriceMinor() === null && $item->getProduct()->getPriceMinor() !== null);
             if ($eligible === []) throw new CartOperationException('coupon_no_eligible_items', 'This coupon cannot be combined with active product promotions.', 422);
@@ -180,11 +182,11 @@ final class CartService
             $held[$product->getId()] = $item->getReservedQuantity();
         }
 
-        return $this->serializeForApi($cart, $locale, $rows, $held);
+        return $this->serializeForApi($cart, $locale, $rows, $held, $order->getId());
     }
 
-    /** @param list<CartItem>|null $rows @param array<string,int>|null $held @return array<string,mixed> */
-    public function serializeForApi(ShoppingCart $cart, string $locale, ?array $rows = null, ?array $held = null): array
+    /** @param list<CartItem>|null $rows @param array<string,int>|null $held @param string|null $orderId order that may already hold a use of the coupon @return array<string,mixed> */
+    public function serializeForApi(ShoppingCart $cart, string $locale, ?array $rows = null, ?array $held = null, ?string $orderId = null): array
     {
         $rows ??= $this->cartItems->findForCart($cart);
         $products = array_map(static fn (CartItem $i): string => $i->getProduct()->getId(), $rows);
@@ -204,10 +206,11 @@ final class CartService
             $imageList = array_map(static function ($image) use ($locale, $imageTranslations): array { $id = (string) $image->getId(); $t = $imageTranslations[$id.':'.$locale] ?? $imageTranslations[$id.':en'] ?? null; return ['id'=>$id,'path'=>$image->getPath(),'position'=>$image->getPosition(),'cover'=>$image->isCover(),'altText'=>$t?->getAltText(),'attribution'=>$image->getSourceAttribution(),'sourceUrl'=>$image->getSourceUrl(),'license'=>$image->getLicense(),'licenseUrl'=>$image->getLicenseUrl()]; }, $imagesByProduct[$pid] ?? []);
             $items[] = ['id'=>$item->getId(),'product'=>['id'=>$pid,'slug'=>$product->getSlug(),'name'=>$translation?->getName(),'contentLocale'=>$translation?->getLocale(),'dataSource'=>$product->getDataSourceName()===null?null:['name'=>$product->getDataSourceName(),'url'=>$product->getDataSourceUrl(),'license'=>$product->getDataLicense(),'licenseUrl'=>$product->getDataLicenseUrl()],'images'=>$imageList], 'quantity'=>$item->getQuantity(),'available'=>$available,'regularUnitPrice'=>['amountMinor'=>$regularAmount,'currency'=>'XOF'],'unitPrice'=>['amountMinor'=>$effectiveAmount,'currency'=>'XOF'],'lineTotal'=>['amountMinor'=>$line,'currency'=>'XOF'],'stockQuantity'=>$availableQty];
         }
-        $coupon = $cart->getCoupon(); $couponDiscount = 0;
-        if ($coupon !== null && $this->isCouponUsable($coupon) && $eligibleSubtotal > 0) $couponDiscount = $coupon->getDiscountType()==='percent' ? intdiv($eligibleSubtotal*$coupon->getDiscountValue(),100) : min($eligibleSubtotal,$coupon->getDiscountValue()); else $coupon = null;
+        $coupon = $cart->getCoupon(); $couponDiscount = 0; $exhausted = null;
+        if ($coupon !== null && $this->isCouponOffered($coupon) && $eligibleSubtotal > 0 && self::isExhausted($coupon) && !$this->couponUses->isHeldBy($orderId ?? $cart->getActiveCheckoutOrderId(), $coupon)) { $exhausted = $coupon->getCode(); $coupon = null; }
+        if ($coupon !== null && $this->isCouponOffered($coupon) && $eligibleSubtotal > 0) $couponDiscount = $coupon->getDiscountType()==='percent' ? intdiv($eligibleSubtotal*$coupon->getDiscountValue(),100) : min($eligibleSubtotal,$coupon->getDiscountValue()); else $coupon = null;
         $totals = [['currency'=>'XOF','subtotalMinor'=>$subtotal,'promotionDiscountMinor'=>$promoSavings,'couponDiscountMinor'=>$couponDiscount,'discountMinor'=>$promoSavings+$couponDiscount,'totalMinor'=>$subtotal-$promoSavings-$couponDiscount]];
-        return ['id'=>$cart->getId(),'items'=>$items,'totalsByCurrency'=>$totals,'coupon'=>$coupon===null?null:['code'=>$coupon->getCode(),'discountType'=>$coupon->getDiscountType(),'discountValue'=>$coupon->getDiscountValue(),'currency'=>$coupon->getCurrency()],'expiresAt'=>$cart->getExpiresAt()->format(DATE_ATOM)];
+        return ['id'=>$cart->getId(),'items'=>$items,'totalsByCurrency'=>$totals,'coupon'=>$coupon===null?null:['code'=>$coupon->getCode(),'discountType'=>$coupon->getDiscountType(),'discountValue'=>$coupon->getDiscountValue(),'currency'=>$coupon->getCurrency()],'exhaustedCoupon'=>$exhausted,'expiresAt'=>$cart->getExpiresAt()->format(DATE_ATOM)];
     }
 
     private function activeProduct(string $id): Product { $p=$this->entityManager->find(Product::class,$id); if (!$p instanceof Product || !$p->isActive()) throw new CartOperationException('product_unavailable','This product is not available.',409); return $p; }
@@ -221,7 +224,8 @@ final class CartService
     private function findItem(ShoppingCart $cart,string $id): ?CartItem { return $this->cartItems->findForCartAndProduct($cart,$id); }
     private function mergeGuestCart(ShoppingCart $guest,ShoppingCart $user): void { $existing=[]; foreach($this->cartItems->findForCart($user) as $item)$existing[$item->getProduct()->getId()]=$item; foreach($this->cartItems->findForCart($guest) as $item){$id=$item->getProduct()->getId();if(isset($existing[$id]))$existing[$id]->setQuantity($existing[$id]->getQuantity()+$item->getQuantity());else{$copy=new CartItem($item->getProduct(),$item->getQuantity());$user->addItem($copy);$this->entityManager->persist($copy);$existing[$id]=$copy;}} $user->setExpiresAt($this->expirationFromNow()); }
     private function assertEditable(ShoppingCart $cart): void { if($cart->getActiveCheckoutOrderId()!==null)throw new CartOperationException('checkout_payment_pending','The cart is locked while its payment is pending.',409); }
-    private function isCouponUsable(\App\Entity\Coupon $coupon): bool { $now=new \DateTimeImmutable('now',new \DateTimeZone('UTC')); return $coupon->isActive()&&($coupon->getStartsAt()===null||$coupon->getStartsAt()<=$now)&&($coupon->getEndsAt()===null||$coupon->getEndsAt()>$now)&&($coupon->getUsageLimit()===null||$coupon->getUsageCount()<$coupon->getUsageLimit()); }
+    private static function isExhausted(\App\Entity\Coupon $coupon): bool { return $coupon->getUsageLimit()!==null&&$coupon->getUsageCount()>=$coupon->getUsageLimit(); }
+    private function isCouponOffered(\App\Entity\Coupon $coupon): bool { $now=new \DateTimeImmutable('now',new \DateTimeZone('UTC')); return $coupon->isActive()&&($coupon->getStartsAt()===null||$coupon->getStartsAt()<=$now)&&($coupon->getEndsAt()===null||$coupon->getEndsAt()>$now); }
     private function expirationFromNow(): \DateTimeImmutable { return new \DateTimeImmutable(sprintf('+%d seconds',$this->cartTtl)); }
     private function newOpaqueToken(): string { return rtrim(strtr(base64_encode(random_bytes(64)),'+/','-_'),'='); }
 }

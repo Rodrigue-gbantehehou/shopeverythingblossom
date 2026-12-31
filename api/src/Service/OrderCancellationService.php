@@ -61,7 +61,7 @@ final readonly class OrderCancellationService
                 if ($shipment->getStatus() !== 'pending') throw new OrderActionException('order_shipped', 'This order has already been shipped.');
             }
 
-            $returned = $this->reservations->cancel($order);
+            $returned = $this->reservations->cancel($order, in_array($status, self::PAID, true));
             $received = false;
             foreach ($this->entityManager->getRepository(Payment::class)->findBy(['order' => $order]) as $payment) {
                 $this->entityManager->refresh($payment);

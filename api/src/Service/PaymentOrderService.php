@@ -43,6 +43,7 @@ final class PaymentOrderService
         private readonly NairaRateService $nairaRate,
         private readonly NigeriaBankDirectory $nigeriaBanks,
         private readonly CustomerOrderHistory $history,
+        private readonly CouponUsageService $couponUses,
     ) {
     }
 
@@ -128,6 +129,8 @@ final class PaymentOrderService
                 }
             }
 
+            // Always after the products, like everywhere else.
+            $this->couponUses->lock($lockedCart);
             $snapshot = $this->carts->serializeForApi($lockedCart, $locale);
             if (count($snapshot['totalsByCurrency']) !== 1 || $snapshot['totalsByCurrency'][0]['currency'] !== $currency) {
                 throw new PaymentCheckoutException('cart_currency_invalid', 'The cart must use XOF for checkout.', 409);
@@ -176,6 +179,7 @@ final class PaymentOrderService
             $shippingMinor = 0;
             $total = $cartTotal;
             if ($total < 1) throw new PaymentCheckoutException('payment_amount_invalid', 'The payment total must be positive.', 409);
+            $this->assertExpectedTotal($snapshot, $input->expectedTotalMinor);
             $price = $this->price($total, $channel);
 
             $orderNumber = 'EB-'.(new \DateTimeImmutable())->format('ymd').'-'.strtoupper(bin2hex(random_bytes(4)));
@@ -193,6 +197,7 @@ final class PaymentOrderService
             $entityManager->persist($order);
             $entityManager->persist($payment);
             $entityManager->flush();
+            $this->countCouponUse($order, $lockedCart, $snapshot);
 
             return $this->widgetPayload($payment, $input->provider);
         });
@@ -267,6 +272,7 @@ final class PaymentOrderService
                 if (!$product->isActive() || $product->getPriceMinor() === null) throw new PaymentCheckoutException('cart_item_unavailable', 'An item of this order is no longer available.', 409);
                 $products[$productId] = $product;
             }
+            $this->couponUses->lock($cart);
             $snapshot = $this->carts->repriceOrder($order, $cart, $locale) ?? throw $this->notPayable();
             $prices = $snapshot['items'];
             foreach ($order->getItems()->getValues() as $index => $item) {
@@ -278,7 +284,7 @@ final class PaymentOrderService
             $totals = $snapshot['totalsByCurrency'][0];
             $total = $totals['totalMinor'];
             if ($total < 1) throw new PaymentCheckoutException('payment_amount_invalid', 'The payment total must be positive.', 409);
-            if ($total !== $input->expectedTotalMinor) throw new PaymentCheckoutException('order_total_changed', 'The total of this order has changed. Confirm the new total.', 409);
+            $this->assertExpectedTotal($snapshot, $input->expectedTotalMinor);
             $price = $this->price($total, $input->feexPay->channel);
 
             $note = 'The customer tried to pay this order again.'.($total === $order->getTotalMinor() ? '' : sprintf(' Total confirmed by the customer: %d F CFA instead of %d F CFA.', $total, $order->getTotalMinor()));
@@ -288,11 +294,28 @@ final class PaymentOrderService
             if ($cart instanceof ShoppingCart && $cart->getActiveCheckoutOrderId() === null && PaymentReservationService::holdsSameItems($cart, $order)) $cart->setActiveCheckoutOrderId($order->getId());
             $em->persist($payment);
             $em->flush();
+            $this->countCouponUse($order, $cart, $snapshot);
 
             return $this->widgetPayload($payment, FeexPayProviderDefinition::CODE);
         });
 
         return $this->send($result, $code);
+    }
+
+    /** The customer pays the total on screen, or confirms the new one first. @param array<string, mixed> $snapshot */
+    private function assertExpectedTotal(array $snapshot, ?int $expected): void
+    {
+        $total = $snapshot['totalsByCurrency'][0]['totalMinor'];
+        if ($expected === $total) return;
+        if ($snapshot['exhaustedCoupon'] !== null) throw new PaymentCheckoutException('coupon_exhausted', 'This coupon has reached its maximum number of uses. Confirm the new total.', 409);
+        if ($expected !== null) throw new PaymentCheckoutException('order_total_changed', 'The total of this order has changed. Confirm the new total.', 409);
+    }
+
+    /** @param array<string, mixed> $snapshot */
+    private function countCouponUse(CustomerOrder $order, ?ShoppingCart $cart, array $snapshot): void
+    {
+        $discount = $snapshot['totalsByCurrency'][0]['couponDiscountMinor'];
+        $this->couponUses->take($order, $discount > 0 ? $cart?->getCoupon() : null, $discount);
     }
 
     /** Asks FeexPay about the previous attempts first: an order that was paid meanwhile is never charged again. */

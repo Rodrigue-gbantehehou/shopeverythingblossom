@@ -73,7 +73,7 @@ php <PROJET>/api/bin/console app:payments:expire-pending --env=prod
 
 ## 7. Réglages
 
-- Administration, réglages commerciaux : FeexPay activé et paiement ouvert. Produits avec prix XOF et stock réels.
+- Réglages commerciaux (`/fr/admin?section=commerce`, absents du menu) : FeexPay activé et paiement ouvert. Produits avec prix XOF et stock réels.
 - FeexPay, menu Webhook : `https://api.shopeverythingblossom.com/api/v1/payment-webhooks/feexpay`, événements `transaction.successful` et `transaction.failed`, « Signature HMAC » activée.
 
 ## 8. Contrôles

@@ -181,11 +181,13 @@ export function AdminConsole({ locale }: { locale: Locale }) {
         if (!current) return;
         setAccountPermissions(result.permissions);
         const available = adminNavGroups.flatMap((group) => group.items).find((key) => canAccessAdminTab(key, result.permissions));
-        if (available) setTab((active) => canAccessAdminTab(active, result.permissions) ? active : available);
+        const hiddenSection = !formTab && new URLSearchParams(window.location.search).get("section") === "commerce" && canAccessAdminTab("commerce", result.permissions);
+        if (hiddenSection) setTab("commerce");
+        else if (available) setTab((active) => canAccessAdminTab(active, result.permissions) ? active : available);
       })
       .catch(() => { if (current) setAccountPermissions([]); });
     return () => { current = false; };
-  }, [isAuthenticated, isRestoring, request]);
+  }, [formTab, isAuthenticated, isRestoring, request]);
   useEffect(() => {
     if (!sidebarOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setSidebarOpen(false); };

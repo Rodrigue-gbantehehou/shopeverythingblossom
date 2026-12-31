@@ -45,7 +45,7 @@ FedaPay Live est ajouté comme prestataire de paiement distinct de Kkiapay. Le c
 
 FeexPay est le seul prestataire proposé pour les nouvelles commandes (mobile money et carte). Kkiapay et FedaPay ne servent plus qu'aux anciennes commandes ; voir [`decisions/2026-12-31-feexpay-prestataire-unique.md`](decisions/2026-12-31-feexpay-prestataire-unique.md).
 
-Les réglages commerciaux sont de nouveau accessibles dans le menu d’administration pour configurer le paiement Live, sous les permissions existantes ; voir [`decisions/2026-12-18-reouverture-reglages-commerciaux.md`](decisions/2026-12-18-reouverture-reglages-commerciaux.md).
+Les réglages commerciaux sont masqués du menu d’administration ; un compte autorisé les ouvre à `/fr/admin?section=commerce`. Voir [`decisions/2026-12-31-masquage-reglages-commerciaux.md`](decisions/2026-12-31-masquage-reglages-commerciaux.md).
 
 Le propriétaire a étendu Sikaluxart comme référence visuelle à tout le frontend tout en maintenant la palette Blossom et les règles métier/API ; voir [`decisions/2026-12-02-design-sikaluxart-frontend.md`](decisions/2026-12-02-design-sikaluxart-frontend.md).
 

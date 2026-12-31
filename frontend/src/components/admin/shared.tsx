@@ -77,12 +77,13 @@ export function adminResourceFormPath(pathname: string, resource: string, record
   return `${adminRootPath(pathname)}/forms/${resource}/${record}`;
 }
 
+/** Commerce settings are not listed on purpose: authorised accounts open them at /admin?section=commerce. */
 export const adminNavGroups: { label: keyof Copy; items: Tab[] }[] = [
   { label: "adminGroupOverview", items: ["dashboard", "orders"] },
   { label: "adminGroupCatalog", items: ["products", "stock", "categories"] },
   { label: "adminGroupCustomers", items: ["customers", "contacts", "reviews"] },
   { label: "adminGroupMarketing", items: ["coupons", "newsletter", "pages", "faqs", "banners", "media"] },
-  { label: "adminGroupSettings", items: ["users", "commerce"] },
+  { label: "adminGroupSettings", items: ["users"] },
 ];
 
 export const tabPermissionCodes: Record<Tab, string[]> = {

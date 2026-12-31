@@ -3,6 +3,7 @@
 namespace App\Controller\Api;
 
 use App\Dto\SetUserRolesInput;
+use App\Entity\User;
 use App\Exception\AccessManagementException;
 use App\Service\AccessManagementService;
 use App\Service\ApiResponseFactory;
@@ -12,6 +13,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/api/v1/admin/users', name: 'api_v1_admin_users_')]
@@ -77,7 +79,7 @@ final class AdminUserRoleController
         tags: ['Administration'],
         security: [['Bearer' => []]],
         parameters: [new OA\Parameter(name: 'email', in: 'query', required: true, schema: new OA\Schema(type: 'string', format: 'email'))],
-        responses: [new OA\Response(response: 200, description: 'Account and its current role IDs'), new OA\Response(response: 404, description: 'Account not found'), new OA\Response(response: 422, description: 'Invalid email')],
+        responses: [new OA\Response(response: 200, description: 'Account and its current roles'), new OA\Response(response: 404, description: 'Account not found'), new OA\Response(response: 422, description: 'Invalid email')],
     )]
     public function lookup(Request $request, AccessManagementService $access, ApiResponseFactory $responses): JsonResponse
     {
@@ -86,7 +88,7 @@ final class AdminUserRoleController
             return $this->privateResponse($responses->failure([['status' => '422', 'code' => 'invalid_email', 'message' => 'Enter a valid account email address.']], Response::HTTP_UNPROCESSABLE_ENTITY));
         }
 
-        $account = $access->findUserRoleAssignmentByEmail($email);
+        $account = $access->findAccountByEmail($email);
         if ($account === null) {
             return $this->privateResponse($responses->failure([['status' => '404', 'code' => 'not_found', 'message' => 'Account not found.']], Response::HTTP_NOT_FOUND));
         }
@@ -104,16 +106,17 @@ final class AdminUserRoleController
         security: [['Bearer' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid'))],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SetUserRolesInput')),
-        responses: [new OA\Response(response: 200, description: 'User role assignments replaced'), new OA\Response(response: 404, description: 'User not found'), new OA\Response(response: 422, description: 'Unknown/inactive role or more than 100 roles')],
+        responses: [new OA\Response(response: 200, description: 'User role assignments replaced'), new OA\Response(response: 404, description: 'User not found'), new OA\Response(response: 403, description: 'Role stronger than the signed-in account'), new OA\Response(response: 409, description: 'Changed meanwhile, own access, or last administrator'), new OA\Response(response: 422, description: 'Unknown/inactive role or more than 100 roles')],
     )]
     public function replaceRoles(
         string $id,
         #[MapRequestPayload(validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)] SetUserRolesInput $input,
+        #[CurrentUser] User $actor,
         AccessManagementService $access,
         ApiResponseFactory $responses,
     ): JsonResponse {
         try {
-            $user = $access->replaceUserRoles(strtolower($id), $input->roleIds);
+            $user = $access->replaceUserRoles($actor, strtolower($id), $input);
         } catch (AccessManagementException $exception) {
             return $this->privateResponse($responses->failure([[
                 'status' => (string) $exception->httpStatus,

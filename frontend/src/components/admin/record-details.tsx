@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { Locale } from "@/lib/i18n";
-import { useSession } from "@/lib/session";
+import { getAccessMessages } from "@/lib/access-messages";
+import { ApiRequestError, useSession } from "@/lib/session";
 import { orderStatusNames } from "./dashboard";
 import { AdminDetailCard, AdminDetailPage, AdminDetailPending, useAdminRecord } from "./detail-page";
 import { adminDetailPath, recordList, type ContactRecord, type Copy, type Customer, type Order, type ReviewRecord } from "./shared";
@@ -18,6 +19,7 @@ const formatDate = (value: string, locale: Locale) => new Intl.DateTimeFormat(lo
 function useRecordUpdate<T>(path: string, state: ReturnType<typeof useAdminRecord<T>>, onUpdated: (record: T) => void) {
   const { request } = useSession();
   const [busy, setBusy] = useState(false);
+  const texts = getAccessMessages(usePathname().startsWith("/fr") ? "fr" : "en");
   const { setRecord, setError, describe } = state;
   async function update(record: T, change: Partial<T>) {
     setBusy(true); setError("");
@@ -25,7 +27,7 @@ function useRecordUpdate<T>(path: string, state: ReturnType<typeof useAdminRecor
       await request(path, { method: "PUT", body: JSON.stringify(change) }, { requiresAuth: true });
       const updated = { ...record, ...change };
       setRecord(updated); onUpdated(updated);
-    } catch (reason) { setError(describe(reason)); } finally { setBusy(false); }
+    } catch (reason) { setError((reason instanceof ApiRequestError && texts.errors[reason.code ?? ""]) || describe(reason)); } finally { setBusy(false); }
   }
   return { busy, update };
 }

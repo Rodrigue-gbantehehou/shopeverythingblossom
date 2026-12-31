@@ -18,7 +18,8 @@ final class RoleRepository extends ServiceEntityRepository
     public function findPage(int $page, int $pageSize): array
     {
         return $this->createQueryBuilder('role')
-            ->orderBy('role.code', 'ASC')
+            ->orderBy('role.name', 'ASC')
+            ->addOrderBy('role.id', 'ASC')
             ->setFirstResult(($page - 1) * $pageSize)
             ->setMaxResults($pageSize)
             ->getQuery()
@@ -46,6 +47,25 @@ final class RoleRepository extends ServiceEntityRepository
             ->orderBy('role.code', 'ASC')
             ->getQuery()
             ->getResult();
+    }
+
+    /** @param list<string> $ids @return array<string, int> */
+    public function countMembers(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $rows = $this->createQueryBuilder('role')
+            ->select('role.id AS id, COUNT(account.id) AS members')
+            ->innerJoin('role.users', 'account')
+            ->andWhere('role.id IN (:ids)')
+            ->setParameter('ids', $ids)
+            ->groupBy('role.id')
+            ->getQuery()
+            ->getScalarResult();
+
+        return array_map(intval(...), array_column($rows, 'members', 'id'));
     }
 
     /** Load the permissions for one already paginated set of roles. @param list<string> $ids */

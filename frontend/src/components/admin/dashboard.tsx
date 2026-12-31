@@ -7,14 +7,15 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { getMessages, type Locale } from "@/lib/i18n";
 import { resolveProductImage } from "@/lib/catalog";
 import { ApiRequestError, useSession } from "@/lib/session";
-import { DashboardData, Tab, Copy, adminDetailPath } from "./shared";
+import type { Tab } from "@/lib/admin-access";
+import { DashboardData, Copy, adminDetailPath } from "./shared";
 
 export const orderStatusNames: Record<Locale, Record<string, string>> = {
   en: { pending: "Awaiting payment", processing: "Paid, to prepare", paid_stock_review: "Paid, check stock", paid_refund_due: "Paid twice, refund due", payment_failed: "Payment failed", payment_expired: "Payment expired", shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled" },
   fr: { pending: "En attente de paiement", processing: "Payée, à préparer", paid_stock_review: "Payée, vérifier le stock", paid_refund_due: "Payée en double, à rembourser", payment_failed: "Paiement échoué", payment_expired: "Paiement expiré", shipped: "Expédiée", delivered: "Livrée", cancelled: "Annulée" },
 };
 
-export function DashboardManager({ data, locale, m, onNavigate, onCreateProduct, onOpenProduct, canManageCatalog, canViewOrders }: { data: DashboardData; locale: Locale; m: Copy; onNavigate: (tab: Tab) => void; onCreateProduct: () => void; onOpenProduct: (id: string) => void; canManageCatalog: boolean; canViewOrders: boolean }) {
+export function DashboardManager({ data, locale, m, onNavigate, onCreateProduct, onOpenProduct, canManageCatalog, canViewOrders, canOpen }: { canOpen: (tab: Tab) => boolean; data: DashboardData; locale: Locale; m: Copy; onNavigate: (tab: Tab) => void; onCreateProduct: () => void; onOpenProduct: (id: string) => void; canManageCatalog: boolean; canViewOrders: boolean }) {
   const money = (minor: number, currency = "XOF") => {
     const formatter = new Intl.NumberFormat(locale, { style: "currency", currency });
     const digits = formatter.resolvedOptions().maximumFractionDigits ?? 0;
@@ -30,8 +31,8 @@ export function DashboardManager({ data, locale, m, onNavigate, onCreateProduct,
   const todo = [
     { key: "payments", count: refusedNetworks.length, title: m.dashRefusedNetworks, hint: m.dashRefusedNetworksHint.replace("{networks}", refusedNetworks.map((name) => name[locale]).join(", ")), go: () => onNavigate("orders"), show: canViewOrders },
     { key: "orders", count: toPrepare, title: m.dashOrdersToPrepare, hint: m.dashOrdersToPrepareHint, go: () => onNavigate("orders"), show: canViewOrders },
-    { key: "contacts", count: data.pending?.contacts ?? 0, title: m.dashNewMessages, hint: m.dashNewMessagesHint, go: () => onNavigate("contacts"), show: true },
-    { key: "reviews", count: data.pending?.reviews ?? 0, title: m.dashPendingReviews, hint: m.dashPendingReviewsHint, go: () => onNavigate("reviews"), show: true },
+    { key: "contacts", count: data.pending?.contacts ?? 0, title: m.dashNewMessages, hint: m.dashNewMessagesHint, go: () => onNavigate("contacts"), show: canOpen("contacts") },
+    { key: "reviews", count: data.pending?.reviews ?? 0, title: m.dashPendingReviews, hint: m.dashPendingReviewsHint, go: () => onNavigate("reviews"), show: canOpen("reviews") },
     { key: "stock", count: lowStock.length, title: m.dashLowStock, hint: m.dashLowStockHint.replace("{threshold}", String(data.lowStockThreshold ?? 5)), go: () => onNavigate("stock"), show: canManageCatalog },
   ].filter((item) => item.show && item.count > 0);
 

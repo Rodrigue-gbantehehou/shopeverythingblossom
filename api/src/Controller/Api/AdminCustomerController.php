@@ -4,6 +4,8 @@ namespace App\Controller\Api;
 
 use App\Entity\User;
 use App\Entity\CustomerOrder;
+use App\Exception\AccessManagementException;
+use App\Service\AccessManagementService;
 use App\Service\ApiResponseFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Attributes as OA;
@@ -11,6 +13,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/api/v1/admin/customers', name: 'api_v1_admin_customers_')]
@@ -85,13 +88,9 @@ final class AdminCustomerController
 
     #[Route('/{id}', name: 'update_status', requirements: ['id' => '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'], methods: ['PUT'])]
     #[IsGranted('permission.customers.manage', statusCode: Response::HTTP_FORBIDDEN)]
-    #[OA\Put(path: '/api/v1/admin/customers/{id}', operationId: 'updateAdminCustomerStatus', summary: 'Activate or deactivate a customer account', tags: ['Administration'], security: [['Bearer' => []]], parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid'))], requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(type: 'object', required: ['active'], properties: [new OA\Property(property: 'active', type: 'boolean')])), responses: [new OA\Response(response: 200, description: 'Customer status updated'), new OA\Response(response: 404, description: 'Customer not found'), new OA\Response(response: 422, description: 'Invalid status')])]
-    public function updateStatus(string $id, Request $request, EntityManagerInterface $em, ApiResponseFactory $responses): JsonResponse
+    #[OA\Put(path: '/api/v1/admin/customers/{id}', operationId: 'updateAdminCustomerStatus', summary: 'Activate or deactivate a customer account', tags: ['Administration'], security: [['Bearer' => []]], parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid'))], requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(type: 'object', required: ['active'], properties: [new OA\Property(property: 'active', type: 'boolean')])), responses: [new OA\Response(response: 200, description: 'Customer status updated'), new OA\Response(response: 404, description: 'Customer not found'), new OA\Response(response: 403, description: 'The account has rights the signed-in account does not have'), new OA\Response(response: 409, description: 'Own account, or last administrator'), new OA\Response(response: 422, description: 'Invalid status')])]
+    public function updateStatus(string $id, Request $request, #[CurrentUser] User $actor, AccessManagementService $access, ApiResponseFactory $responses): JsonResponse
     {
-        $user = $em->find(User::class, strtolower($id));
-        if (!$user) {
-            return $this->private($responses->failure([['status' => '404', 'code' => 'not_found', 'message' => 'Customer not found.']], Response::HTTP_NOT_FOUND));
-        }
         try {
             $payload = $request->toArray();
         } catch (\Throwable) {
@@ -100,8 +99,14 @@ final class AdminCustomerController
         if (!is_bool($payload['active'] ?? null) || array_diff(array_keys($payload), ['active']) !== []) {
             return $this->private($responses->failure([['status' => '422', 'code' => 'invalid_customer_status', 'field' => 'active', 'message' => 'An active boolean is required.']], Response::HTTP_UNPROCESSABLE_ENTITY));
         }
-        $user->setActive($payload['active']);
-        $em->flush();
+        try {
+            $user = $access->setAccountActive($actor, strtolower($id), $payload['active']);
+        } catch (AccessManagementException $exception) {
+            return $this->private($responses->failure([['status' => (string) $exception->httpStatus, 'code' => $exception->errorCode, 'message' => $exception->getMessage()]], $exception->httpStatus));
+        }
+        if ($user === null) {
+            return $this->private($responses->failure([['status' => '404', 'code' => 'not_found', 'message' => 'Customer not found.']], Response::HTTP_NOT_FOUND));
+        }
 
         return $this->private($responses->success($this->serialize($user)));
     }

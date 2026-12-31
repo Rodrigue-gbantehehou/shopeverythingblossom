@@ -3,11 +3,11 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { getMessages, type Locale } from "@/lib/i18n";
 import { resolveProductImage } from "@/lib/catalog";
 import { ApiRequestError, useSession } from "@/lib/session";
-import { Media, Banner, Copy, adminRootPath, recordList, AdminTable, AdminSectionHeader, ContentManagerProps, Toggle, AdminFormTitle, FormActions } from "./shared";
+import { AdminCanManage, Media, Banner, Copy, adminRootPath, recordList, AdminTable, AdminSectionHeader, ContentManagerProps, Toggle, AdminFormTitle, FormActions } from "./shared";
 
 export function AdminMediaPicker({ label, media, value, onChange, onUploaded, m, allowNone = false, canUpload = false, noneLabel }: { label: string; media: Media[]; value: string; onChange: (path: string) => void; onUploaded: (item: Media) => void; m: Copy; allowNone?: boolean; canUpload?: boolean; noneLabel?: string }) {
   const { request } = useSession();
@@ -133,6 +133,8 @@ export function MediaManager({ media, m, refresh, onUploaded, reportError, uploa
   const filteredMedia = media.filter((item) => item.path.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const fileName = (path: string) => path.split("/").pop() ?? path;
 
+  const canManage = useContext(AdminCanManage);
+
   return <section className={`admin-section admin-media-library${uploadOnly ? " admin-media-upload-page" : ""}`}>
     <AdminSectionHeader title={m.adminMedia} note={m.mediaAdminNote} m={m} canCreate={!uploadOnly} />
     <nav className="admin-tabs admin-media-tabs" aria-label={m.adminMedia}>
@@ -146,8 +148,8 @@ export function MediaManager({ media, m, refresh, onUploaded, reportError, uploa
       {filteredMedia.length ? <div className="admin-media-grid">{filteredMedia.map((item) => <article className="admin-media-card" key={item.path}>
         <div className="admin-media-preview"><img src={`${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000"}${item.path}`} alt="" loading="lazy" /></div>
         <div className="admin-media-details"><strong title={fileName(item.path)}>{fileName(item.path)}</strong><span>{(item.size / 1024).toFixed(1)} KB</span></div>
-        <button type="button" className="text-button admin-media-delete" disabled={busy} onClick={() => void remove(item)}>{m.delete}</button>
-      </article>)}</div> : <div className="admin-media-empty"><p>{search ? m.noMediaSearch : m.noMedia}</p>{!search && <button type="button" className="button button-secondary" onClick={() => setView("upload")}>{m.mediaUploadTab}</button>}</div>}
+        {canManage && <button type="button" className="text-button admin-media-delete" disabled={busy} onClick={() => void remove(item)}>{m.delete}</button>}
+      </article>)}</div> : <div className="admin-media-empty"><p>{search ? m.noMediaSearch : m.noMedia}</p>{!search && canManage && <button type="button" className="button button-secondary" onClick={() => setView("upload")}>{m.mediaUploadTab}</button>}</div>}
     </> : <form className="admin-media-upload" onSubmit={(event) => void upload(event)}>
       <label className="admin-media-dropzone"><span className="admin-media-upload-icon" aria-hidden="true">＋</span><strong>{m.uploadImage}</strong><span>{selectedFile || m.mediaChooseFile}</span><input required name="file" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => setSelectedFile(event.currentTarget.files?.[0]?.name ?? "")} /></label>
       <p className="form-hint">{m.mediaFileLimit}</p>

@@ -35,6 +35,35 @@ final class UserRepository extends ServiceEntityRepository
             ->getOneOrNullResult();
     }
 
+    /** @return list<User> Members of one role, with all their roles. */
+    public function findByRole(string $roleId): array
+    {
+        return $this->createQueryBuilder('user')
+            ->innerJoin('user.assignedRoles', 'wantedRole', 'WITH', 'wantedRole.id = :role')
+            ->leftJoin('user.assignedRoles', 'role')->addSelect('role')
+            ->setParameter('role', $roleId)
+            ->orderBy('user.email', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /** @param list<string> $codes Active accounts whose active roles give all these permissions together. */
+    public function countActiveWithPermissions(array $codes): int
+    {
+        return count($this->createQueryBuilder('user')
+            ->select('user.id')
+            ->innerJoin('user.assignedRoles', 'role')
+            ->innerJoin('role.permissions', 'permission')
+            ->andWhere('user.active = true AND role.active = true AND permission.active = true')
+            ->andWhere("CONCAT(permission.module, '.', permission.action) IN (:codes)")
+            ->setParameter('codes', $codes)
+            ->groupBy('user.id')
+            ->having('COUNT(DISTINCT permission.id) = :expected')
+            ->setParameter('expected', count($codes))
+            ->getQuery()
+            ->getScalarResult());
+    }
+
     /** @return list<User> */
     public function findTeamPage(int $page, int $pageSize): array
     {

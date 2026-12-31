@@ -48,13 +48,14 @@ Ce document décrit le contrat backend produit après la décision du 2026-12-14
 | `GET` | `/api/v1/account/orders/{id}/payment?lang=fr` | JWT | Devis pour payer à nouveau une commande non payée de moins de 24 heures : `order` (`totalMinor` précédent, `retryUntil`), `cart` et `checkout` recalculés, de même forme que le devis du panier |
 | `POST` | `/api/v1/account/orders/{id}/payment?lang=fr` | JWT | Nouvel essai de paiement sur la même commande, avec `Idempotency-Key` et `{ feexPay: { channel, phone, bankCode, code }, expectedTotalMinor }` ; même réponse que `payment-intent` |
 | `GET` | `/api/v1/admin/permissions` | permission `permissions.read` | Lister les permissions par module/action |
-| `POST` | `/api/v1/admin/permissions` | permission `permissions.manage` | Créer une permission configurable |
-| `PUT` | `/api/v1/admin/permissions/{id}` | permission `permissions.manage` | Modifier son libellé ou l'activer/désactiver |
-| `GET` | `/api/v1/admin/roles` | permission `roles.read` | Lister les rôles et leurs permissions |
-| `GET` | `/api/v1/admin/roles/{id}` | permission `roles.read` | Lire un rôle |
-| `POST` | `/api/v1/admin/roles` | permission `roles.manage` | Créer un rôle librement nommé |
-| `PUT` | `/api/v1/admin/roles/{id}` | permission `roles.manage` | Modifier le nom, l'état et les permissions du rôle |
-| `PUT` | `/api/v1/admin/users/{id}/roles` | permission `users.assign_roles` | Remplacer les rôles affectés à un compte |
+| `GET` | `/api/v1/admin/roles` | permission `roles.read` | Lister les rôles : nom, état, nombre de membres et niveau (`none`, `view`, `manage`) par rubrique |
+| `GET` | `/api/v1/admin/roles/areas` | permission `roles.read` | Lister les rubriques, leurs niveaux et ceux que le compte courant peut donner |
+| `GET` | `/api/v1/admin/roles/{id}` | permission `roles.read` | Lire un rôle, sa `version`, ses membres et leurs autres rôles |
+| `POST` | `/api/v1/admin/roles` | permission `roles.manage` | Créer un rôle : `{ name, access: { rubrique: niveau } }` |
+| `PUT` | `/api/v1/admin/roles/{id}` | permission `roles.manage` | Modifier un rôle : `{ name, active, access, version }` ; `409` si quelqu'un l'a modifié entre-temps |
+| `POST` | `/api/v1/admin/roles/{id}/members` | permission `users.assign_roles` | Ajouter un compte existant : `{ email }` ; ses autres rôles sont conservés |
+| `DELETE` | `/api/v1/admin/roles/{id}/members/{userId}` | permission `users.assign_roles` | Retirer ce rôle à un membre |
+| `PUT` | `/api/v1/admin/users/{id}/roles` | permission `users.assign_roles` | Remplacer les rôles d'un compte : `{ roleIds, version }` |
 | `GET` | `/api/v1/admin/users/lookup?email=...` | permission `users.assign_roles` | Rechercher un compte par adresse e-mail et retourner ses affectations actuelles avant modification |
 | `GET` | `/api/v1/admin/categories` | permission `catalog.read` | Lister toutes les catégories et traductions, actives ou non |
 | `POST` | `/api/v1/admin/categories` | permission `catalog.manage` | Créer une catégorie avec une icône obligatoire choisie dans le catalogue d’illustrations, puis fournir ses traductions |
@@ -152,7 +153,7 @@ Chaque ligne panier contient aussi la liste `product.images` issue des images et
 
 La wishlist présente dans le frontend est limitée au navigateur : elle conserve les UUID des produits choisis puis recharge chaque produit par l'API publique. Aucune route de wishlist ni synchronisation entre appareils/comptes n'est disponible côté backend.
 
-Les codes permission requis par les routes d'administration sont vérifiés par le voter serveur. `GET /api/v1/admin/users?page=&size=` liste de façon paginée les comptes possédant au moins un rôle, et `GET /api/v1/admin/users/{id}` lit un membre et ses rôles; ces deux routes ainsi que la recherche e-mail et le remplacement des rôles exigent `users.assign_roles`. Les clients sans rôle ne figurent pas dans cette liste. L'ajout dans l'équipe concerne un compte existant : aucune invitation ou création d'accès par e-mail n'est implémentée. Les administrateurs peuvent créer librement les rôles et permissions, affecter les permissions aux rôles et remplacer les rôles d'un compte. Les codes permissions de contrôle de ces routes sont `dashboard.read`, `roles.read`, `roles.manage`, `permissions.read`, `permissions.manage` et `users.assign_roles`.
+Les codes permission requis par les routes d'administration sont vérifiés par le voter serveur. `GET /api/v1/admin/users?page=&size=` liste de façon paginée les comptes possédant au moins un rôle, et `GET /api/v1/admin/users/{id}` lit un membre et ses rôles; ces deux routes ainsi que la recherche e-mail et le remplacement des rôles exigent `users.assign_roles`. Les clients sans rôle ne figurent pas dans cette liste. L'ajout dans l'équipe concerne un compte existant : aucune invitation ou création d'accès par e-mail n'est implémentée. Les rôles se règlent par rubrique ; les permissions ne se créent plus par l'API. Le serveur garde toujours un administrateur actif, empêche de retirer son propre accès à l'équipe et de donner un droit que l'on n'a pas : voir [`decisions/2026-12-31-roles-par-rubrique.md`](decisions/2026-12-31-roles-par-rubrique.md). Les codes permissions de contrôle de ces routes sont `dashboard.read`, `roles.read`, `roles.manage`, `permissions.read` et `users.assign_roles`.
 
 Les routes d'administration des catégories utilisent les permissions dynamiques `catalog.read` et `catalog.manage`. Une catégorie doit contenir une traduction anglaise et une clé d’icône obligatoire choisie dans le sélecteur d’illustrations ; la traduction française est facultative et les champs de traduction sont remplacés en bloc au `PUT`. Aucune image de catégorie n’est exposée ni proposée dans l’administration. Les catégories ne sont pas supprimées par cette API : leur champ `active` permet de les désactiver sans effacer l'historique ni les références produits. Le parent doit être un UUID existant et ne peut pas être la catégorie elle-même ni l'un de ses descendants. La hiérarchie est implémentée dans le schéma et les routes, mais sa décision métier reste proposée et attend encore la validation du propriétaire.
 

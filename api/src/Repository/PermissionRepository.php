@@ -19,6 +19,12 @@ final class PermissionRepository extends ServiceEntityRepository
         return $this->findOneBy(['module' => $module, 'action' => $action]);
     }
 
+    /** @return list<string> */
+    public function findActiveCodes(): array
+    {
+        return array_map(static fn (Permission $permission): string => $permission->getCode(), $this->findBy(['active' => true]));
+    }
+
     /** @return list<Permission> */
     public function findPage(int $page, int $pageSize): array
     {
@@ -37,21 +43,5 @@ final class PermissionRepository extends ServiceEntityRepository
             ->select('COUNT(permission.id)')
             ->getQuery()
             ->getSingleScalarResult();
-    }
-
-    /** @param list<string> $ids @return list<Permission> */
-    public function findByIds(array $ids): array
-    {
-        if ($ids === []) {
-            return [];
-        }
-
-        return $this->createQueryBuilder('permission')
-            ->andWhere('permission.id IN (:ids)')
-            ->setParameter('ids', $ids)
-            ->orderBy('permission.module', 'ASC')
-            ->addOrderBy('permission.action', 'ASC')
-            ->getQuery()
-            ->getResult();
     }
 }

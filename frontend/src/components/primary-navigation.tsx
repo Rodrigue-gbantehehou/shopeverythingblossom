@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { canOpenAdmin } from "@/lib/admin-access";
 import { getMessages, type Locale } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
 import { LanguageSwitcher } from "@/components/language-switcher";
@@ -20,7 +21,8 @@ export function PrimaryNavigation({ locale }: { locale: Locale }) {
   const pathname = usePathname();
   const localizedPath = pathname.replace(/^\/(en|fr)(?=\/|$)/, "") || "/";
   const messages = getMessages(locale);
-  const { isAuthenticated, isRestoring } = useSession();
+  const { isAuthenticated, isRestoring, request } = useSession();
+  const [hasAdminAccess, setHasAdminAccess] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -28,6 +30,16 @@ export function PrimaryNavigation({ locale }: { locale: Locale }) {
   useEffect(() => {
     setIsOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    setHasAdminAccess(false);
+    if (!isAuthenticated) return;
+    let current = true;
+    request<{ permissions: string[] }>("/api/v1/account/permissions", {}, { requiresAuth: true })
+      .then((result) => { if (current) setHasAdminAccess(canOpenAdmin(result.permissions)); })
+      .catch(() => undefined);
+    return () => { current = false; };
+  }, [isAuthenticated, request]);
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 992px)");
@@ -85,7 +97,7 @@ export function PrimaryNavigation({ locale }: { locale: Locale }) {
     </Link>
   </div>);
 
-  const renderAdminLink = () => isAuthenticated && !isRestoring ? (
+  const renderAdminLink = () => isAuthenticated && !isRestoring && hasAdminAccess ? (
     <Link
       className={styles.menuLink}
       href={`/${locale}/admin`}

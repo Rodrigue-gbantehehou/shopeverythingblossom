@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 const formResources = new Set([
   "products", "categories",
-  "roles", "permissions", "users", "pages", "faqs", "media", "banners", "coupons",
+  "roles", "users", "pages", "faqs", "media", "banners", "coupons",
   "newsletter",
 ]);
 

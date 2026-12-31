@@ -3,11 +3,15 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { getMessages, type Locale } from "@/lib/i18n";
 import { resolveProductImage } from "@/lib/catalog";
 import { ApiRequestError, useSession } from "@/lib/session";
+import type { Tab } from "@/lib/admin-access";
 import type { AdminDetailSection } from "@/lib/admin-sections";
+
+/** Whether the account may change the open section: hides the create, edit and delete buttons. */
+export const AdminCanManage = createContext(true);
 
 
 export type Translation = { name: string; description: string | null; seoTitle: string | null; seoDescription: string | null };
@@ -15,12 +19,6 @@ export type Translation = { name: string; description: string | null; seoTitle: 
 export type Product = { id: string; slug: string; brand: string | null; barcode: string | null; packageQuantity: string | null; priceMinor: number | null; promotionPriceMinor: number | null; stockQuantity: number; active: boolean; featured: boolean; coverImagePath?: string | null; managedImagePath?: string | null; translations: Record<string, Translation>; categories: { id: string; slug: string }[] };
 
 export type Category = { id: string; slug: string; icon: string | null; active: boolean; parentId: string | null; translations: Record<string, Translation> };
-
-export type Permission = { id: string; module: string; action: string; code: string; label: string; active: boolean };
-
-export type Role = { id: string; code: string; name: string; active: boolean; permissions: Permission[] };
-
-export type TeamMember = { id: string; email: string; active: boolean; roles: { id: string; code: string; name: string; active: boolean }[] };
 
 export type CmsPage = { id: string; key: string; published: boolean; translations: Record<string, { title: string; slug: string | null; body: string; seoTitle: string | null; seoDescription: string | null }> };
 
@@ -56,15 +54,13 @@ export type ReviewRecord = { id: string; productId: string; productNames?: Recor
 
 export type Shipment = { id: string; orderId: string; orderNumber: string; methodCode: string; carrier: string | null; trackingNumber: string | null; status: "pending" | "shipped" | "delivered"; cost: { amountMinor: number; currency: string }; shippedAt: string | null; deliveredAt: string | null };
 
-export type Tab = "dashboard" | "stock" | "products" | "categories" | "roles" | "permissions" | "users" | "commerce" | "pages" | "faqs" | "customers" | "orders" | "media" | "banners" | "coupons" | "newsletter" | "contacts" | "reviews";
-
-export type ListResource = "products" | "categories" | "roles" | "permissions" | "team" | "customers" | "orders" | "newsletter" | "contacts" | "reviews" | "pages";
+export type ListResource = "products" | "categories" | "customers" | "orders" | "newsletter" | "contacts" | "reviews" | "pages";
 
 export type Copy = ReturnType<typeof getMessages>;
 
-export const formResourceByTab: Partial<Record<Tab, string>> = { products: "products", categories: "categories", roles: "roles", permissions: "permissions", users: "users", pages: "pages", faqs: "faqs", media: "media", banners: "banners", coupons: "coupons", newsletter: "newsletter" };
+export const formResourceByTab: Partial<Record<Tab, string>> = { products: "products", categories: "categories", users: "users", pages: "pages", faqs: "faqs", media: "media", banners: "banners", coupons: "coupons", newsletter: "newsletter" };
 
-export const tabByFormResource = { ...Object.fromEntries(Object.entries(formResourceByTab).map(([tab, resource]) => [resource, tab])), roles: "users", permissions: "users" } as Record<string, Tab>;
+export const tabByFormResource = { ...Object.fromEntries(Object.entries(formResourceByTab).map(([tab, resource]) => [resource, tab])), roles: "users" } as Record<string, Tab>;
 
 export function adminRootPath(pathname: string): string {
   const match = pathname.match(/^\/(en|fr)\/admin/);
@@ -95,22 +91,6 @@ export const adminNavGroups: { label: keyof Copy; items: Tab[] }[] = [
   { label: "adminGroupSettings", items: ["users"] },
 ];
 
-export const tabPermissionCodes: Record<Tab, string[]> = {
-  dashboard: ["dashboard.read"],
-  stock: ["catalog.manage"],
-  products: ["catalog.read", "catalog.manage"], categories: ["catalog.read", "catalog.manage"],
-  roles: ["roles.read", "roles.manage"], permissions: ["permissions.read", "permissions.manage"], users: ["users.assign_roles", "roles.read", "roles.manage", "permissions.read", "permissions.manage"],
-  pages: ["content.read", "content.manage"], faqs: ["content.read", "content.manage"], banners: ["content.read", "content.manage"],
-  customers: ["customers.read", "customers.manage"], orders: ["orders.read", "orders.manage"], media: ["media.read", "media.manage"], coupons: ["coupons.read", "coupons.manage"],
-  newsletter: ["newsletter.read", "newsletter.manage"], contacts: ["contact.read", "contact.manage"], reviews: ["reviews.read", "reviews.manage"],
-  commerce: ["commerce_settings.read"],
-};
-
-export function canAccessAdminTab(tab: Tab, permissions: string[]): boolean {
-  if (tab === "users") return ["roles.read", "permissions.read", "commerce_settings.read"].some((permission) => permissions.includes(permission));
-  return tabPermissionCodes[tab].some((permission) => permissions.includes(permission));
-}
-
 export const emptyTranslation: Translation = { name: "", description: "", seoTitle: "", seoDescription: "" };
 
 export function recordList<T>(value: T[] | { items?: T[] } | null): T[] {
@@ -140,12 +120,16 @@ export function revealAdminForm() {
   });
 }
 
-export function AdminTable({ headers, rows, emptyLabel, formResource }: { headers: string[]; rows: AdminTableRow[]; emptyLabel: string; formResource?: string }) {
+export function AdminTable({ headers: allHeaders, rows: allRows, emptyLabel, formResource }: { headers: string[]; rows: AdminTableRow[]; emptyLabel: string; formResource?: string }) {
+  const canManage = useContext(AdminCanManage);
   const pathname = usePathname();
   const router = useRouter();
   const locale = pathname.split("/")[1] === "fr" ? "fr" : "en";
   const m = getMessages(locale);
   const [search, setSearch] = useState("");
+  const editable = allHeaders.at(-1) === m.edit;
+  const headers = editable && !canManage ? allHeaders.slice(0, -1) : allHeaders;
+  const rows = canManage ? allRows : allRows.map((row) => row.onSelect ? { ...row, onSelect: undefined, cells: editable ? row.cells.slice(0, -1) : row.cells } : row);
   const actionColumn = headers.at(-1) === m.edit;
   const filteredRows = rows.filter((row) => `${row.label} ${row.cells.filter((cell) => typeof cell === "string" || typeof cell === "number").join(" ")}`.toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale)));
   const columns = actionColumn ? headers : rows.some((row) => row.viewHref) ? [...headers, m.adminView] : rows.some((row) => row.onSelect) ? [...headers, m.edit] : headers;
@@ -155,6 +139,7 @@ export function AdminTable({ headers, rows, emptyLabel, formResource }: { header
 export function AdminCreateAction({ m, label = m.create, formResource }: { m: Copy; label?: string; formResource?: string }) {
   const pathname = usePathname();
   const router = useRouter();
+  if (!useContext(AdminCanManage)) return null;
   return <button type="button" className="admin-section-create" onClick={() => {
     document.querySelector<HTMLButtonElement>(".admin-section > .admin-form .admin-form-actions .text-button, .admin-section > .admin-form .inline-actions .text-button")?.click();
     const section = document.activeElement?.closest?.(".admin-section") as HTMLElement | null;

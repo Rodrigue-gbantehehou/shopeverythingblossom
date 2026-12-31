@@ -202,3 +202,49 @@
 .admin-shell .admin-detail-lines li > span:first-child { flex: 1; }
 .admin-shell :is(.admin-detail-lines, .dash-orders) a { color: var(--adm-brand); font-weight: 600; }
 @media (max-width: 900px) { .admin-shell .admin-detail-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Roles, team members and their access rights */
+.admin-shell .access-list { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.admin-shell .access-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .3rem .9rem; border: 1px solid var(--adm-line); border-radius: var(--adm-r); padding: .9rem 1.1rem; background: #fff; color: var(--adm-ink); text-decoration: none; }
+.admin-shell .access-list a:is(:hover, :focus-visible) { border-color: var(--adm-brand); }
+.admin-shell .access-list strong { overflow-wrap: anywhere; font-size: .98rem; }
+.admin-shell .access-list-count { color: var(--adm-muted); font-size: .85rem; }
+.admin-shell .access-list-note { grid-column: 1 / -1; color: var(--adm-muted); font-size: .85rem; line-height: 1.5; overflow-wrap: anywhere; }
+.admin-shell .access-sheet { max-width: 56rem; }
+.admin-shell .access-sheet > .adm-tabs { width: fit-content; }
+.admin-shell .access-sheet h3 { overflow-wrap: anywhere; }
+.admin-shell .access-sheet > .admin-form-page-title { justify-content: flex-start; border-bottom: 0; padding-bottom: 0; }
+.admin-shell .access-form { display: grid; gap: 1.1rem; padding: 1.1rem; }
+.admin-shell .access-form[hidden] { display: none; }
+.admin-shell .access-form > p { margin: 0; }
+.admin-shell .access-form small { color: var(--adm-muted); font-size: .8rem; font-weight: 400; line-height: 1.5; }
+.admin-shell .access-form > .field-label { max-width: 30rem; }
+.admin-shell .access-active { display: grid; gap: .2rem; }
+.admin-shell .access-notice { margin: 0; border-left: 3px solid #D1AC5D; border-radius: 0 8px 8px 0; padding: .7rem .9rem; background: #FFF8F2; font-size: .875rem; }
+.admin-shell .access-areas { display: grid; margin: 0; border-top: 1px solid var(--adm-line); padding: 0; list-style: none; }
+.admin-shell .access-areas li { display: grid; grid-template-columns: 11rem 13rem minmax(0, 1fr); align-items: center; gap: .4rem 1.1rem; border-bottom: 1px solid var(--adm-line); padding: .7rem 0; }
+.admin-shell .access-areas label { font-size: .92rem; font-weight: 600; }
+.admin-shell .access-areas select { width: 100%; min-height: 2.75rem; border: 1px solid #DDD5D1; border-radius: 8px; padding: .45rem .7rem; background: #fff; color: var(--adm-ink); font: inherit; font-size: .9rem; }
+.admin-shell .access-areas select:focus-visible { border-color: var(--adm-brand); outline: none; box-shadow: 0 0 0 3px rgb(130 3 43 / 12%); }
+.admin-shell .access-areas select:disabled { background: #F7F4F2; color: var(--adm-ink); opacity: 1; }
+.admin-shell .access-areas p { margin: 0; color: var(--adm-muted); font-size: .85rem; line-height: 1.5; }
+.admin-shell .access-members { display: grid; margin: 0; padding: 0; list-style: none; }
+.admin-shell .access-members li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--adm-line); padding: .75rem 0; }
+.admin-shell .access-members li > span { display: grid; min-width: 0; gap: .15rem; }
+.admin-shell .access-members strong { overflow-wrap: anywhere; font-size: .92rem; }
+.admin-shell .access-members button { min-height: 2.75rem; flex: none; }
+.admin-shell .access-add h3 { margin: 0; font-size: 1rem; }
+.admin-shell .access-add p { margin: .25rem 0 .75rem; color: var(--adm-muted); font-size: .85rem; line-height: 1.5; }
+.admin-shell .access-add-line { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
+.admin-shell .access-add-line .field-label { min-width: min(100%, 14rem); flex: 1; }
+.admin-shell .access-roles { display: grid; gap: .6rem; margin: 0; border: 0; padding: 0; }
+.admin-shell .access-roles legend { padding: 0; font-size: 1rem; font-weight: 700; }
+.admin-shell .access-roles p { margin: 0 0 .25rem; color: var(--adm-muted); font-size: .85rem; line-height: 1.5; }
+@media (max-width: 760px) {
+  .admin-shell .access-areas li { grid-template-columns: minmax(0, 1fr); }
+  .admin-shell .access-list a { grid-template-columns: minmax(0, 1fr) auto; }
+  .admin-shell .access-list-count { grid-column: 1 / -1; }
+}
+
+/* An account that can only view a section never sees its creation form */
+.admin-shell .admin-workspace[data-view-only] .admin-section > .admin-form { display: none; }

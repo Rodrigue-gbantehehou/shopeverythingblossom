@@ -26,7 +26,7 @@ final class CreateSuperAdminCommand extends Command
     private const PERMISSIONS = [
         'dashboard.read',
         'catalog.read', 'catalog.manage', 'content.read', 'content.manage',
-        'customers.read', 'media.read', 'media.manage', 'orders.read', 'orders.manage',
+        'customers.read', 'customers.manage', 'contact.read', 'contact.manage', 'reviews.read', 'reviews.manage', 'media.read', 'media.manage', 'orders.read', 'orders.manage',
         'permissions.read', 'permissions.manage', 'roles.read', 'roles.manage',
         'coupons.read', 'coupons.manage',
         'newsletter.read', 'newsletter.manage',

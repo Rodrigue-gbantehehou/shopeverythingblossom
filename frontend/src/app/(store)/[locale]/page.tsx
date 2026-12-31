@@ -8,6 +8,7 @@ import { WholePhoto } from "@/components/whole-photo";
 import { HomeHeroSlider, type HeroSlide } from "@/components/home-hero-slider";
 import { formatPrice, getCategories, getProducts, resolveProductImage, type Category, type Product } from "@/lib/catalog";
 import { getActiveBanners, getPublishedCmsPage, getPublishedFaqs } from "@/lib/content";
+import { findRoutine, homeGridSize } from "@/lib/home";
 import { getMessages, isLocale, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { localizedPageMetadata, organization } from "@/lib/seo";
@@ -44,7 +45,8 @@ export default async function HomePage({
   const whatsappNumber = contactPage?.body.match(/WhatsApp\s*:?\s*([+\d][\d\s().-]+)/i)?.[1]?.replace(/\D/g, "");
   const whatsappHref = whatsappNumber ? `https://wa.me/${whatsappNumber}` : null;
   const { products, apiUnavailable } = catalog;
-  const homeGridProducts = products.slice(0, 10);
+  const homeGridProducts = products.slice(0, homeGridSize(products.length));
+  const routine = findRoutine(products);
   const collectionProducts = products.slice(10, 22);
   // --- Storefront hero: rotating banners, "new in" + "deals" tiles, category circles, trust bar.
   const coverOf = (product: Product) => {
@@ -165,6 +167,23 @@ export default async function HomePage({
         </nav>}
       </section>
 
+      <section className="home-facts" aria-label={messages.homeFactsLabel}>
+        <ul>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z" /><circle cx="7" cy="18" r="1.6" /><circle cx="17.5" cy="18" r="1.6" /></svg>
+            <span><strong>{messages.homeFactDelivery}</strong><small>{messages.homeFactDeliveryNote}</small></span>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M10.5 18h3" /></svg>
+            <span><strong>{messages.homeFactPayment}</strong><small>{messages.homeFactPaymentNote}</small></span>
+          </li>
+          {whatsappHref && <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.5 19z" /><path d="M8.5 10.5h7M8.5 13.5h4.5" /></svg>
+            <span><a href={whatsappHref} target="_blank" rel="noopener noreferrer">{messages.homeFactHelp}</a><small>{messages.homeFactHelpNote}</small></span>
+          </li>}
+        </ul>
+      </section>
+
       {homeGridProducts.length > 0 && <section className="home-product-section" aria-labelledby="home-products-title">
         <div className="section-heading">
           <div>
@@ -174,7 +193,7 @@ export default async function HomePage({
           </div>
           <Link className="text-link" href={`/${locale}/shop`}>{messages.shop}</Link>
         </div>
-        <div className="product-grid home-static-product-grid">
+        <div className="product-grid home-static-product-grid" data-count={homeGridProducts.length}>
           {homeGridProducts.map((product, index) => <ProductCard key={product.id} product={product} locale={locale} eagerImage={index < 5} />)}
         </div>
       </section>}
@@ -206,6 +225,26 @@ export default async function HomePage({
             <p>{messages.noProductsDescription}</p>
           </div>
         )}
+      </section>}
+
+      {routine && <section className="home-routine" aria-labelledby="home-routine-title">
+        <div className="home-routine-inner">
+          <Link className="home-routine-photo" href={productHref(routine.product)} tabIndex={-1} aria-hidden="true">
+            <WholePhoto src={coverOf(routine.product)!} alt="" sizes="(max-width: 700px) 92vw, 36rem" />
+          </Link>
+          <div className="home-routine-copy">
+            <p className="eyebrow">{messages.homeRoutineEyebrow}</p>
+            <h2 id="home-routine-title">{messages.homeRoutineTitle.replace("{count}", String(routine.steps.length))}</h2>
+            <p className="home-routine-product">{routine.product.name ?? routine.product.slug}</p>
+            <ol>
+              {routine.steps.map((step) => <li key={step.title}><div><h3>{step.title}</h3><p>{step.text}</p></div></li>)}
+            </ol>
+            <div className="home-routine-buy">
+              <strong>{formatPrice((routine.product.promotionPrice ?? routine.product.price)!.amountMinor, "XOF", locale)}</strong>
+              <Link className="button button-primary" href={productHref(routine.product)}>{messages.homeRoutineCta}</Link>
+            </div>
+          </div>
+        </div>
       </section>}
 
       {faqs.length > 0 && <section className="home-faq-section" aria-labelledby="home-faq-title">

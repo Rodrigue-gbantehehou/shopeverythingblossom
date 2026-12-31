@@ -60,6 +60,8 @@ Limite d'utilisation des codes promo : voir [`decisions/2026-12-31-limite-codes-
 Connexions, actions de l'équipe et paiements sont tracés pendant 12 mois : voir [`decisions/2026-12-31-journal-activite.md`](decisions/2026-12-31-journal-activite.md).
 Photos, bandeau cookies, réponses 404, données pour Google et newsletter : voir [`decisions/2026-12-31-finitions-affichage-google.md`](decisions/2026-12-31-finitions-affichage-google.md).
 
+Sections de l'accueil sous le hero : voir [`decisions/2026-12-31-accueil-sections.md`](decisions/2026-12-31-accueil-sections.md).
+
 Le propriétaire a étendu Sikaluxart comme référence visuelle à tout le frontend tout en maintenant la palette Blossom et les règles métier/API ; voir [`decisions/2026-12-02-design-sikaluxart-frontend.md`](decisions/2026-12-02-design-sikaluxart-frontend.md).
 
 La règle approuvée pour les cartes et panneaux à coins droits s'applique au site entier ; voir [`decisions/2026-12-02-cartes-a-coins-droits.md`](decisions/2026-12-02-cartes-a-coins-droits.md).

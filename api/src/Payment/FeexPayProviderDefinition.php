@@ -213,6 +213,38 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
         return $banks;
     }
 
+    /**
+     * One "Pay with Bank" request outside any order, for the diagnostic command. Null when FeexPay did not answer: the outcome is unknown.
+     *
+     * @param array<string, int|string> $payload
+     * @param array<string, string> $credentials
+     *
+     * @return array{detail: string, reference: ?string, link: bool}|null
+     */
+    public function probePayWithBank(array $payload, array $credentials): ?array
+    {
+        try {
+            $response = $this->httpClient->request('POST', $this->baseUrl($credentials).'/api/transactions/public/requesttopay/'.self::PAY_WITH_BANK, [
+                'headers' => $this->headers($credentials) + ['Idempotency-Key' => \App\Util\UuidGenerator::generate()],
+                'json' => ['shop' => $credentials['shopId']] + $payload, 'timeout' => 15, 'max_duration' => 20, 'max_redirects' => 0,
+            ]);
+            $statusCode = $response->getStatusCode();
+            $body = json_decode($response->getContent(false), true);
+        } catch (HttpClientException) {
+            return null;
+        }
+        $body = is_array($body) ? $body : [];
+        $reference = $body['reference'] ?? null;
+        $url = $body['payment_url'] ?? null;
+        $isAccepted = $statusCode >= 200 && $statusCode < 300;
+
+        return [
+            'detail' => self::refusalDetail($statusCode, $body),
+            'reference' => is_string($reference) && $this->isReference($reference) ? $reference : null,
+            'link' => $isAccepted && is_string($url) && self::isTrustedPaymentUrl($url, FeexPayCatalog::network(self::PAY_WITH_BANK)['hosts'] ?? []),
+        ];
+    }
+
     /** @param array<string, string> $credentials @param array<string, int|string> $payload @return array{int, array<string, mixed>} */
     private function send(PaymentInitiationRequest $request, array $credentials, string $route, array $payload): array
     {

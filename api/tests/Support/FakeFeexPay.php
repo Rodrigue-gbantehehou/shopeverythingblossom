@@ -16,6 +16,8 @@ final class FakeFeexPay
     public static array $keys = [];
     /** Next POST answer: null (normal), 'timeout' (accepted but the answer is lost), or [status, body]. */
     public static string|array|null $nextPost = null;
+    /** Answers of the following POST calls, before $nextPost: 'timeout' (nothing comes back) or [status, body]. @var list<string|array> */
+    public static array $posts = [];
     public static ?string $paymentUrl = null;
     /** Nigeria: amount that FeexPay asks the customer to transfer, when it adds fees. */
     public static ?int $amountExpected = null;
@@ -33,7 +35,7 @@ final class FakeFeexPay
 
     public static function reset(): void
     {
-        self::$rateRequests = self::$requests = self::$transactions = self::$keys = [];
+        self::$posts = self::$rateRequests = self::$requests = self::$transactions = self::$keys = [];
         self::$nextPost = self::$paymentUrl = self::$amountExpected = self::$rate = self::$rateTime = null;
         self::$banksDown = false;
     }
@@ -63,6 +65,12 @@ final class FakeFeexPay
             return $transaction === null ? self::json(404, ['code' => 'NOT_FOUND']) : self::json(200, $transaction);
         }
 
+        if (self::$posts !== []) {
+            $planned = array_shift(self::$posts);
+            if ($planned === 'timeout') throw new TransportException('Idle timeout reached');
+
+            return self::json($planned[0], $planned[1]);
+        }
         $next = self::$nextPost;
         self::$nextPost = null;
         if (is_array($next)) return self::json($next[0], $next[1]);

@@ -14,3 +14,10 @@
 
 DirectoryIndex index.php
 Options -Indexes
+
+# Uploaded images are served by Apache, without Symfony.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(jpe?g|png|webp)$">
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+</IfModule>

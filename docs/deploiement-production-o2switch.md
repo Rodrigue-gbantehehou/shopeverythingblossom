@@ -90,7 +90,7 @@ Avant une migration ou un transfert : créer une sauvegarde fraîche et vérifie
 ## Vérifications avant ouverture
 
 - TLS actif sur les deux domaines, redirections HTTPS, CORS limité à l’origine exacte du storefront.
-- `/api/v1/health` et `/api/doc.json` répondent; les logs ne révèlent ni secret ni trace de débogage.
+- `/api/v1/health` répond et `/api/doc.json` donne 404 (fermé en production); les logs ne révèlent ni secret ni trace de débogage.
 - Les parcours FR/EN, inscription/vérification/récupération de compte, images et cookies HTTPS sont contrôlés en navigateur.
 - L’administrateur est créé et ses permissions validées; aucun utilisateur initial ou secret par défaut ne reste actif.
 - Les prix XOF et stocks de chaque produit correspondent aux données réelles; le produit reste indisponible à l'achat sans prix ou stock suffisant.

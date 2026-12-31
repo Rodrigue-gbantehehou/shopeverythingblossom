@@ -460,11 +460,11 @@ export function CheckoutScreen({ locale, retryOrderId = null }: { locale: Locale
               {manualAddress && <div className={styles.addressFields}>
                 <label className={styles.field}><span>{m.recipientName}</span><input autoComplete="name" required maxLength={160} value={address.recipientName} onChange={(event) => updateAddress("recipientName", event.target.value)} /></label>
                 <label className={styles.field}><span>{m.phone}</span><input autoComplete="tel" type="tel" required maxLength={40} value={address.phone} onChange={(event) => updateAddress("phone", event.target.value)} /></label>
+                <label className={styles.field}><span>{m.countryCode}</span><CountrySelect locale={locale} placeholder={m.chooseCountry} value={address.countryCode} onChange={(value) => updateAddress("countryCode", value)} /></label>
                 <label className={styles.field}><span>{m.addressLine1}</span><input autoComplete="address-line1" required maxLength={180} value={address.addressLine1} onChange={(event) => updateAddress("addressLine1", event.target.value)} /></label>
                 <label className={styles.field}><span>{m.addressLine2}</span><input autoComplete="address-line2" maxLength={180} value={address.addressLine2 ?? ""} onChange={(event) => updateAddress("addressLine2", event.target.value)} /></label>
                 <label className={styles.field}><span>{m.city}</span><input autoComplete="address-level2" required maxLength={120} value={address.city} onChange={(event) => updateAddress("city", event.target.value)} /></label>
                 <label className={styles.field}><span>{m.region}</span><input autoComplete="address-level1" maxLength={120} value={address.region ?? ""} onChange={(event) => updateAddress("region", event.target.value)} /></label>
-                <label className={styles.field}><span>{m.countryCode}</span><CountrySelect locale={locale} placeholder={m.chooseCountry} value={address.countryCode} onChange={(value) => updateAddress("countryCode", value)} /></label>
                 <label className={styles.field}><span>{m.postalCode}</span><input autoComplete="postal-code" maxLength={20} value={address.postalCode ?? ""} onChange={(event) => updateAddress("postalCode", event.target.value)} /></label>
               </div>}
               {currentAddress && !useNewAddress && <p className={styles.selectedAddressNotice}>{m.checkoutSelectedAddressNote}</p>}

@@ -60,6 +60,10 @@ const nextConfig: NextConfig = {
       { source: "/((?!_next/image).*)", headers: contentSecurityHeaders },
     ];
   },
+  async redirects() {
+    // Former addresses: a customer follows orders in the account.
+    return ["orders", "order-tracking"].map((page) => ({ source: `/:locale(en|fr)/${page}`, destination: "/:locale/account?tab=orders", permanent: true }));
+  },
   reactStrictMode: true,
   output: "standalone",
   images: {

@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Cormorant } from "next/font/google";
 import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { StoreChrome } from "@/components/store-chrome";
 import { NewsletterModal } from "@/components/newsletter-modal";
+import { NavigationProgress } from "@/components/navigation-progress";
 import { TemplateMotion } from "@/components/template-motion";
 import { CartProvider } from "@/lib/cart";
 import { getMessages, isLocale, type Locale } from "@/lib/i18n";
 import { SessionProvider } from "@/lib/session";
 import { WishlistProvider } from "@/lib/wishlist";
+import { SITE_NAME } from "@/lib/seo";
 import { getSiteUrl } from "@/lib/site-url";
 import { getPublishedCmsPage } from "@/lib/content";
 import "@/app/globals.css";
@@ -28,9 +30,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const messages = getMessages(locale);
   return {
     metadataBase: getSiteUrl(),
-    title: { default: messages.homeSeoTitle, template: "%s | Blossom Treasure Cosmetics" },
+    title: { default: messages.homeSeoTitle, template: `%s | ${SITE_NAME}` },
     description: messages.siteDescription,
-    openGraph: { title: messages.homeSeoTitle, description: messages.siteDescription, siteName: "Blossom Treasure Cosmetics", type: "website", locale: locale === "fr" ? "fr_FR" : "en_US" },
+    openGraph: { title: messages.homeSeoTitle, description: messages.siteDescription, siteName: SITE_NAME, type: "website", locale: locale === "fr" ? "fr_FR" : "en_US" },
   };
 }
 
@@ -55,6 +57,7 @@ export default async function LocaleLayout({
     <html lang={locale} className={cormorant.variable} data-theme-color="blossom-burgundy-amber" data-scroll-behavior="smooth">
       <body>
         <TemplateMotion />
+        <Suspense fallback={null}><NavigationProgress /></Suspense>
         <SessionProvider>
           <WishlistProvider>
           <CartProvider locale={locale}>

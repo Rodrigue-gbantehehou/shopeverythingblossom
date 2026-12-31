@@ -10,7 +10,9 @@ import { formatPrice, getCategories, getProducts, resolveProductImage, type Cate
 import { getActiveBanners, getPublishedCmsPage, getPublishedFaqs } from "@/lib/content";
 import { getMessages, isLocale, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
-import { localizedPageMetadata } from "@/lib/seo";
+import { localizedPageMetadata, organization } from "@/lib/seo";
+import { getSiteUrl } from "@/lib/site-url";
+import { StructuredData } from "@/components/structured-data";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -121,6 +123,7 @@ export default async function HomePage({
 
   return (
     <main id="main-content">
+      <StructuredData data={organization(getSiteUrl())} />
       <section className="hs" aria-labelledby={slides.length > 0 ? "home-title" : undefined} aria-label={slides.length === 0 ? messages.heroCategoriesLabel : undefined}>
         <div className="hs-top">
           {slides.length > 0 && <HomeHeroSlider slides={slides} previousLabel={messages.heroPrevious} nextLabel={messages.heroNext} slideLabel={messages.heroSlideLabel} />}

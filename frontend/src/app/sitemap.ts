@@ -46,12 +46,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = getSiteUrl();
   const entries: MetadataRoute.Sitemap = [
     ...(["en", "fr"] as const).flatMap((locale) => [
-      { url: new URL(`/${locale}`, origin).toString(), alternates: { languages: { en: new URL("/en", origin).toString(), fr: new URL("/fr", origin).toString() } } },
-      { url: new URL(`/${locale}/shop`, origin).toString(), alternates: { languages: { en: new URL("/en/shop", origin).toString(), fr: new URL("/fr/shop", origin).toString() } } },
-      { url: new URL(`/${locale}/categories`, origin).toString(), alternates: { languages: { en: new URL("/en/categories", origin).toString(), fr: new URL("/fr/categories", origin).toString() } } },
+      { url: new URL(`/${locale}`, origin).toString(), alternates: { languages: { en: new URL("/en", origin).toString(), "x-default": new URL("/en", origin).toString(), fr: new URL("/fr", origin).toString() } } },
+      { url: new URL(`/${locale}/shop`, origin).toString(), alternates: { languages: { en: new URL("/en/shop", origin).toString(), "x-default": new URL("/en/shop", origin).toString(), fr: new URL("/fr/shop", origin).toString() } } },
+      { url: new URL(`/${locale}/categories`, origin).toString(), alternates: { languages: { en: new URL("/en/categories", origin).toString(), "x-default": new URL("/en/categories", origin).toString(), fr: new URL("/fr/categories", origin).toString() } } },
       ...(["about", "contact"] as const).map((page) => ({
         url: new URL(`/${locale}/${page}`, origin).toString(),
-        alternates: { languages: { en: new URL(`/en/${page}`, origin).toString(), fr: new URL(`/fr/${page}`, origin).toString() } },
+        alternates: { languages: { en: new URL(`/en/${page}`, origin).toString(), "x-default": new URL(`/en/${page}`, origin).toString(), fr: new URL(`/fr/${page}`, origin).toString() } },
       })),
     ]),
   ];
@@ -60,7 +60,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if ((await getPublishedFaqs(locale)).length > 0) {
       entries.push({
         url: new URL(`/${locale}/faq`, origin).toString(),
-        alternates: { languages: { en: new URL("/en/faq", origin).toString(), fr: new URL("/fr/faq", origin).toString() } },
+        alternates: { languages: { en: new URL("/en/faq", origin).toString(), "x-default": new URL("/en/faq", origin).toString(), fr: new URL("/fr/faq", origin).toString() } },
       });
     }
   }
@@ -76,8 +76,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const englishUrl = new URL(route("en"), origin).toString();
     const frenchUrl = new URL(route("fr"), origin).toString();
     entries.push(
-      { url: englishUrl, alternates: { languages: { en: englishUrl, fr: frenchUrl } } },
-      { url: frenchUrl, alternates: { languages: { en: englishUrl, fr: frenchUrl } } },
+      { url: englishUrl, alternates: { languages: { en: englishUrl, "x-default": englishUrl, fr: frenchUrl } } },
+      { url: frenchUrl, alternates: { languages: { en: englishUrl, "x-default": englishUrl, fr: frenchUrl } } },
     );
   }
 

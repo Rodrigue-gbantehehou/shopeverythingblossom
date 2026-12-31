@@ -1,8 +1,12 @@
 import { notFound } from "next/navigation";
 import { CheckoutScreen } from "@/components/checkout-screen";
-import { isLocale } from "@/lib/i18n";
+import { getMessages, isLocale } from "@/lib/i18n";
+import { privatePageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  return privatePageMetadata(getMessages(isLocale(locale) ? locale : "en").checkoutTitle);
+}
 
 export default async function CheckoutPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ order?: string | string[] }> }) {
   const { locale } = await params;

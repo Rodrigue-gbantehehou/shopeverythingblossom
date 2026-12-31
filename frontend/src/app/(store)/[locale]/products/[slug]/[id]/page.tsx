@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { getProduct, getProductReviews, getProducts, formatPrice, resolveProductImage, type Product, type ProductReview } from "@/lib/catalog";
+import { CatalogApiError, getProduct, getProductReviews, getProducts, formatPrice, resolveProductImage, type Product, type ProductReview } from "@/lib/catalog";
 import { getMessages, isLocale, type Locale } from "@/lib/i18n";
 import { ProductPurchasePanel } from "@/components/product-purchase-panel";
 import { getSiteUrl } from "@/lib/site-url";
+import { breadcrumbList, languageAlternates, pageTitle } from "@/lib/seo";
+import { StructuredData } from "@/components/structured-data";
 import { ProductGallery } from "@/components/product-gallery";
 import { ProductCard } from "@/components/product-card";
 import { ProductReviewList } from "@/components/product-review-list";
@@ -35,11 +37,11 @@ export async function generateMetadata({
     const title = product.seoTitle?.trim() || product.name || product.slug;
     const description = product.seoDescription?.trim() || product.description || undefined;
     return {
-      title,
+      title: pageTitle(title),
       ...(description ? { description } : {}),
       alternates: {
         canonical: route(localeParam),
-        languages: { en: route("en"), fr: route("fr") },
+        languages: languageAlternates(route),
       },
       openGraph: {
         title,
@@ -70,29 +72,24 @@ export default async function ProductPage({
   let product: Product;
   try {
     product = (await getProduct(id, locale)).data;
-  } catch {
-    notFound();
+  } catch (error) {
+    // Only a product that does not exist is a 404: when the API is down, Google must not forget the page.
+    if (error instanceof CatalogApiError && error.status === 404) notFound();
+    throw error;
   }
 
-  let reviews: ProductReview[] = [];
-  let reviewTotal = 0;
-  try {
-    const response = await getProductReviews(id, locale);
-    reviews = response.data;
-    reviewTotal = response.meta.pagination?.totalItems ?? reviews.length;
-  } catch {
-    // Keep the product page available if the optional reviews endpoint is unavailable.
+  if (product.slug !== slug) {
+    permanentRedirect(`/${locale}/products/${encodeURIComponent(product.slug)}/${encodeURIComponent(product.id)}`);
   }
 
-  let recommendations: Product[] = [];
-  if (product.categories[0]) {
-    try {
-      const response = await getProducts(locale, 1, 5, { category: product.categories[0].id });
-      recommendations = response.data.filter((candidate) => candidate.id !== product.id && candidate.images.length > 0);
-    } catch {
-      // Category recommendations are optional; try the brand if available.
-    }
-  }
+  // Both are optional: the page stays available without them.
+  const [reviewResponse, categoryResponse] = await Promise.all([
+    getProductReviews(id, locale).catch(() => null),
+    product.categories[0] ? getProducts(locale, 1, 5, { category: product.categories[0].id }).catch(() => null) : null,
+  ]);
+  const reviews: ProductReview[] = reviewResponse?.data ?? [];
+  const reviewTotal = reviewResponse?.meta.pagination?.totalItems ?? reviews.length;
+  let recommendations: Product[] = (categoryResponse?.data ?? []).filter((candidate) => candidate.id !== product.id && candidate.images.length > 0);
   if (recommendations.length < 4 && product.brand) {
     try {
       const response = await getProducts(locale, 1, 8, { brand: product.brand });
@@ -103,22 +100,30 @@ export default async function ProductPage({
     }
   }
 
-  if (product.slug !== slug) {
-    permanentRedirect(`/${locale}/products/${encodeURIComponent(product.slug)}/${encodeURIComponent(product.id)}`);
-  }
-
   const cover = product.images.find((image) => image.cover) ?? product.images[0];
   const imageUrl = cover ? resolveProductImage(cover.path) : null;
   const offers = structuredOffer(product);
+  const siteUrl = getSiteUrl();
+  const absolute = (path: string) => new URL(path, siteUrl).toString();
+  const productPath = `/${locale}/products/${encodeURIComponent(product.slug)}/${encodeURIComponent(product.id)}`;
   const structuredProduct = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name ?? product.slug,
+    sku: product.id,
+    ...(product.brand ? { brand: { "@type": "Brand", name: product.brand } } : {}),
     ...(product.description ? { description: product.description } : {}),
     ...(imageUrl ? { image: [imageUrl] } : {}),
-    url: new URL(`/${locale}/products/${encodeURIComponent(product.slug)}/${encodeURIComponent(product.id)}`, getSiteUrl()).toString(),
+    url: absolute(productPath),
     ...(offers ? { offers } : {}),
   };
+  // The same trail as the one shown at the top of the page.
+  const structuredBreadcrumb = breadcrumbList([
+    { name: messages.breadcrumbHome, url: absolute(`/${locale}`) },
+    { name: messages.shop, url: absolute(`/${locale}/shop`) },
+    ...(product.categories[0] ? [{ name: product.categories[0].name ?? product.categories[0].slug, url: absolute(`/${locale}/shop?category=${encodeURIComponent(product.categories[0].id)}`) }] : []),
+    { name: product.name ?? product.slug, url: absolute(productPath) },
+  ]);
 
   const price = product.price;
   const promo = price && product.promotionPrice && product.promotionPrice.amountMinor < price.amountMinor ? product.promotionPrice : null;
@@ -130,7 +135,8 @@ export default async function ProductPage({
   const hasDetails = Boolean(product.packageQuantity || product.categories.length > 0 || product.brand);
   return (
     <main id="main-content" className={`ds-page ${styles.productPage}`}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredProduct).replace(/</g, "\\u003c") }} />
+      <StructuredData data={structuredProduct} />
+      <StructuredData data={structuredBreadcrumb} />
       <nav className={styles.breadcrumbs} aria-label={messages.breadcrumbNavigationLabel}>
         <ol className="ds-breadcrumb">
           <li><Link href={`/${locale}`}>{messages.breadcrumbHome}</Link></li>

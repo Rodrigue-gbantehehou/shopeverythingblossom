@@ -58,6 +58,7 @@ Annuler une commande et noter un remboursement fait hors du site : voir [`decisi
 
 Limite d'utilisation des codes promo : voir [`decisions/2026-12-31-limite-codes-promo.md`](decisions/2026-12-31-limite-codes-promo.md).
 Connexions, actions de l'équipe et paiements sont tracés pendant 12 mois : voir [`decisions/2026-12-31-journal-activite.md`](decisions/2026-12-31-journal-activite.md).
+Photos, bandeau cookies, réponses 404, données pour Google et newsletter : voir [`decisions/2026-12-31-finitions-affichage-google.md`](decisions/2026-12-31-finitions-affichage-google.md).
 
 Le propriétaire a étendu Sikaluxart comme référence visuelle à tout le frontend tout en maintenant la palette Blossom et les règles métier/API ; voir [`decisions/2026-12-02-design-sikaluxart-frontend.md`](decisions/2026-12-02-design-sikaluxart-frontend.md).
 

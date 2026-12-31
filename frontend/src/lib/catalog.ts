@@ -83,6 +83,13 @@ function apiBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_API_BASE_URL ?? process.env.API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
 }
 
+export class CatalogApiError extends Error {
+  constructor(readonly status: number) {
+    super(`Catalogue API returned ${status}`);
+    this.name = "CatalogApiError";
+  }
+}
+
 async function fetchApi<T>(path: string, locale: Locale): Promise<ApiEnvelope<T>> {
   const response = await fetch(`${apiBaseUrl()}${path}`, {
     headers: { Accept: "application/json", "Accept-Language": locale },
@@ -90,7 +97,7 @@ async function fetchApi<T>(path: string, locale: Locale): Promise<ApiEnvelope<T>
   });
 
   if (!response.ok) {
-    throw new Error(`Catalogue API returned ${response.status}`);
+    throw new CatalogApiError(response.status);
   }
 
   return (await response.json()) as ApiEnvelope<T>;

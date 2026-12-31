@@ -1,12 +1,12 @@
-"use client";
-
-import Link from "next/link";
-import { useParams } from "next/navigation";
+import type { Metadata } from "next";
+import { NotFoundScreen } from "@/components/not-found-screen";
 import { getMessages, isLocale } from "@/lib/i18n";
 
+export async function generateMetadata({ params }: { params: Promise<{ locale?: string }> }): Promise<Metadata> {
+  const { locale = "en" } = await params;
+  return { title: getMessages(isLocale(locale) ? locale : "en").notFoundTitle.replace(/\.$/, "") };
+}
+
 export default function LocalizedNotFound() {
-  const params = useParams<{ locale: string }>();
-  const locale = isLocale(params.locale) ? params.locale : "en";
-  const messages = getMessages(locale);
-  return <main id="main-content" className="page-shell"><section className="catalogue-message"><p className="eyebrow">404</p><h1>{messages.notFoundTitle}</h1><p>{messages.notFoundDescription}</p><Link className="button button-primary" href={`/${locale}`}>{messages.backHome}</Link></section></main>;
+  return <NotFoundScreen />;
 }

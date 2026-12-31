@@ -871,3 +871,8 @@ img.photo-backdrop.photo-backdrop { padding: 0; object-fit: cover; object-positi
 .admin-shell .order-action-form .field-label input, .admin-shell .order-action-form .field-label select { min-height: 2.75rem; }
 .order-action-buttons { display: flex; flex-wrap: wrap; gap: .6rem; }
 .admin-shell .order-action-buttons .button-secondary { border: 1px solid currentColor; }
+
+/* Shown between a click on a link and the next page: see components/navigation-progress.tsx. */
+.navigation-progress { position: fixed; z-index: 200; top: 0; left: 0; width: 100%; height: 3px; transform-origin: left; background: var(--brand-burgundy, #82032B); box-shadow: 0 0 0 1px rgb(248 245 241 / 60%); animation: navigation-progress 8s cubic-bezier(.1, .7, .2, 1) forwards; }
+@keyframes navigation-progress { from { transform: scaleX(0); } to { transform: scaleX(.92); } }
+@media (prefers-reduced-motion: reduce) { .navigation-progress { animation: none; } }

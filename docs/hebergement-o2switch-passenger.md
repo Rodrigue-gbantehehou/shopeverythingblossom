@@ -31,6 +31,7 @@ Transférer dans un dossier de release privé hors du document root public :
 
 ```text
 server.js                    # frontend/server.js suivi par Git
+canonical-host.js            # chargé par server.js : www et http vers l'adresse principale
 .next/standalone/            # généré par le build; contient son server.js
 ```
 

@@ -1,7 +1,7 @@
 import type { Locale } from "./i18n";
 
 export type AccessLevel = "none" | "view" | "manage";
-export type AccessAreaKey = "dashboard" | "orders" | "catalog" | "customers" | "reviews" | "messages" | "content" | "media" | "coupons" | "newsletter" | "settings" | "team";
+export type AccessAreaKey = "dashboard" | "orders" | "catalog" | "customers" | "reviews" | "messages" | "content" | "media" | "coupons" | "newsletter" | "settings" | "activity" | "team";
 
 type AreaText = { name: string; view: string; manage: string };
 
@@ -30,6 +30,7 @@ const en = {
     coupons: { name: "Coupons", view: "Sees the discount codes.", manage: "Also creates and changes discount codes." },
     newsletter: { name: "Newsletter", view: "Sees and exports the subscribers’ addresses, and sees the drafts.", manage: "Also prepares campaign drafts." },
     settings: { name: "Settings", view: "Sees the shop settings and the order alerts.", manage: "Also changes the shop settings and who receives the order alerts." },
+    activity: { name: "Activity log", view: "Sees who signed in and who changed what, with IP addresses and devices. Nobody can change this log.", manage: "" },
     team: { name: "Team and roles", view: "Sees the roles and their members.", manage: "Creates roles and gives access to other people, within the limits of their own rights." },
   } satisfies Record<AccessAreaKey, AreaText>,
   partial: "This role also has an older, separate right in this section. It is kept until you change the level.",
@@ -93,6 +94,7 @@ const fr: typeof en = {
     coupons: { name: "Coupons", view: "Voit les codes de réduction.", manage: "Crée et modifie aussi les codes de réduction." },
     newsletter: { name: "Newsletter", view: "Voit et exporte les adresses des abonnés, et voit les brouillons.", manage: "Prépare aussi les brouillons de campagne." },
     settings: { name: "Paramètres", view: "Voit les réglages de la boutique et les alertes de commande.", manage: "Modifie aussi les réglages de la boutique et les destinataires des alertes." },
+    activity: { name: "Journal d’activité", view: "Voit qui s’est connecté et qui a changé quoi, avec les adresses IP et les appareils. Personne ne peut modifier ce journal.", manage: "" },
     team: { name: "Équipe et rôles", view: "Voit les rôles et leurs membres.", manage: "Crée des rôles et donne des accès à d’autres personnes, dans la limite de ses propres droits." },
   },
   partial: "Ce rôle a aussi un ancien droit séparé dans cette rubrique. Il est conservé tant que vous ne changez pas le niveau.",

@@ -2,6 +2,7 @@
 
 namespace App\Controller\Api;
 
+use App\Activity\ActivityRecorder;
 use App\Service\ApiResponseFactory;
 use App\Service\OrderAlertSettingsService;
 use App\Service\OrderNotificationSender;
@@ -42,7 +43,7 @@ final class AdminOrderAlertController
     #[Route('/test', name: 'test', methods: ['POST'])]
     #[IsGranted('permission.commerce_settings.manage', statusCode: Response::HTTP_FORBIDDEN)]
     #[OA\Post(path: '/api/v1/admin/order-alerts/test', operationId: 'testAdminOrderAlerts', summary: 'Send a test e-mail to the saved recipients', tags: ['Administration'], security: [['Bearer' => []]], responses: [new OA\Response(response: 200, description: 'Accepted by the mail server'), new OA\Response(response: 422, description: 'No recipient saved'), new OA\Response(response: 502, description: 'The mail server refused the e-mail')])]
-    public function test(OrderNotificationSender $sender, LoggerInterface $logger, ApiResponseFactory $responses): JsonResponse
+    public function test(OrderNotificationSender $sender, ActivityRecorder $activity, LoggerInterface $logger, ApiResponseFactory $responses): JsonResponse
     {
         try {
             $sender->sendTest();
@@ -53,6 +54,9 @@ final class AdminOrderAlertController
 
             return $this->private($responses->failure([['status' => '502', 'code' => 'order_alert_test_failed', 'message' => 'The mail server refused the test e-mail.']], Response::HTTP_BAD_GATEWAY));
         }
+
+        // The e-mail has already left.
+        $activity->tryRecord('settings', 'tested', 'setting', null, 'order.alerts');
 
         return $this->private($responses->success(['sent' => true]));
     }

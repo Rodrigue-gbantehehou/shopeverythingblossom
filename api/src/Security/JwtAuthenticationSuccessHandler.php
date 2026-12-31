@@ -2,6 +2,8 @@
 
 namespace App\Security;
 
+use App\Activity\ActivityContext;
+use App\Activity\ActivityRecorder;
 use App\Entity\User;
 use App\Service\ApiResponseFactory;
 use App\Service\RefreshTokenService;
@@ -19,6 +21,8 @@ final class JwtAuthenticationSuccessHandler implements AuthenticationSuccessHand
         private readonly JWTTokenManagerInterface $tokens,
         private readonly ApiResponseFactory $responses,
         private readonly RefreshTokenService $refreshTokens,
+        private readonly ActivityContext $context,
+        private readonly ActivityRecorder $activity,
         #[Autowire('%env(int:JWT_ACCESS_TTL)%')]
         private readonly int $accessTokenTtl,
     ) {
@@ -33,9 +37,10 @@ final class JwtAuthenticationSuccessHandler implements AuthenticationSuccessHand
             ], Response::HTTP_UNAUTHORIZED);
         }
 
-        $session = $this->refreshTokens->issue($user);
+        $session = $this->refreshTokens->issue($user, ActivityContext::modelFromLogin($request));
+        $this->activity->tryRecord('signin', 'login', 'session', $session['sessionId'], null, [], $this->context->person($user));
         $response = $this->responses->success([
-            'accessToken' => $this->tokens->create($user),
+            'accessToken' => $this->tokens->createFromPayload($user, ['sid' => $session['sessionId']]),
             'tokenType' => 'Bearer',
             'expiresIn' => $this->accessTokenTtl,
             'csrfToken' => $session['csrfToken'],

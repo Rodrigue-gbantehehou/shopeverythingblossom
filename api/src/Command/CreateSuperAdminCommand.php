@@ -32,6 +32,7 @@ final class CreateSuperAdminCommand extends Command
         'newsletter.read', 'newsletter.manage',
         'commerce_settings.read', 'commerce_settings.manage',
         'users.assign_roles',
+        'activity.read',
     ];
 
     public function __construct(

@@ -54,6 +54,7 @@ Le client choisit le pays depuis lequel il paie ; pays, réseaux, devises et tau
 E-mails de commande payée, reçu PDF, alertes de la boutique et statut des expéditions : voir [`decisions/2026-12-31-apres-paiement.md`](decisions/2026-12-31-apres-paiement.md).
 Une commande non payée peut être payée à nouveau pendant 24 heures : voir [`decisions/2026-12-31-reessayer-paiement-24h.md`](decisions/2026-12-31-reessayer-paiement-24h.md).
 Les rôles de l'équipe se règlent rubrique par rubrique (aucun accès, voir, gérer) : voir [`decisions/2026-12-31-roles-par-rubrique.md`](decisions/2026-12-31-roles-par-rubrique.md).
+Connexions, actions de l'équipe et paiements sont tracés pendant 12 mois : voir [`decisions/2026-12-31-journal-activite.md`](decisions/2026-12-31-journal-activite.md).
 
 Le propriétaire a étendu Sikaluxart comme référence visuelle à tout le frontend tout en maintenant la palette Blossom et les règles métier/API ; voir [`decisions/2026-12-02-design-sikaluxart-frontend.md`](decisions/2026-12-02-design-sikaluxart-frontend.md).
 

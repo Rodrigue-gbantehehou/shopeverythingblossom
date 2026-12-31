@@ -34,6 +34,7 @@ class NewsletterCampaignTranslation
     }
 
     public function getId(): string { return $this->id; }
+    public function copyFrom(self $other): void { [$this->subject, $this->body] = [$other->subject, $other->body]; }
     public function getLocale(): string { return $this->locale; }
     public function getSubject(): string { return $this->subject; }
     public function getBody(): string { return $this->body; }

@@ -36,6 +36,7 @@ final class AccessManagementTest extends CheckoutTestCase
         yield 'coupons' => ['coupons', ['/coupons'], [['POST', '/coupons']]];
         yield 'newsletter' => ['newsletter', ['/newsletter/subscribers', '/newsletter/campaigns'], [['POST', '/newsletter/campaigns']]];
         yield 'settings' => ['settings', ['/commerce-settings', '/order-alerts'], [['PUT', '/order-alerts'], ['PUT', '/commerce-settings']]];
+        yield 'activity' => ['activity', ['/activity', '/activity/sessions', '/activity/export'], []];
         yield 'team' => ['team', ['/roles', '/roles/areas'], [['POST', '/roles'], ['PUT', "/roles/$id"], ['PUT', "/users/$id/roles"], ['POST', "/roles/$id/members"], ['DELETE', "/roles/$id/members/$id"]]];
     }
 

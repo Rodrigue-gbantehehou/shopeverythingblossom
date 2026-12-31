@@ -19,7 +19,7 @@ const manageCode: Partial<Record<Tab, string>> = {
 };
 
 export function canAccessAdminTab(tab: Tab, permissions: string[]): boolean {
-  if (tab === "users") return permissions.includes("roles.read") || permissions.includes("commerce_settings.read");
+  if (tab === "users") return ["roles.read", "commerce_settings.read", "activity.read"].some((code) => permissions.includes(code));
   return viewCodes[tab].every((code) => permissions.includes(code));
 }
 

@@ -3,6 +3,7 @@
 namespace App\Entity;
 
 use App\Entity\Trait\HasUuid;
+use App\Entity\Trait\ReplacesTranslations;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -12,6 +13,7 @@ use Doctrine\ORM\Mapping as ORM;
 class NewsletterCampaign
 {
     use HasUuid;
+    use ReplacesTranslations;
 
     #[ORM\Column(length: 120)]
     private string $name;
@@ -42,12 +44,6 @@ class NewsletterCampaign
 
     /** @return Collection<int, NewsletterCampaignTranslation> */
     public function getTranslations(): Collection { return $this->translations; }
-
-    public function clearTranslations(): self
-    {
-        $this->translations->clear();
-        return $this;
-    }
 
     public function addTranslation(NewsletterCampaignTranslation $translation): self
     {

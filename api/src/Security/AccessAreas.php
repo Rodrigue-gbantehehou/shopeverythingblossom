@@ -27,6 +27,7 @@ final class AccessAreas
         'coupons' => [self::VIEW => ['coupons.read'], self::MANAGE => ['coupons.read', 'coupons.manage']],
         'newsletter' => [self::VIEW => ['newsletter.read'], self::MANAGE => ['newsletter.read', 'newsletter.manage']],
         'settings' => [self::VIEW => ['commerce_settings.read'], self::MANAGE => ['commerce_settings.read', 'commerce_settings.manage']],
+        'activity' => [self::VIEW => ['activity.read']],
         self::TEAM => [self::VIEW => ['roles.read'], self::MANAGE => ['roles.read', 'roles.manage', 'users.assign_roles']],
     ];
 

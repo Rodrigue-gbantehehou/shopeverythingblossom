@@ -2,6 +2,8 @@
 
 namespace App\Service;
 
+use App\Activity\ActivityContext;
+use App\Activity\ActivityRecorder;
 use App\Repository\RefreshTokenRepository;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -20,6 +22,8 @@ final class PasswordResetService
         private readonly UserPasswordHasherInterface $passwordHasher,
         private readonly PasswordResetEmailSender $emailSender,
         private readonly LoggerInterface $logger,
+        private readonly ActivityContext $context,
+        private readonly ActivityRecorder $activity,
         #[Autowire('%env(APP_FRONTEND_URL)%')]
         private readonly string $frontendUrl,
     ) {
@@ -29,6 +33,9 @@ final class PasswordResetService
     {
         $user = $this->users->findOneBy(['email' => mb_strtolower(trim($email))]);
         if ($user === null || !$user->isActive()) {
+            $actor = $this->context->person($user, $user === null ? ActivityRecorder::maskEmail($email) : null);
+            $this->activity->tryRecord('signin', 'password_refused', 'user', $user?->getId(), null, [], $user === null ? ['actor_type' => 'visitor'] + $actor : $actor);
+
             return;
         }
 

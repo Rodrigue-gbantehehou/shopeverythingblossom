@@ -40,7 +40,7 @@ final class AdminBannerController
     public function update(string $id,Request $request,EntityManagerInterface $em,ApiResponseFactory $r): JsonResponse
     {
         $b=$em->find(CampaignBanner::class,strtolower($id));if(!$b)return $this->error($r,404,'not_found');$d=$this->body($request);if(!$this->valid($d,$em))return $this->error($r,422,'invalid_banner_payload');
-        $b->getTranslations()->clear();$this->apply($b,$d);$em->flush();return $this->private($r->success($this->data($b)));
+        $this->apply($b,$d);$em->flush();return $this->private($r->success($this->data($b)));
     }
 
     #[Route('/{id}',requirements:['id'=>'[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'],methods:['DELETE'])]
@@ -74,7 +74,7 @@ final class AdminBannerController
         if(isset($d['startsAt'],$d['endsAt'])&&$d['startsAt']!==null&&$d['endsAt']!==null&&new \DateTimeImmutable($d['startsAt'])>new \DateTimeImmutable($d['endsAt']))return false;
         return true;
     }
-    private function apply(CampaignBanner $b,array $d): void { $b->setKind($d['kind']??'product')->setImagePath($d['imagePath']??null)->setMobileImagePath($d['mobileImagePath']??null)->setPosition((int)($d['position']??0))->setActive($d['active']??true);$start=isset($d['startsAt'])?new \DateTimeImmutable($d['startsAt']):null;$end=isset($d['endsAt'])?new \DateTimeImmutable($d['endsAt']):null;$b->setSchedule($start,$end);foreach($d['translations'] as $lang=>$v){$t=new CampaignBannerTranslation($lang,$v['heading']);$t->setBody($v['body']??null);$t->setCallToActionLabel($v['callToActionLabel']??null);$t->setCallToActionReference($v['callToActionReference']??null);$b->addTranslation($t);} }
+    private function apply(CampaignBanner $b,array $d): void { $b->setKind($d['kind']??'product')->setImagePath($d['imagePath']??null)->setMobileImagePath($d['mobileImagePath']??null)->setPosition((int)($d['position']??0))->setActive($d['active']??true);$start=isset($d['startsAt'])?new \DateTimeImmutable($d['startsAt']):null;$end=isset($d['endsAt'])?new \DateTimeImmutable($d['endsAt']):null;$b->setSchedule($start,$end);$list=[];foreach($d['translations'] as $lang=>$v){$t=new CampaignBannerTranslation($lang,$v['heading']);$t->setBody($v['body']??null);$t->setCallToActionLabel($v['callToActionLabel']??null);$t->setCallToActionReference($v['callToActionReference']??null);$list[]=$t;} $b->replaceTranslations($list); }
     private function data(CampaignBanner $b): array { $translations=[];foreach($b->getTranslations() as $t)$translations[$t->getLocale()]=['heading'=>$t->getHeading(),'body'=>$t->getBody(),'callToActionLabel'=>$t->getCallToActionLabel(),'callToActionReference'=>$t->getCallToActionReference()];return ['id'=>$b->getId(),'kind'=>$b->getKind(),'imagePath'=>$b->getImagePath(),'mobileImagePath'=>$b->getMobileImagePath(),'position'=>$b->getPosition(),'active'=>$b->isActive(),'startsAt'=>$b->getStartsAt()?->format(DATE_ATOM),'endsAt'=>$b->getEndsAt()?->format(DATE_ATOM),'translations'=>$translations]; }
     private function body(Request $r): array { $d=json_decode($r->getContent(),true);return is_array($d)?$d:[]; }
     private function error(ApiResponseFactory $r,int $s,string $c): JsonResponse { return $this->private($r->failure([['status'=>(string)$s,'code'=>$c,'message'=>'The banner request could not be processed.']],$s)); }

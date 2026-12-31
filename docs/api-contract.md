@@ -55,6 +55,10 @@ Ce document décrit le contrat backend produit après la décision du 2026-12-14
 | `PUT` | `/api/v1/admin/roles/{id}` | permission `roles.manage` | Modifier un rôle : `{ name, active, access, version }` ; `409` si quelqu'un l'a modifié entre-temps |
 | `POST` | `/api/v1/admin/roles/{id}/members` | permission `users.assign_roles` | Ajouter un compte existant : `{ email }` ; ses autres rôles sont conservés |
 | `DELETE` | `/api/v1/admin/roles/{id}/members/{userId}` | permission `users.assign_roles` | Retirer ce rôle à un membre |
+| `GET` | `/api/v1/admin/activity` | permission `activity.read` | Lire le journal d'activité : `page`, `size`, `person`, `type`, `from`, `to`, `q` ; aucune route ne modifie ni n'efface une ligne |
+| `GET` | `/api/v1/admin/activity/export` | permission `activity.read` | Lire les lignes à exporter, 5 000 au plus, avec les mêmes filtres |
+| `GET` | `/api/v1/admin/activity/sessions` | permission `activity.read` | Lister les sessions ouvertes de l'équipe |
+| `DELETE` | `/api/v1/admin/activity/sessions/{id}` | permissions `activity.read` et `roles.manage` | Déconnecter une session ; accès déjà ouvert valable 15 minutes au plus |
 | `PUT` | `/api/v1/admin/users/{id}/roles` | permission `users.assign_roles` | Remplacer les rôles d'un compte : `{ roleIds, version }` |
 | `GET` | `/api/v1/admin/users/lookup?email=...` | permission `users.assign_roles` | Rechercher un compte par adresse e-mail et retourner ses affectations actuelles avant modification |
 | `GET` | `/api/v1/admin/categories` | permission `catalog.read` | Lister toutes les catégories et traductions, actives ou non |

@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { getAccessMessages, type AccessAreaKey, type AccessLevel, type AccessMessages } from "@/lib/access-messages";
 import type { Locale } from "@/lib/i18n";
 import { ApiRequestError, useSession } from "@/lib/session";
+import { getActivityMessages } from "@/lib/activity-messages";
+import { ActivityManager } from "./activity";
 import { OrderAlertSettingsManager } from "./order-alerts";
 import { adminResourceFormPath, adminRootPath, type Copy } from "./shared";
 
@@ -246,9 +248,9 @@ function PersonPage({ id, m, t, onChanged }: { id: string; m: Copy; t: AccessMes
   </section>;
 }
 
-type AccessView = "roles" | "members" | "alerts";
+type AccessView = "roles" | "members" | "alerts" | "activity";
 
-/** Settings of the administration: roles, team members and order alerts. `form` is the record opened by the address. */
+/** Settings of the administration: roles, team members, order alerts and activity log. `form` is the record opened by the address. */
 export function AccessManager({ locale, form, permissions, m, onChanged }: { locale: Locale; form: { resource: string; record: string } | null; permissions: string[]; m: Copy; onChanged: () => void }) {
   const t = getAccessMessages(locale);
   const can = (code: string) => permissions.includes(code);
@@ -257,7 +259,7 @@ export function AccessManager({ locale, form, permissions, m, onChanged }: { loc
   const formView: AccessView | null = form ? (form.resource === "users" ? "members" : "roles") : null;
   useEffect(() => { if (formView) setSelected(formView); }, [formView]);
   const canAssign = can("users.assign_roles") && can("roles.read");
-  const views = ([["roles", t.roles, can("roles.read")], ["members", t.team, canAssign], ["alerts", m.orderAlerts, can("commerce_settings.read")]] as [AccessView, string, boolean][]).filter(([, , visible]) => visible);
+  const views = ([["roles", t.roles, can("roles.read")], ["members", t.team, canAssign], ["alerts", m.orderAlerts, can("commerce_settings.read")], ["activity", getActivityMessages(locale).tab, can("activity.read")]] as [AccessView, string, boolean][]).filter(([, , visible]) => visible);
 
   if (form) {
     if (!views.some(([view]) => view === formView)) return <p role="alert" className="form-status">{t.sectionDenied}</p>;
@@ -270,6 +272,7 @@ export function AccessManager({ locale, form, permissions, m, onChanged }: { loc
     {views.length > 1 && <nav className="admin-tabs" aria-label={m.adminSettings}>{views.map(([key, label]) => <button key={key} type="button" aria-current={view === key ? "page" : undefined} onClick={() => setSelected(key)}>{label}</button>)}</nav>}
     {view === "roles" && <RoleList canManage={can("roles.manage")} m={m} t={t} />}
     {view === "members" && <TeamList m={m} t={t} />}
+    {view === "activity" && <ActivityManager canDisconnect={can("roles.manage")} locale={locale} m={m} />}
     {view === "alerts" && <OrderAlertSettingsManager canManage={can("commerce_settings.manage")} m={m} />}
   </div>;
 }

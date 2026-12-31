@@ -35,6 +35,7 @@ class FaqTranslation
     }
 
     public function getId(): string { return $this->id; }
+    public function copyFrom(self $other): void { [$this->question, $this->answer] = [$other->question, $other->answer]; }
     public function getLocale(): string { return $this->locale; }
     public function getQuestion(): string { return $this->question; }
     public function setQuestion(string $question): self { $this->question = $question; return $this; }

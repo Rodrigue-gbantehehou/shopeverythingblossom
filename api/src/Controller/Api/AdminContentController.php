@@ -63,7 +63,7 @@ final class AdminContentController
         $page = $em->find(CmsPage::class, strtolower($id)); if (!$page) return $this->error($responses, 404, 'not_found');
         $d = $this->body($request);
         if (!is_array($d['translations'] ?? null) || !isset($d['translations']['en']) || !is_bool($d['published'] ?? null) || !$this->validLocales($d['translations']) || !$this->validPageTranslations($d['translations'])) return $this->invalid($responses);
-        $page->getTranslations()->clear(); $this->pageTranslations($page, $d['translations']);
+        $this->pageTranslations($page, $d['translations']);
         $d['published'] ? $page->publish() : $page->unpublish(); $em->flush();
         return $this->private($responses->success($this->pageData($page)));
     }
@@ -95,14 +95,14 @@ final class AdminContentController
     {
         $item=$em->find(FaqItem::class,strtolower($id)); if(!$item)return $this->error($responses,404,'not_found');
         $d=$this->body($request); if(!is_array($d['translations']??null)||!isset($d['translations']['en'])||!is_numeric($d['position']??null)||!is_bool($d['published']??null)||!$this->validLocales($d['translations']))return $this->invalid($responses);
-        $item->getTranslations()->clear(); if(!$this->faqTranslations($item,$d['translations']))return $this->invalid($responses);
+        if(!$this->faqTranslations($item,$d['translations']))return $this->invalid($responses);
         $item->setPosition((int)$d['position'])->setPublished($d['published']); $em->flush(); return $this->private($responses->success($this->faqData($item)));
     }
 
-    private function pageTranslations(CmsPage $page,array $translations): void { foreach(['en','fr'] as $lang){$t=$translations[$lang]??null;if(!is_array($t)||!is_string($t['title']??null)||!is_string($t['body']??null))continue;$x=new CmsPageTranslation($lang,$t['title'],$t['body']);$x->setSlug($t['slug']??null)->setSeoTitle($t['seoTitle']??null)->setSeoDescription($t['seoDescription']??null);$page->addTranslation($x);} }
+    private function pageTranslations(CmsPage $page,array $translations): void { $list=[];foreach(['en','fr'] as $lang){$t=$translations[$lang]??null;if(!is_array($t)||!is_string($t['title']??null)||!is_string($t['body']??null))continue;$x=new CmsPageTranslation($lang,$t['title'],$t['body']);$x->setSlug($t['slug']??null)->setSeoTitle($t['seoTitle']??null)->setSeoDescription($t['seoDescription']??null);$list[]=$x;} $page->replaceTranslations($list); }
     private function validLocales(array $translations): bool { foreach(array_keys($translations) as $locale)if(!in_array($locale,['en','fr'],true))return false;return true; }
     private function validPageTranslations(array $translations): bool { foreach($translations as $t){if(!is_array($t)||!is_string($t['title']??null)||trim($t['title'])===''||mb_strlen($t['title'])>180||!is_string($t['body']??null))return false;foreach(['slug'=>180,'seoTitle'=>180,'seoDescription'=>320] as $field=>$max)if(isset($t[$field])&&(!is_string($t[$field])||mb_strlen($t[$field])>$max))return false;}return true; }
-    private function faqTranslations(FaqItem $item,array $translations): bool { foreach(['en','fr'] as $lang){$t=$translations[$lang]??null;if($t===null)continue;if(!is_array($t)||!is_string($t['question']??null)||trim($t['question'])===''||mb_strlen($t['question'])>240||!is_string($t['answer']??null)||trim($t['answer'])===''||mb_strlen($t['answer'])>20000)return false;$item->addTranslation(new FaqTranslation($lang,$t['question'],$t['answer']));}return true; }
+    private function faqTranslations(FaqItem $item,array $translations): bool { $list=[];foreach(['en','fr'] as $lang){$t=$translations[$lang]??null;if($t===null)continue;if(!is_array($t)||!is_string($t['question']??null)||trim($t['question'])===''||mb_strlen($t['question'])>240||!is_string($t['answer']??null)||trim($t['answer'])===''||mb_strlen($t['answer'])>20000)return false;$list[]=new FaqTranslation($lang,$t['question'],$t['answer']);}$item->replaceTranslations($list);return true; }
     private function pageData(CmsPage $p): array { $tr=[];foreach($p->getTranslations() as $t)$tr[$t->getLocale()]=['title'=>$t->getTitle(),'slug'=>$t->getSlug(),'body'=>$t->getBody(),'seoTitle'=>$t->getSeoTitle(),'seoDescription'=>$t->getSeoDescription()];return ['id'=>$p->getId(),'key'=>$p->getKey(),'published'=>$p->isPublished(),'translations'=>$tr]; }
     private function faqData(FaqItem $i): array { $tr=[];foreach($i->getTranslations() as $t)$tr[$t->getLocale()]=['question'=>$t->getQuestion(),'answer'=>$t->getAnswer()];return ['id'=>$i->getId(),'position'=>$i->getPosition(),'published'=>$i->isPublished(),'translations'=>$tr]; }
     private function body(Request $r): array { $v=json_decode($r->getContent(),true);return is_array($v)?$v:[]; }

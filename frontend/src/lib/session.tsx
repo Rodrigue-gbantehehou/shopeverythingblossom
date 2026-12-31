@@ -70,6 +70,16 @@ async function readEnvelope<T>(response: Response): Promise<T> {
   return envelope.data;
 }
 
+/** Android browsers hide the phone model from the server: they only give it to a page that asks. */
+async function deviceModel(): Promise<string | undefined> {
+  try {
+    const hints = (navigator as Navigator & { userAgentData?: { getHighEntropyValues: (names: string[]) => Promise<{ model?: string }> } }).userAgentData;
+    return (await hints?.getHighEntropyValues(["model"]))?.model || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
@@ -145,7 +155,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       method: "POST",
       credentials: "include",
       headers: { Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, deviceModel: await deviceModel() }),
       cache: "no-store",
     });
     const data = await readEnvelope<{ accessToken: string; csrfToken: string }>(response);

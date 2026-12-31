@@ -2,6 +2,8 @@
 
 namespace App\Service;
 
+use App\Activity\ActivityContext;
+use App\Activity\ActivityRecorder;
 use App\Entity\RefreshToken;
 use App\Entity\User;
 use App\Repository\RefreshTokenRepository;
@@ -15,6 +17,8 @@ final class RefreshTokenService
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly RefreshTokenRepository $refreshTokens,
+        private readonly ActivityContext $context,
+        private readonly ActivityRecorder $activity,
         #[Autowire('%kernel.secret%')]
         private readonly string $signingSecret,
         #[Autowire('%env(int:JWT_REFRESH_TTL)%')]
@@ -22,14 +26,15 @@ final class RefreshTokenService
     ) {
     }
 
-    /** @return array{user: User, refreshToken: string, csrfToken: string, expiresAt: \DateTimeImmutable} */
-    public function issue(User $user): array
+    /** @return array{user: User, refreshToken: string, csrfToken: string, expiresAt: \DateTimeImmutable, sessionId: string} */
+    public function issue(User $user, ?string $deviceModel = null): array
     {
         $refreshToken = $this->newOpaqueToken();
         $familyId = UuidGenerator::generate();
         $expiresAt = new \DateTimeImmutable(sprintf('+%d seconds', $this->refreshTokenTtl));
 
-        $this->entityManager->persist(new RefreshToken($user, hash('sha256', $refreshToken), $familyId, $expiresAt));
+        $place = $this->context->place($deviceModel);
+        $this->entityManager->persist((new RefreshToken($user, hash('sha256', $refreshToken), $familyId, $expiresAt))->openedFrom(new \DateTimeImmutable(), $place['ip'], $place['device'], $deviceModel));
         $this->entityManager->flush();
 
         return [
@@ -37,10 +42,11 @@ final class RefreshTokenService
             'refreshToken' => $refreshToken,
             'csrfToken' => $this->createCsrfToken($familyId),
             'expiresAt' => $expiresAt,
+            'sessionId' => $familyId,
         ];
     }
 
-    /** @return array{user: User, refreshToken: string, csrfToken: string, expiresAt: \DateTimeImmutable}|null */
+    /** @return array{user: User, refreshToken: string, csrfToken: string, expiresAt: \DateTimeImmutable, sessionId: string}|null */
     public function rotate(string $rawRefreshToken, string $csrfToken): ?array
     {
         $hash = hash('sha256', $rawRefreshToken);
@@ -72,7 +78,8 @@ final class RefreshTokenService
             $newHash = hash('sha256', $newRawToken);
             $expiresAt = new \DateTimeImmutable(sprintf('+%d seconds', $this->refreshTokenTtl));
             $current->revoke($newHash);
-            $this->entityManager->persist(new RefreshToken($current->getUser(), $newHash, $current->getFamilyId(), $expiresAt));
+            $place = $this->context->place($current->getDeviceModel());
+            $this->entityManager->persist((new RefreshToken($current->getUser(), $newHash, $current->getFamilyId(), $expiresAt))->openedFrom($current->getStartedAt(), $place['ip'], $place['device'], $current->getDeviceModel()));
             $this->entityManager->flush();
 
             return [
@@ -80,6 +87,7 @@ final class RefreshTokenService
                 'refreshToken' => $newRawToken,
                 'csrfToken' => $this->createCsrfToken($current->getFamilyId()),
                 'expiresAt' => $expiresAt,
+                'sessionId' => $current->getFamilyId(),
             ];
         });
     }
@@ -112,6 +120,7 @@ final class RefreshTokenService
                 $this->refreshTokens->revokeFamily($knownToken->getFamilyId(), new \DateTimeImmutable());
             }
         });
+        if ($knownToken->isUsable(new \DateTimeImmutable())) $this->activity->tryRecord('signin', 'logout', 'session', $knownToken->getFamilyId(), null, [], $this->context->person($knownToken->getUser()));
     }
 
     private function createCsrfToken(string $familyId): string

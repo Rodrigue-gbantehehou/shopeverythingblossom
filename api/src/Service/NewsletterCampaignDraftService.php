@@ -47,7 +47,7 @@ final class NewsletterCampaignDraftService
             return null;
         }
         $this->validateTranslations($input->translations);
-        $campaign->setName($input->name)->clearTranslations();
+        $campaign->setName($input->name);
         $this->applyTranslations($campaign, $input->translations);
         $this->entityManager->flush();
 
@@ -121,9 +121,9 @@ final class NewsletterCampaignDraftService
     /** @param array<string, array{subject:string,body:string}> $translations */
     private function applyTranslations(NewsletterCampaign $campaign, array $translations): void
     {
-        foreach ($translations as $locale => $translation) {
-            $campaign->addTranslation(new NewsletterCampaignTranslation($locale, $translation['subject'], $translation['body']));
-        }
+        $list = [];
+        foreach ($translations as $locale => $translation) $list[] = new NewsletterCampaignTranslation($locale, $translation['subject'], $translation['body']);
+        $campaign->replaceTranslations($list);
     }
 
     /** @return array<string,mixed> */

@@ -2,6 +2,8 @@
 
 namespace App\Controller\Api;
 
+use App\Activity\ActivityFields;
+use App\Activity\ActivityRecorder;
 use App\Entity\CampaignBanner;
 use App\Entity\ProductImage;
 use App\Service\ApiResponseFactory;
@@ -22,7 +24,7 @@ final class AdminMediaController
     private const MAX_BYTES = 5242880;
     private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
 
-    public function __construct(#[Autowire('%kernel.project_dir%')] private readonly string $projectDir) {}
+    public function __construct(#[Autowire('%kernel.project_dir%')] private readonly string $projectDir, private readonly ActivityRecorder $activity) {}
 
     #[Route('', methods: ['GET'])]
     #[IsGranted('permission.media.read', statusCode: 403)]
@@ -46,6 +48,8 @@ final class AdminMediaController
         $name=bin2hex(random_bytes(16)).'.'.self::TYPES[$mime];
         (new Filesystem())->mkdir($this->directory(),0755);
         try{$file->move($this->directory(),$name);}catch(\Throwable){return $this->error($responses,422,'media_storage_failed');}
+        // The file is already stored and the shop would not show it anywhere: an unavailable log is reported, not hidden.
+        try{$this->activity->record('content','created','media',null,$name,[ActivityFields::change('path','text',null,'/media/'.$name)]);}catch(\Throwable $e){(new Filesystem())->remove($this->directory().'/'.$name);throw $e;}
         return $this->private($responses->success(['path'=>'/media/'.$name,'size'=>filesize($this->directory().'/'.$name)?:0],[],201));
     }
 
@@ -57,7 +61,8 @@ final class AdminMediaController
         if(!preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/',$name))return $this->error($responses,404,'not_found');
         if($em->getRepository(CampaignBanner::class)->findOneBy(['imagePath'=>'/media/'.$name])||$em->getRepository(CampaignBanner::class)->findOneBy(['mobileImagePath'=>'/media/'.$name])||$em->getRepository(ProductImage::class)->findOneBy(['path'=>'/media/'.$name]))return $this->error($responses,409,'media_in_use');
         $path=$this->directory().'/'.$name;if(!is_file($path))return $this->error($responses,404,'not_found');
-        unlink($path);return $this->private(new JsonResponse(null,204));
+        $em->wrapInTransaction(function()use($path,$name):void{$this->activity->record('content','deleted','media',null,$name,[ActivityFields::change('path','text','/media/'.$name,null)]);if(!unlink($path))throw new \RuntimeException('The image could not be deleted.');});
+        return $this->private(new JsonResponse(null,204));
     }
 
     private function directory(): string { return $this->projectDir.'/public/media'; }

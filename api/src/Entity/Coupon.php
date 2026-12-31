@@ -3,6 +3,7 @@
 namespace App\Entity;
 
 use App\Entity\Trait\HasUuid;
+use App\Entity\Trait\ReplacesTranslations;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -13,6 +14,7 @@ use Doctrine\ORM\Mapping as ORM;
 class Coupon
 {
     use HasUuid;
+    use ReplacesTranslations;
 
     #[ORM\Column(length: 80)]
     private string $code;
@@ -62,14 +64,6 @@ class Coupon
     public function getUsageCount(): int { return $this->usageCount; }
     public function isActive(): bool { return $this->active; }
     public function setActive(bool $active): self { $this->active = $active; return $this; }
-    public function replaceTranslations(array $translations): self
-    {
-        foreach ($this->translations->toArray() as $translation) {
-            $this->translations->removeElement($translation);
-        }
-        foreach ($translations as $translation) $this->addTranslation($translation);
-        return $this;
-    }
     /** @return Collection<int, CouponTranslation> */
     public function getTranslations(): Collection { return $this->translations; }
     public function addTranslation(CouponTranslation $translation): self { if (!$this->translations->contains($translation)) { $this->translations->add($translation); $translation->setCoupon($this); } return $this; }

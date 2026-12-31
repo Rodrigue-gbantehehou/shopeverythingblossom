@@ -22,6 +22,8 @@ class CouponTranslation
     private ?string $description = null;
     public function __construct(string $locale, string $label) { $this->initializeUuid(); $this->locale = $locale; $this->label = $label; }
     public function setCoupon(Coupon $coupon): self { $this->coupon = $coupon; return $this; }
+    public function copyFrom(self $other): void { [$this->label, $this->description] = [$other->label, $other->description]; }
+    public function getCoupon(): Coupon { return $this->coupon; }
     public function getLocale(): string { return $this->locale; }
     public function getLabel(): string { return $this->label; }
     public function getDescription(): ?string { return $this->description; }

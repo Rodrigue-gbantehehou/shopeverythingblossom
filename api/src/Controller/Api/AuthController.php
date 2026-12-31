@@ -109,7 +109,7 @@ final class AuthController
         }
 
         $response = $responses->success([
-            'accessToken' => $accessTokens->create($session['user']),
+            'accessToken' => $accessTokens->createFromPayload($session['user'], ['sid' => $session['sessionId']]),
             'tokenType' => 'Bearer',
             'expiresIn' => $this->accessTokenTtl,
             'csrfToken' => $session['csrfToken'],

@@ -39,6 +39,7 @@ class CampaignBannerTranslation
     }
 
     public function getId(): string { return $this->id; }
+    public function copyFrom(self $other): void { [$this->heading, $this->body, $this->callToActionLabel, $this->callToActionReference] = [$other->heading, $other->body, $other->callToActionLabel, $other->callToActionReference]; }
     public function getLocale(): string { return $this->locale; }
     public function getHeading(): string { return $this->heading; }
     public function setHeading(string $heading): self { $this->heading = $heading; return $this; }

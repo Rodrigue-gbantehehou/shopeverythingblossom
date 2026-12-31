@@ -3,6 +3,7 @@
 namespace App\Entity;
 
 use App\Entity\Trait\HasUuid;
+use App\Entity\Trait\ReplacesTranslations;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -13,6 +14,7 @@ use Doctrine\ORM\Mapping as ORM;
 class CmsPage
 {
     use HasUuid;
+    use ReplacesTranslations;
 
     #[ORM\Column(name: 'page_key', length: 100)]
     private string $key;

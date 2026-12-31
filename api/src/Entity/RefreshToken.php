@@ -35,6 +35,19 @@ class RefreshToken
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
+    /** Sign-in that opened this session; unknown for the sessions opened before the activity log. */
+    #[ORM\Column(name: 'started_at', nullable: true)]
+    private ?\DateTimeImmutable $startedAt = null;
+
+    #[ORM\Column(length: 45, nullable: true)]
+    private ?string $ip = null;
+
+    #[ORM\Column(length: 190, nullable: true)]
+    private ?string $device = null;
+
+    #[ORM\Column(name: 'device_model', length: 80, nullable: true)]
+    private ?string $deviceModel = null;
+
     public function __construct(User $user, string $tokenHash, string $familyId, \DateTimeImmutable $expiresAt)
     {
         $this->initializeUuid();
@@ -45,6 +58,9 @@ class RefreshToken
         $this->createdAt = new \DateTimeImmutable();
     }
 
+    public function openedFrom(?\DateTimeImmutable $startedAt, ?string $ip, ?string $device, ?string $deviceModel): self { $this->startedAt = $startedAt; $this->ip = $ip; $this->device = $device; $this->deviceModel = $deviceModel; return $this; }
+    public function getStartedAt(): ?\DateTimeImmutable { return $this->startedAt; }
+    public function getDeviceModel(): ?string { return $this->deviceModel; }
     public function getUser(): User { return $this->user; }
     public function getTokenHash(): string { return $this->tokenHash; }
     public function getFamilyId(): string { return $this->familyId; }

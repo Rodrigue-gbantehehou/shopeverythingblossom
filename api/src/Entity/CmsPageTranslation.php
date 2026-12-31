@@ -43,6 +43,7 @@ class CmsPageTranslation
     }
 
     public function getId(): string { return $this->id; }
+    public function copyFrom(self $other): void { [$this->title, $this->slug, $this->body, $this->seoTitle, $this->seoDescription] = [$other->title, $other->slug, $other->body, $other->seoTitle, $other->seoDescription]; }
     public function getLocale(): string { return $this->locale; }
     public function getTitle(): string { return $this->title; }
     public function setTitle(string $title): self { $this->title = $title; return $this; }

@@ -1,6 +1,6 @@
 # Mise en ligne de FeexPay
 
-Procédure préparée le 2026-12-31 pour le serveur O2switch. Elle suppose que le dépôt est cloné sur le serveur ; sinon, transférer les mêmes dossiers comme indiqué dans [`deploiement-production-o2switch.md`](deploiement-production-o2switch.md). Remplacer `<PROJET>`, `<BRANCHE>`, `<BASE>` et `<UTILISATEUR>` par les valeurs du serveur. Ne jamais coller une clé dans une commande ou un message.
+Procédure préparée le 2026-12-31 pour le serveur O2switch. Elle suppose que le dépôt est cloné sur le serveur ; sinon, transférer les mêmes dossiers comme indiqué dans [`deploiement-production-o2switch.md`](deploiement-production-o2switch.md). Remplacer `<PROJET>`, `<BASE>` et `<UTILISATEUR>` par les valeurs du serveur. Ne jamais coller une clé dans une commande ou un message.
 
 ## 1. Sauvegarder
 
@@ -19,7 +19,7 @@ Vérifier que `~/avant-feexpay.sql` n'est pas vide. Si `git status` montre des f
 
 ```bash
 git fetch origin
-git checkout <BRANCHE>
+git checkout main
 git pull --ff-only
 cd api
 composer install --no-dev --prefer-dist --no-interaction --classmap-authoritative

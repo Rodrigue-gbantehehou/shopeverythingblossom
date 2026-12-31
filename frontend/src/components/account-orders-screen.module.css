@@ -25,6 +25,11 @@
 .total { border-top: 1px solid rgb(78 5 25 / 16%); padding-top: .7rem; color: var(--cacao); font-weight: 700; }
 .shipmentSection { padding: 1rem 1.3rem 1.3rem; background: rgb(130 3 43 / 9%); border-top: 1px solid rgb(78 5 25 / 12%); }
 .shipmentSection h3 { margin: 0 0 .7rem; color: var(--cacao); font-family: var(--font-editorial), Georgia, serif; font-size: 1.08rem; font-weight: 500; }
+.retry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem 1.4rem; margin: 0; padding: 1rem 1.3rem; border-top: 1px solid rgb(78 5 25 / 12%); background: var(--ivory-cream); color: var(--bs-body-color); font-size: .79rem; line-height: 1.6; }
+.retry p { flex: 1 1 16rem; margin: 0; }
+.retryButton { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .65rem 1.2rem; background: var(--cacao); color: var(--ivory-cream); font-size: .8rem; font-weight: 650; text-decoration: none; }
+.retryButton:hover { background: var(--rose-strong); color: var(--ivory-cream); }
+.retryButton:focus-visible { outline: 2px solid var(--cacao); outline-offset: 3px; }
 .shipments { display: grid; gap: .65rem; }
 .shipment { display: flex; flex-wrap: wrap; gap: .45rem 1.4rem; }
 .shipment p { display: grid; gap: .15rem; margin: 0; font-size: .72rem; }
@@ -32,4 +37,4 @@
 .shipment p strong { color: var(--cacao); font-weight: 600; overflow-wrap: anywhere; }
 .message { max-width: 45rem; border: 1px solid rgb(78 5 25 / 14%); padding: 1.2rem; background: var(--ivory-cream); }
 .message h1 { margin: 0 0 .6rem; color: var(--cacao); font-family: var(--font-editorial), Georgia, serif; font-size: 1.8rem; font-weight: 400; }
-@media (max-width: 600px) { .page { padding-inline: 1rem; } .orderHeader { flex-direction: column; } .orderMeta { justify-items: start; text-align: left; } .items, .shipmentSection { padding-inline: 1rem; } .amounts { margin-inline: 1rem; } .shipment { display: grid; } }
+@media (max-width: 600px) { .retry { padding-inline: 1rem; } .retryButton { width: 100%; } .page { padding-inline: 1rem; } .orderHeader { flex-direction: column; } .orderMeta { justify-items: start; text-align: left; } .items, .shipmentSection { padding-inline: 1rem; } .amounts { margin-inline: 1rem; } .shipment { display: grid; } }

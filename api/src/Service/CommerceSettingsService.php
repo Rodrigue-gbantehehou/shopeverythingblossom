@@ -142,6 +142,16 @@ final class CommerceSettingsService
         return $countries;
     }
 
+    /** @param array<string,mixed>|null $cart @return array<string,mixed> */
+    public function checkoutQuote(?array $cart, string $locale): array
+    {
+        $items=$cart['items']??[];$valid=$items!==[]&&array_filter($items,static fn(array $i):bool=>!$i['available'])===[];$blockers=[];
+        if($cart===null)$blockers[]='cart_not_found';elseif($items===[])$blockers[]='cart_empty';if($items!==[]&&!$valid)$blockers[]='cart_item_unavailable';
+        $blockers=array_merge($blockers,$this->checkoutBlockers());$methods=$this->publicPaymentOptions();if($methods!==[]&&count(array_filter($methods,static fn(array $m):bool=>in_array('XOF',$m['currencies'],true)))===0)$blockers[]='payment_currency_unsupported';
+        $total=$cart['totalsByCurrency'][0]['totalMinor']??null;
+        return ['available'=>$blockers===[],'itemsValid'=>$valid,'shipping'=>$this->shippingQuote(),'paymentMethods'=>array_map(static fn(array $m):array=>['code'=>$m['code'],'publicKey'=>$m['publicKey'],'sandbox'=>$m['sandbox'],'currencies'=>$m['currencies'],'channels'=>$m['channels']],$methods),'payCountries'=>$this->payCountries($total,$locale),'payableTotals'=>$cart===null?null:[['currency'=>'XOF','amountMinor'=>$total]],'blockers'=>array_values(array_unique($blockers))];
+    }
+
     /** @return list<string> */
     private static function codes(string $list): array
     {

@@ -74,6 +74,8 @@ class OrderItem
     public function getVariantLabel(): ?string { return $this->variantLabel; }
     public function getSku(): ?string { return $this->sku; }
     public function getUnitPriceMinor(): int { return $this->unitPriceMinor; }
+    /** Only for an order that is not paid yet. */
+    public function setUnitPriceMinor(int $amount): self { $this->unitPriceMinor = $amount; $this->lineTotalMinor = $amount * $this->quantity; return $this; }
     public function getQuantity(): int { return $this->quantity; }
     public function getLineTotalMinor(): int { return $this->lineTotalMinor; }
     public function getCurrency(): string { return $this->currency; }

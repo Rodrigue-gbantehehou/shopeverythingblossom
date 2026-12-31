@@ -151,9 +151,11 @@ final class CheckoutController
 
     private function paymentState(Payment $payment, ApiResponseFactory $responses): JsonResponse
     {
-        $pending = $payment->getStatus() === 'pending';
+        // Another attempt of this order may have been confirmed meanwhile: nothing is left to approve.
+        $status = $payment->getStatus() !== 'paid' && in_array($payment->getOrder()->getStatus(), ['processing', 'paid_stock_review'], true) ? 'paid' : $payment->getStatus();
+        $pending = $status === 'pending';
         $bank = $payment->getBankDetails();
-        $response = $responses->success(['orderNumber' => $payment->getOrder()->getOrderNumber(), 'orderStatus' => $payment->getOrder()->getStatus(), 'paymentStatus' => $payment->getStatus(), 'failureCode' => $payment->getFailureCode(), 'flow' => \App\Payment\FeexPayCatalog::network($payment->getChannel())['flow'] ?? null, 'redirectUrl' => $pending ? $payment->getRedirectUrl() : null, 'bankTransfer' => $pending && isset($bank['accountNumber']) ? [
+        $response = $responses->success(['orderNumber' => $payment->getOrder()->getOrderNumber(), 'orderStatus' => $payment->getOrder()->getStatus(), 'paymentStatus' => $status, 'failureCode' => $payment->getFailureCode(), 'flow' => \App\Payment\FeexPayCatalog::network($payment->getChannel())['flow'] ?? null, 'redirectUrl' => $pending ? $payment->getRedirectUrl() : null, 'bankTransfer' => $pending && isset($bank['accountNumber']) ? [
             'bankName' => $bank['bankName'], 'accountNumber' => $bank['accountNumber'], 'accountName' => $bank['accountName'],
             'amountMinor' => $payment->getChargedMinor(), 'currency' => $payment->getCurrency(), 'deadline' => $bank['deadline'],
         ] : null]);

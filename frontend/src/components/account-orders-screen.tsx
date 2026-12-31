@@ -11,6 +11,7 @@ type OrderItem = { productName: string; quantity: number; unitPriceMinor: number
 type Shipment = { id: string; methodCode: string; carrier: string | null; trackingNumber: string | null; status: string; shippedAt: string | null; deliveredAt: string | null };
 type AccountOrder = {
   id: string; orderNumber: string; status: string; currency: string;
+  payment: { state: "verifying" | "failed"; canRetry: boolean; retryUntil: string } | null;
   amounts: { subtotalMinor: number; discountMinor: number; shippingMinor: number; totalMinor: number };
   createdAt: string; items: OrderItem[]; shipments: Shipment[];
 };
@@ -19,6 +20,14 @@ function money(amountMinor: number, currency: string, locale: Locale) {
   const formatter = new Intl.NumberFormat(locale, { style: "currency", currency });
   const fractionDigits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
   return formatter.format(amountMinor / (10 ** fractionDigits));
+}
+
+function orderStatus(order: AccountOrder, messages: ReturnType<typeof getMessages>) {
+  if (order.payment) return order.payment.state === "verifying" ? messages.statusPaymentVerifying : messages.statusUnpaid;
+  if (order.status === "processing" || order.status === "paid_stock_review") return messages.statusPaid;
+  if (order.status === "paid_refund_due") return messages.statusPaidTwice;
+  if (order.status === "cancelled") return messages.statusCancelled;
+  return localizedStatus(order.status, messages);
 }
 
 function localizedStatus(status: string, messages: ReturnType<typeof getMessages>) {
@@ -45,13 +54,14 @@ export function AccountOrdersScreen({ locale, orderId, embedded = false }: { loc
   const [order, setOrder] = useState<AccountOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [refreshes, setRefreshes] = useState(0);
   const Title = embedded ? "h2" : "h1";
 
   useEffect(() => {
     if (isRestoring) return;
     if (!isAuthenticated) { setLoading(false); return; }
     let active = true;
-    setLoading(true);
+    if (refreshes === 0) setLoading(true);
     setFailed(false);
     const path = orderId ? `/api/v1/account/orders/${encodeURIComponent(orderId)}` : "/api/v1/account/orders?page=1&size=50";
     void request<AccountOrder | AccountOrder[]>(path, {}, { requiresAuth: true })
@@ -60,10 +70,18 @@ export function AccountOrdersScreen({ locale, orderId, embedded = false }: { loc
         if (Array.isArray(data)) setOrders(data);
         else setOrder(data);
       })
-      .catch(() => { if (active) setFailed(true); })
+      .catch(() => { if (active && refreshes === 0) setFailed(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [isAuthenticated, isRestoring, orderId, request]);
+  }, [isAuthenticated, isRestoring, orderId, refreshes, request]);
+
+  // A payment being checked can end at any time: the list follows it without a reload.
+  const verifying = (orderId ? [order] : orders).some((item) => item?.payment?.state === "verifying");
+  useEffect(() => {
+    if (!verifying) return;
+    const timer = setInterval(() => setRefreshes((count) => count + 1), 10000);
+    return () => clearInterval(timer);
+  }, [verifying]);
 
   const content = <>
     {!embedded && <p className="eyebrow">{messages.account}</p>}
@@ -86,7 +104,7 @@ function OrderCard({ order, locale, messages, href }: { order: AccountOrder; loc
   const content = <>
     <header className={styles.orderHeader}>
       <div><p className={styles.label}>{messages.orderNumberLabel}</p><h2>{order.orderNumber}</h2></div>
-      <div className={styles.orderMeta}><span className={styles.pill}>{localizedStatus(order.status, messages)}</span><p>{messages.orderPlacedLabel} {new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(order.createdAt))}</p></div>
+      <div className={styles.orderMeta}><span className={styles.pill}>{orderStatus(order, messages)}</span><p>{messages.orderPlacedLabel} {new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(order.createdAt))}</p></div>
     </header>
     <section className={styles.items} aria-label={messages.orderItemsLabel}>
       {order.items.map((item, index) => <div className={styles.item} key={`${item.productName}-${index}`}><div><strong>{item.productName}</strong><span>{item.quantity} × {money(item.unitPriceMinor, item.currency, locale)}</span></div><strong>{money(item.lineTotalMinor, item.currency, locale)}</strong></div>)}
@@ -97,7 +115,13 @@ function OrderCard({ order, locale, messages, href }: { order: AccountOrder; loc
       <div><dt>{messages.orderShippingLabel}</dt><dd>{order.amounts.shippingMinor > 0 ? money(order.amounts.shippingMinor, order.currency, locale) : messages.checkoutShippingManualNote}</dd></div>
       <div className={styles.total}><dt>{messages.orderTotalLabel}</dt><dd>{money(order.amounts.totalMinor, order.currency, locale)}</dd></div>
     </dl>
-    <section className={styles.shipmentSection}><h3>{messages.orderShipmentsLabel}</h3><ShipmentUpdates shipments={order.shipments} locale={locale} messages={messages} /></section>
+    {!order.payment && <section className={styles.shipmentSection}><h3>{messages.orderShipmentsLabel}</h3><ShipmentUpdates shipments={order.shipments} locale={locale} messages={messages} /></section>}
   </>;
-  return <article className={styles.orderCard}>{href ? <Link className={styles.orderLink} href={href} aria-label={`${messages.orderDetailsLabel} ${order.orderNumber}`}>{content}</Link> : content}</article>;
+  return <article className={styles.orderCard}>{href ? <Link className={styles.orderLink} href={href} aria-label={`${messages.orderDetailsLabel} ${order.orderNumber}`}>{content}</Link> : content}
+    {order.payment?.state === "verifying" && <p className={styles.retry} role="status">{messages.retryVerifyingNote}</p>}
+    {order.payment?.canRetry && <div className={styles.retry}>
+      <p>{messages.retryUntilNote.replace("{date}", new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "short" }).format(new Date(order.payment.retryUntil)))}</p>
+      <Link className={styles.retryButton} href={`/${locale}/checkout?order=${encodeURIComponent(order.id)}`} aria-label={`${messages.retryPaymentAction} ${order.orderNumber}`}>{messages.retryPaymentAction}</Link>
+    </div>}
+  </article>;
 }

@@ -369,6 +369,17 @@ export const messages = {
     accountEmail: "Email address", accountEmailVerified: "Email verification", accountCreated: "Account created", accountVerified: "Verified", accountUnverified: "Not verified", profileEmailChangeTitle: "Change your email address", profileEmailChangeDescription: "We will keep your current address until you verify the new one.", profileCurrentPassword: "Confirm with your current password", profileEmailChangeSent: "A verification link was requested for {email}. Your current address remains active until you confirm it.", profileEmailChangePending: "Pending verification: {email}", profileEmailUnchanged: "This is already your current email address.", profileEmailAlreadyUsed: "This email address is already in use.", profilePasswordInvalid: "The current password is incorrect.", changePasswordTitle: "Change your password", currentPassword: "Current password", newPassword: "New password", confirmNewPassword: "Confirm new password", passwordUpdated: "Your password has been changed. Other active sessions have been signed out.", passwordChangeFailed: "We could not change your password. Check the current password and try again.",
     ordersPageTitle: "Your orders",
     ordersPageDescription: "Review your previous orders and shipment updates.",
+    statusUnpaid: "Payment not completed", statusPaymentVerifying: "Payment being checked", statusPaid: "Paid, being prepared", statusPaidTwice: "Paid twice", statusCancelled: "Cancelled",
+    retryPaymentAction: "Retry payment", retryPaymentDone: "Payment confirmed",
+    retryUntilNote: "You can pay this order until {date}. After that, it leaves your order history.",
+    retryVerifyingNote: "We are checking your payment. This page shows the result as soon as it is final.",
+    retryOrderLine: "Order {number}",
+    retryNotPayable: "This order can no longer be paid. You can order again from the shop.",
+    retryTotalChanged: "The total has changed",
+    retryTotalChangedNote: "It was {old}. It is now {new}, because a price or an offer has changed since your order.",
+    retryTotalAccept: "I accept the new total",
+    retryTotalChangedAgain: "The total has just changed. Check the new amount and accept it before paying.",
+    orderEventAnswer: "FeexPay's answer: {answer}", orderEventRetried: "New payment attempt by the customer", orderEventRetriedTotal: "The customer accepted the new total: {new} instead of {old}.", orderEventSecondPayment: "Second payment received", orderSecondPaymentNotice: "The customer paid this order twice. Ship it once and refund payment {reference}.", orderEventOldPrice: "The customer paid with an earlier attempt, at the price of that time. Check the amount and the stock.",
     statusPending: "Pending",
     statusShipped: "Shipped",
     statusDelivered: "Delivered",
@@ -776,6 +787,17 @@ export const messages = {
     accountEmail: "Adresse e-mail", accountEmailVerified: "Vérification de l’e-mail", accountCreated: "Compte créé le", accountVerified: "Vérifiée", accountUnverified: "Non vérifiée", profileEmailChangeTitle: "Modifier l’adresse e-mail", profileEmailChangeDescription: "L’adresse actuelle reste active jusqu’à la confirmation de la nouvelle.", profileCurrentPassword: "Confirmez avec votre mot de passe actuel", profileEmailChangeSent: "Un lien de vérification a été demandé pour {email}. Votre adresse actuelle reste active jusqu’à confirmation.", profileEmailChangePending: "En attente de vérification : {email}", profileEmailUnchanged: "Cette adresse est déjà celle de votre compte.", profileEmailAlreadyUsed: "Cette adresse e-mail est déjà utilisée.", profilePasswordInvalid: "Le mot de passe actuel est incorrect.", changePasswordTitle: "Modifier le mot de passe", currentPassword: "Mot de passe actuel", newPassword: "Nouveau mot de passe", confirmNewPassword: "Confirmer le nouveau mot de passe", passwordUpdated: "Votre mot de passe a été modifié. Les autres sessions ont été déconnectées.", passwordChangeFailed: "Impossible de modifier le mot de passe. Vérifiez le mot de passe actuel et réessayez.",
     ordersPageTitle: "Vos commandes",
     ordersPageDescription: "Consultez vos commandes précédentes et les mises à jour d’expédition.",
+    statusUnpaid: "Paiement non abouti", statusPaymentVerifying: "Paiement en cours de vérification", statusPaid: "Payée, en préparation", statusPaidTwice: "Payée en double", statusCancelled: "Annulée",
+    retryPaymentAction: "Réessayer le paiement", retryPaymentDone: "Paiement confirmé",
+    retryUntilNote: "Vous pouvez payer cette commande jusqu’au {date}. Ensuite, elle quittera votre historique.",
+    retryVerifyingNote: "Nous vérifions votre paiement. Cette page affichera le résultat dès qu’il sera définitif.",
+    retryOrderLine: "Commande {number}",
+    retryNotPayable: "Cette commande ne peut plus être payée. Vous pouvez commander à nouveau dans la boutique.",
+    retryTotalChanged: "Le total a changé",
+    retryTotalChangedNote: "Il était de {old}. Il est maintenant de {new}, car un prix ou une offre a changé depuis votre commande.",
+    retryTotalAccept: "J’accepte le nouveau total",
+    retryTotalChangedAgain: "Le total vient de changer. Vérifiez le nouveau montant et acceptez-le avant de payer.",
+    orderEventAnswer: "Réponse de FeexPay : {answer}", orderEventRetried: "Nouvel essai de paiement par le client", orderEventRetriedTotal: "Le client a accepté le nouveau total : {new} au lieu de {old}.", orderEventSecondPayment: "Deuxième paiement reçu", orderSecondPaymentNotice: "Le client a payé cette commande deux fois. Expédiez-la une seule fois et remboursez le paiement {reference}.", orderEventOldPrice: "Le client a payé avec un essai précédent, au prix de ce moment-là. Vérifiez le montant et le stock.",
     statusPending: "En attente",
     statusShipped: "Expédiée",
     statusDelivered: "Livrée",
@@ -818,6 +840,11 @@ export const messages = {
     filtersTitle: "Filtrer les produits", searchProducts: "Rechercher des produits", searchProductsPlaceholder: "Nom du produit ou de la marque", filterCategory: "Catégorie", filterBrand: "Marque", filterAvailability: "Disponibilité", filterAll: "Tout", filterAvailableOnly: "Disponibles uniquement", filterUnavailableOnly: "Indisponibles uniquement", clearFilters: "Effacer les filtres", filterNoResults: "Aucun produit ne correspond à ces filtres.", showFilters: "Filtres", closeFilters: "Fermer les filtres", filterResultCount: "résultats", applyFilters: "Afficher {count} résultats", applyFiltersSingle: "Afficher 1 résultat",
   },
 } as const;
+
+// The type check fails here when a text exists in only one of the two languages.
+type TextShape<T> = { [Key in keyof T]: T[Key] extends string ? string : TextShape<T[Key]> };
+type SameTexts<A, B> = [A, B] extends [B, A] ? true : never;
+true satisfies SameTexts<TextShape<typeof messages.en>, TextShape<typeof messages.fr>>;
 
 export function isLocale(value: string): value is Locale {
   return locales.some((locale) => locale === value);

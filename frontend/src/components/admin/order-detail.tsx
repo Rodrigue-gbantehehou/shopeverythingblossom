@@ -19,8 +19,17 @@ function historyLabel(entry: HistoryEntry, locale: Locale, m: Copy): { label: st
   if (note.startsWith("The customer reported")) return { label: m.orderEventReportedCancelled, note: null };
   if (note.startsWith("Awaiting verified payment") || note.startsWith("En attente de la vérification")) return { label: m.orderEventCreated, note: null };
   if (note.startsWith("Replaced by a new attempt")) return { label: m.orderEventReplaced, note: null };
-  if (note.startsWith("Payment request was not accepted")) return { label: m.orderEventRefused, note: null };
-  if (note.startsWith("FeexPay answered that this network")) return { label: m.orderEventNetworkClosed, note: m.orderEventNetworkClosedNote };
+  // FeexPay's own words follow the first sentence.
+  const reason = /\. (HTTP \d+.*)$/.exec(note)?.[1];
+  const answer = reason ? m.orderEventAnswer.replace("{answer}", reason) : null;
+  if (note.startsWith("Payment request was not accepted")) return { label: m.orderEventRefused, note: answer };
+  if (note.startsWith("FeexPay answered that this network")) return { label: m.orderEventNetworkClosed, note: [m.orderEventNetworkClosedNote, answer].filter(Boolean).join(" ") };
+  if (note.startsWith("The customer tried to pay this order again")) {
+    const change = /: (\d+) F CFA instead of (\d+) F CFA/.exec(note);
+    return { label: m.orderEventRetried, note: change ? m.orderEventRetriedTotal.replace("{new}", formatPrice(Number(change[1]), "XOF", locale)).replace("{old}", formatPrice(Number(change[2]), "XOF", locale)) : null };
+  }
+  if (note.startsWith("Second payment received for this order")) return { label: m.orderEventSecondPayment, note: m.orderSecondPaymentNotice.replace("{reference}", /\((.+?)\)/.exec(note)?.[1] ?? "") };
+  if (note.includes("This earlier attempt was paid at its own price")) return { label, note: m.orderEventOldPrice };
   const mismatch = /^FeexPay reports a payment of (.+?) instead of (.+?)\. /.exec(note);
   if (mismatch) return { label: m.orderEventMismatch, note: m.orderEventMismatchNote.replace("{received}", mismatch[1]).replace("{expected}", mismatch[2]) };
   const duplicate = /already paid with order (\S+?)\. /.exec(note);
@@ -63,6 +72,7 @@ export function OrderDetailPage({ id, locale, m, backHref, canManage, onUpdated 
       </AdminDetailCard>
       <AdminDetailCard title={m.orderHistoryTitle}><ol className="admin-detail-history">{history.map((entry, index) => { const { label, note } = historyLabel(entry, locale, m); return <li key={`${entry.createdAt}-${index}`}>{label}{note && <p>{note}</p>}<time dateTime={entry.createdAt}>{date(entry.createdAt)}</time></li>; })}</ol></AdminDetailCard>
     </>}>
+    {payments.filter((payment) => payment.status === "paid" && payment.failureCode === "refund_due").map((payment) => <p role="note" className="form-status" key={payment.id}>{m.orderSecondPaymentNotice.replace("{reference}", payment.reference ?? "")}</p>)}
     {order.status === "paid_refund_due" && <p role="note" className="form-status">{m.orderRefundNotice}</p>}
     <AdminDetailCard title={m.orderItems}>
       {order.items?.length ? <ul className="admin-detail-lines">{order.items.map((item, index) => <li key={`${item.productId ?? "line"}-${index}`}><span>{item.productName}<small>{m.quantity}: {item.quantity} · {m.orderUnitPrice}: {money(item.unitPriceMinor, item.currency)}</small></span><b>{money(item.lineTotalMinor, item.currency)}</b></li>)}</ul> : <p>{m.noOrderItems}</p>}

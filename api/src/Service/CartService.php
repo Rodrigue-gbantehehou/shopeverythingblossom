@@ -3,6 +3,7 @@
 namespace App\Service;
 
 use App\Entity\CartItem;
+use App\Entity\CustomerOrder;
 use App\Entity\Product;
 use App\Entity\ShoppingCart;
 use App\Entity\User;
@@ -162,17 +163,37 @@ final class CartService
         $this->entityManager->wrapInTransaction(function () use ($cart): void { $this->entityManager->lock($cart, LockMode::PESSIMISTIC_WRITE); $this->assertEditable($cart); $cart->setCoupon(null)->setExpiresAt($this->expirationFromNow()); });
     }
 
-    /** @return array<string,mixed> */
-    public function serializeForApi(ShoppingCart $cart, string $locale): array
+    /**
+     * Prices the articles of an order again, at today's prices and promotions. The coupon is the one of its cart, if it still holds it.
+     *
+     * @return array<string,mixed>|null null when an article no longer exists
+     */
+    public function repriceOrder(CustomerOrder $order, ?ShoppingCart $origin, string $locale): ?array
     {
-        $rows = $this->cartItems->findForCart($cart);
+        // Never saved: it only carries the articles to the price calculation.
+        $cart = (new ShoppingCart($this->expirationFromNow()))->setCoupon($origin?->getCoupon());
+        $rows = $held = [];
+        foreach ($order->getItems() as $item) {
+            $product = $item->getProductId() === null ? null : $this->entityManager->find(Product::class, $item->getProductId());
+            if (!$product instanceof Product) return null;
+            $rows[] = new CartItem($product, $item->getQuantity());
+            $held[$product->getId()] = $item->getReservedQuantity();
+        }
+
+        return $this->serializeForApi($cart, $locale, $rows, $held);
+    }
+
+    /** @param list<CartItem>|null $rows @param array<string,int>|null $held @return array<string,mixed> */
+    public function serializeForApi(ShoppingCart $cart, string $locale, ?array $rows = null, ?array $held = null): array
+    {
+        $rows ??= $this->cartItems->findForCart($cart);
         $products = array_map(static fn (CartItem $i): string => $i->getProduct()->getId(), $rows);
         $translations = $this->productTranslations->findForProducts($products, [$locale, 'en']);
         $imagesByProduct = []; $imageIds = [];
         foreach ($this->productImages->findForProducts($products) as $image) { $pid = (string) $image->getProduct()->getId(); $imagesByProduct[$pid][] = $image; $imageIds[] = (string) $image->getId(); }
         $imageTranslations = $this->productImageTranslations->findForImages($imageIds, [$locale, 'en']);
         // After a cancelled request, the stock is still held for this same customer.
-        $held = $this->reservations->heldByAbandonedAttempt($cart);
+        $held ??= $this->reservations->heldByAbandonedAttempt($cart);
         $subtotal = 0; $eligibleSubtotal = 0; $promoSavings = 0; $items = [];
         foreach ($rows as $item) {
             $product = $item->getProduct(); $pid = $product->getId(); $regular = $product->getPriceMinor(); $effective = $product->getPromotionPriceMinor() ?? $regular;

@@ -14,6 +14,7 @@ import { PaymentMethodSelect } from "./payment-method-select";
 import styles from "./checkout-screen.module.css";
 
 type CheckoutQuote = {
+  order?: { id: string; orderNumber: string; totalMinor: number; currency: string; retryUntil: string };
   cart: Cart | null;
   checkout: {
     available: boolean;
@@ -41,7 +42,7 @@ type Address = {
 type AddressDraft = Omit<Address, "id" | "defaultShipping">;
 type Profile = { email: string };
 type PaymentIntent = { orderId: string; paymentId: string; statusToken: string; provider: string; mode: string; redirectUrl?: string | null };
-type ActivePayment = { orderId: string; paymentId: string; statusToken: string; startedAt?: number };
+type ActivePayment = { orderId: string; paymentId: string; statusToken: string; startedAt?: number; retryOrderId?: string | null };
 type PaymentState = { orderNumber: string; orderStatus: string; paymentStatus: string; failureCode?: string | null; flow?: PaymentFlow | null; redirectUrl?: string | null; bankTransfer?: BankTransfer | null };
 
 const ACTIVE_PAYMENT_KEY = "blossom-payment-active";
@@ -81,6 +82,10 @@ function intentErrorMessage(reason: unknown, m: ReturnType<typeof getMessages>, 
     rate_limit_exceeded: m.checkoutTooManyAttempts,
     insufficient_stock: m.checkoutBlockerStock,
     cart_item_unavailable: m.checkoutBlockerStock,
+    order_total_changed: m.retryTotalChangedAgain,
+    order_not_found: m.retryNotPayable,
+    order_not_payable: m.retryNotPayable,
+    previous_payment_unreadable: m.checkoutRetryUnreadable,
   } as Record<string, string>)[code ?? ""] ?? m.checkoutPaymentLaunchFailed;
 }
 
@@ -89,8 +94,12 @@ const emptyAddress: AddressDraft = {
   addressLine1: "", addressLine2: "", postalCode: "",
 };
 
-export function CheckoutScreen({ locale }: { locale: Locale }) {
+/** Pays the cart, or an unpaid order again when it is opened from the order history. */
+export function CheckoutScreen({ locale, retryOrderId = null }: { locale: Locale; retryOrderId?: string | null }) {
   const m = getMessages(locale);
+  const [retryId, setRetryId] = useState(retryOrderId);
+  const [retryProblem, setRetryProblem] = useState("");
+  const [retryPaid, setRetryPaid] = useState(false);
   const { request, isAuthenticated, isRestoring } = useSession();
   const { cart, isLoading, hasError, refresh } = useCart();
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
@@ -128,13 +137,25 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
   const loadQuote = useCallback(async () => {
     setQuoteLoading(true);
     setQuoteError(false);
+    setRetryProblem("");
+    if (retryId) {
+      try {
+        setQuote(await request<CheckoutQuote>(`/api/v1/account/orders/${encodeURIComponent(retryId)}/payment?lang=${encodeURIComponent(locale)}`, {}, { requiresAuth: true }));
+      } catch (reason) {
+        setQuote(null);
+        const code = reason instanceof ApiRequestError ? reason.code : undefined;
+        if (code === "previous_payment_confirmed") { setRetryPaid(true); setPaymentNotice(m.checkoutPreviousConfirmed); }
+        else setRetryProblem(reason instanceof ApiRequestError && reason.status === 401 ? m.accountLoginRequired : ({ order_not_found: m.retryNotPayable, order_not_payable: m.retryNotPayable, checkout_payment_pending: m.checkoutAlreadyPending, previous_payment_unreadable: m.checkoutRetryUnreadable } as Record<string, string>)[code ?? ""] ?? m.checkoutQuoteError);
+      } finally { setQuoteLoading(false); }
+      return;
+    }
     try {
       setQuote(await request<CheckoutQuote>(`/api/v1/cart/checkout-quote?lang=${encodeURIComponent(locale)}`));
     } catch {
       setQuote(null);
       setQuoteError(true);
     } finally { setQuoteLoading(false); }
-  }, [locale, request]);
+  }, [locale, m, request, retryId]);
 
   const refreshAndLoadQuote = useCallback(async () => {
     try { await refresh(); } catch { /* loadQuote will show the current request error */ }
@@ -142,10 +163,10 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
   }, [loadQuote, refresh]);
 
   const currentAddress = addresses.find((item) => item.id === selectedAddress);
-  const manualAddress = !isAuthenticated || useNewAddress || addresses.length === 0;
+  const manualAddress = !retryId && (!isAuthenticated || useNewAddress || addresses.length === 0);
   const payCountries = useMemo(() => quote?.checkout.payCountries ?? [], [quote]);
   // The delivery country is only a first guess: someone in Nigeria can pay for a delivery in Benin.
-  const deliveryCountry = manualAddress ? address.countryCode : currentAddress?.countryCode;
+  const deliveryCountry = retryId ? undefined : manualAddress ? address.countryCode : currentAddress?.countryCode;
   const payCountry = payCountries.find((item) => item.code === chosenPayCountry) ?? payCountries.find((item) => item.code === deliveryCountry) ?? payCountries[0] ?? null;
   const feexPay = quote?.checkout.paymentMethods?.find((method) => method.code === "feexpay");
   const methods = useMemo(() => [
@@ -157,7 +178,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
   const phoneInvalid = m.checkoutPayerPhoneInvalid.replace("{country}", payCountry?.name ?? "").replace("{example}", payCountry?.phoneExample ?? "");
 
   // The cart GET establishes the guest cookie used by the quote endpoint.
-  useEffect(() => { if (!isLoading) void loadQuote(); }, [isLoading, loadQuote]);
+  useEffect(() => { if (!isLoading && !isRestoring) void loadQuote(); }, [isLoading, isRestoring, loadQuote]);
 
   useEffect(() => {
     if (methods.length > 0 && !methods.some((method) => method.code === channel)) setChannel(methods[0].code);
@@ -179,6 +200,8 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
     try {
       const access = JSON.parse(sessionStorage.getItem(ACTIVE_PAYMENT_KEY) ?? "null") as ActivePayment | null;
       if (access?.orderId && access.paymentId && access.statusToken) {
+        // Back from the bank: the address no longer tells which order was being paid.
+        if (access.retryOrderId) setRetryId(access.retryOrderId);
         setPaymentVerificationPending(true);
         setActivePayment(access);
       }
@@ -213,7 +236,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
           sessionStorage.removeItem(ACTIVE_PAYMENT_KEY);
           window.history.replaceState({}, document.title, window.location.pathname);
           setActivePayment(null);
-          void refreshAndLoadQuote();
+          if (activePayment.retryOrderId) { setRetryPaid(true); setQuote(null); void refresh().catch(() => undefined); } else void refreshAndLoadQuote();
           return;
         }
         if (status.paymentStatus === "failed" || status.paymentStatus === "expired") {
@@ -221,7 +244,8 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
           setPaymentVerificationDelayed(false);
           setPaymentError(status.paymentStatus === "failed" ? failureMessage(status.failureCode, m) : m.checkoutPaymentExpired);
           sessionStorage.removeItem(ACTIVE_PAYMENT_KEY);
-          window.history.replaceState({}, document.title, window.location.pathname);
+          // The same order must still be on the page after a reload.
+          window.history.replaceState({}, document.title, `${window.location.pathname}${activePayment.retryOrderId ? `?order=${activePayment.retryOrderId}` : ""}`);
           idempotencyKey.current = null;
           setActivePayment(null);
           void refreshAndLoadQuote();
@@ -248,7 +272,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
     checkNow.current = checkStatus;
     void checkStatus();
     return () => { active = false; checkNow.current = null; if (timer) clearTimeout(timer); };
-  }, [activePayment, m, refreshAndLoadQuote, request]);
+  }, [activePayment, m, refresh, refreshAndLoadQuote, request]);
 
   useEffect(() => {
     if (isRestoring || !isAuthenticated) return;
@@ -277,6 +301,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
   const visibleBlockers = blockers.filter((code) => code !== "cart_not_found" && code !== "cart_empty");
   const singleCurrency = quoteCart?.totalsByCurrency.length === 1;
   const hasUnavailableItem = quoteCart?.items.some((item) => !item.available) ?? false;
+  const totalChanged = Boolean(quote?.order && quoteCart && quoteCart.totalsByCurrency[0]?.totalMinor !== quote.order.totalMinor);
   const checkoutReady = quote?.checkout.available === true && Boolean(quoteCart?.items.length) && singleCurrency && !hasUnavailableItem;
 
   function updateAddress(field: keyof AddressDraft, value: string) {
@@ -311,9 +336,10 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
     setPaymentVerificationPending(false);
     setPaymentVerificationDelayed(false);
     if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID();
-    const payload = {
+    const feexPayInput = flow === "bank_page" ? { channel, bankCode } : flow === "card" || flow === "bank_transfer" ? { channel } : { channel, phone: payerPhone, ...(flow === "code" ? { code: paymentCode } : {}) };
+    const payload = retryId ? { feexPay: feexPayInput, expectedTotalMinor: quoteCart?.totalsByCurrency[0]?.totalMinor } : {
       provider: "feexpay",
-      feexPay: flow === "bank_page" ? { channel, bankCode } : flow === "card" || flow === "bank_transfer" ? { channel } : { channel, phone: payerPhone, ...(flow === "code" ? { code: paymentCode } : {}) },
+      feexPay: feexPayInput,
       ...(currentAddress && !useNewAddress ? { addressId: currentAddress.id } : {
         email,
         address: {
@@ -329,12 +355,12 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
       }),
     };
     try {
-      const intent = await request<PaymentIntent>(`/api/v1/checkout/payment-intent?lang=${encodeURIComponent(locale)}`, {
+      const intent = await request<PaymentIntent>(`${retryId ? `/api/v1/account/orders/${encodeURIComponent(retryId)}/payment` : "/api/v1/checkout/payment-intent"}?lang=${encodeURIComponent(locale)}`, {
         method: "POST",
         headers: { "Idempotency-Key": idempotencyKey.current },
         body: JSON.stringify(payload),
-      });
-      const access = { orderId: intent.orderId, paymentId: intent.paymentId, statusToken: intent.statusToken, startedAt: Date.now() };
+      }, { requiresAuth: Boolean(retryId) });
+      const access = { orderId: intent.orderId, paymentId: intent.paymentId, statusToken: intent.statusToken, startedAt: Date.now(), retryOrderId: retryId };
       sessionStorage.setItem(ACTIVE_PAYMENT_KEY, JSON.stringify(access));
       if (intent.redirectUrl && isPaymentPage(intent.redirectUrl)) {
         window.location.assign(intent.redirectUrl);
@@ -349,8 +375,12 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
       if (reason instanceof ApiRequestError && reason.code === "previous_payment_confirmed") {
         idempotencyKey.current = null;
         setPaymentNotice(m.checkoutPreviousConfirmed);
-        void refreshAndLoadQuote();
-      } else setPaymentError(intentErrorMessage(reason, m, phoneInvalid));
+        if (retryId) { setRetryPaid(true); setQuote(null); } else void refreshAndLoadQuote();
+      } else {
+        setPaymentError(intentErrorMessage(reason, m, phoneInvalid));
+        // The price, the stock or the state of the order is no longer the one on screen.
+        if (retryId && reason instanceof ApiRequestError && reason.status === 409) { idempotencyKey.current = null; await loadQuote(); }
+      }
     } finally { setPaymentBusy(false); }
   }
 
@@ -398,19 +428,19 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
       <section className={styles.banner} aria-labelledby="checkout-title">
         <div className={styles.bannerInner}>
           <p className={styles.eyebrow}>{m.checkout}</p>
-          <h1 id="checkout-title">{m.checkoutTitle}</h1>
-          <ol className={styles.steps} aria-label={m.checkoutProgress}>
+          <h1 id="checkout-title">{retryPaid ? m.retryPaymentDone : retryId ? m.retryPaymentAction : m.checkoutTitle}</h1>
+          {retryId ? quote?.order && <p>{m.retryOrderLine.replace("{number}", quote.order.orderNumber)}</p> : <ol className={styles.steps} aria-label={m.checkoutProgress}>
             <li aria-current="step"><span>1</span>{m.checkoutStepDetails}</li>
             <li><span>2</span>{m.checkoutStepDelivery}</li>
             <li><span>3</span>{m.checkoutStepPayment}</li>
-          </ol>
+          </ol>}
         </div>
       </section>
 
       <div className={styles.content}>
         <form ref={checkoutFormRef} className={styles.layout} noValidate onSubmit={handleCheckoutSubmit}>
           <div className={styles.mainColumn}>
-            <section className={styles.section} aria-labelledby="checkout-contact-title">
+            {!retryId && <><section className={styles.section} aria-labelledby="checkout-contact-title">
               <header className={styles.sectionHeading}><span>01</span><div><h2 id="checkout-contact-title">{m.checkoutContact}</h2><p>{m.checkoutContactNote}</p></div></header>
               <label className={styles.field}><span>{m.email}</span><input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} readOnly={isAuthenticated && Boolean(email)} /></label>
               {!isAuthenticated && <p className={styles.fieldHint}>{m.checkoutGuestNote}</p>}
@@ -439,10 +469,10 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
               </div>}
               {currentAddress && !useNewAddress && <p className={styles.selectedAddressNotice}>{m.checkoutSelectedAddressNote}</p>}
               {isAuthenticated && !addressesLoading && addresses.length === 0 && <p className={styles.fieldHint}>{m.checkoutNoSavedAddress}</p>}
-            </section>
+            </section></>}
 
-            <section className={styles.section} aria-labelledby="checkout-payment-title">
-              <header className={styles.sectionHeading}><span>03</span><div><h2 id="checkout-payment-title">{m.checkoutPaymentMethod}</h2><p>{m.checkoutPaymentNote}</p></div></header>
+            {!retryPaid && !retryProblem && <section className={styles.section} aria-labelledby="checkout-payment-title">
+              <header className={styles.sectionHeading}><span>{retryId ? "01" : "03"}</span><div><h2 id="checkout-payment-title">{m.checkoutPaymentMethod}</h2><p>{m.checkoutPaymentNote}</p></div></header>
               {payCountries.length > 1 && payCountry && <div className={styles.payCountry}>
                 <PaymentMethodSelect label={m.checkoutPayCountry} methods={payCountries.map(countryOption)} value={payCountry.code} disabled={Boolean(activePayment)} onChange={(code) => { setChosenPayCountry(code); setPayerPhone(""); setPaymentCode(""); }} />
                 {chosenPayCountry === null && payCountry.code === deliveryCountry && <p className={styles.fieldHint}>{m.checkoutPayCountryHint.replace("{country}", payCountry.name)}</p>}
@@ -470,12 +500,12 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
                   ? blockerLabel(blockers.find((code) => code === "payment_provider_credentials_missing" || code === "payment_currency_unsupported")!)
                   : feexPay ? (cartIsEmpty ? m.checkoutPaymentSecureNote : m.checkoutAmountOutOfRange) : m.checkoutProviderPending}
               </p>}
-            </section>
+            </section>}
           </div>
 
           <aside className={styles.summary} aria-labelledby="checkout-summary-title">
             <h2 id="checkout-summary-title">{m.checkoutSummary}</h2>
-            {quoteLoading || isLoading || isRestoring ? <p className={styles.status} role="status">{m.loading}</p> : quoteError || hasError || !quote ? <div className={styles.error} role="alert"><p>{m.checkoutQuoteError}</p><button type="button" onClick={() => void refreshAndLoadQuote()}>{m.retry}</button></div> : !quoteCart || quoteCart.items.length === 0 ? <div className={styles.error}><p>{m.emptyCart}</p><Link href={`/${locale}/shop`}>{m.continueShopping}</Link></div> : <>
+            {quoteLoading || isLoading || isRestoring ? <p className={styles.status} role="status">{m.loading}</p> : retryPaid ? null : retryProblem ? <div className={styles.error} role="alert"><p>{retryProblem}</p><button type="button" onClick={() => void loadQuote()}>{m.retry}</button></div> : quoteError || (hasError && !retryId) || !quote ? <div className={styles.error} role="alert"><p>{m.checkoutQuoteError}</p><button type="button" onClick={() => void refreshAndLoadQuote()}>{m.retry}</button></div> : !quoteCart || quoteCart.items.length === 0 ? <div className={styles.error}><p>{m.emptyCart}</p><Link href={`/${locale}/shop`}>{m.continueShopping}</Link></div> : <>
               <ul className={styles.items}>{quoteCart.items.map((item) => {
                 const cover = item.product.images.find((image) => image.cover) ?? item.product.images[0];
                 const image = cover ? resolveProductImage(cover.path) : null;
@@ -493,21 +523,26 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
                 {quoteCart.totalsByCurrency.map((total) => <div className={styles.total} key={`cart-subtotal-${total.currency}`}><dt>{m.orderTotalLabel} · {total.currency}</dt><dd>{formatPrice(total.totalMinor, total.currency, locale)}</dd></div>)}
                 {payCountry && payCountry.currency !== "XOF" && payCountry.amountMinor !== null && channel !== "card" && <div className={styles.total}><dt>{payCountry.currency === "NGN" ? m.checkoutNairaTotal : m.checkoutXafTotal}</dt><dd>{formatPrice(payCountry.amountMinor, payCountry.currency, locale)}</dd></div>}
               </dl>
+              {totalChanged && quote.order && <div className={styles.availability} role="alert">
+                <strong>{m.retryTotalChanged}</strong>
+                <p>{m.retryTotalChangedNote.replace("{old}", formatPrice(quote.order.totalMinor, quote.order.currency, locale)).replace("{new}", formatPrice(quoteCart.totalsByCurrency[0].totalMinor, quoteCart.totalsByCurrency[0].currency, locale))}</p>
+                <label className={styles.confirmTotal}><input type="checkbox" required key={quoteCart.totalsByCurrency[0].totalMinor} /><span>{m.retryTotalAccept}</span></label>
+              </div>}
               <p className={styles.totalNote}>{quote.checkout.payableTotals === null ? m.checkoutTotalPending : m.checkoutQuotePayableDisclaimer}</p>
             </>}
             {paymentError && <p className={styles.error} role="alert">{paymentError}</p>}
             {paymentNotice && <p className={styles.status} role="status">{paymentNotice}</p>}
             {paymentVerificationPending && !paymentVerificationDelayed && !bankTransfer && <p className={styles.status} role="status">{m.checkoutPaymentVerificationPending}</p>}
             {paymentVerificationDelayed && <p className={styles.status} role="status">{m.checkoutPaymentVerificationDelayed}</p>}
-            {!checkoutReady && !(cartIsEmpty && visibleBlockers.length === 0) && !activePayment && !paymentVerificationPending && !paymentNotice && <div className={styles.availability} role={quoteError ? "alert" : "status"}>
+            {!checkoutReady && !retryPaid && !retryProblem && !(cartIsEmpty && visibleBlockers.length === 0) && !activePayment && !paymentVerificationPending && !paymentNotice && <div className={styles.availability} role={quoteError ? "alert" : "status"}>
               <strong>{m.checkoutUnavailable}</strong>
               <p>{quoteError ? m.checkoutQuoteError : m.checkoutAvailabilityNote}</p>
               {visibleBlockers.length > 0 && <ul>{visibleBlockers.map((blocker) => <li key={blocker}>{blockerLabel(blocker)}</li>)}</ul>}
               {quoteError && <button type="button" onClick={() => void loadQuote()}>{m.retry}</button>}
             </div>}
 
-            <button className={styles.continueButton} type="submit" disabled={!checkoutReady || paymentBusy || Boolean(activePayment) || !methods.some((method) => method.code === channel) || (flow === "bank_page" && banksFailed)}>{paymentBusy ? m.checkoutPaymentStarting : paymentError ? m.checkoutPaymentRetry : m.checkoutContinueToPayment}</button>
-            <Link className={styles.backLink} href={`/${locale}/cart`}>{m.cartTitle}</Link>
+            {!retryPaid && !retryProblem && <button className={styles.continueButton} type="submit" disabled={!checkoutReady || paymentBusy || Boolean(activePayment) || !methods.some((method) => method.code === channel) || (flow === "bank_page" && banksFailed)}>{paymentBusy ? m.checkoutPaymentStarting : paymentError ? m.checkoutPaymentRetry : m.checkoutContinueToPayment}</button>}
+            <Link className={styles.backLink} href={retryId ? `/${locale}/account/orders` : `/${locale}/cart`}>{retryId ? m.backToOrders : m.cartTitle}</Link>
           </aside>
         </form>
       </div>

@@ -89,6 +89,7 @@ class CustomerOrder
     public function setStatus(string $status): self { $this->status = $status; $this->updatedAt = new \DateTimeImmutable(); return $this; }
     public function getCurrency(): string { return $this->currency; }
     public function getSubtotalMinor(): int { return $this->subtotalMinor; }
+    public function setSubtotalMinor(int $amount): self { $this->subtotalMinor = $amount; return $this; }
     public function getDiscountMinor(): int { return $this->discountMinor; }
     public function setDiscountMinor(int $amount): self { $this->discountMinor = $amount; return $this; }
     public function getShippingMinor(): int { return $this->shippingMinor; }

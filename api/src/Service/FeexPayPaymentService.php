@@ -90,6 +90,27 @@ final class FeexPayPaymentService
         return $paid;
     }
 
+    /**
+     * Reads every open attempt of an order again before a new one.
+     * Returns false if FeexPay could not be read: it is then unknown whether the customer already paid.
+     */
+    public function recheckOrder(string $orderId): bool
+    {
+        $ids = $this->entityManager->getRepository(Payment::class)->createQueryBuilder('payment')->select('payment.id')
+            ->andWhere('payment.provider = :provider')->andWhere('payment.order = :order')
+            ->andWhere('payment.providerReference IS NOT NULL')->andWhere('payment.status IN (:open)')
+            ->setParameter('provider', FeexPayProviderDefinition::CODE)->setParameter('order', $orderId)->setParameter('open', ['pending', 'expired'])
+            ->orderBy('payment.createdAt', 'DESC')->setMaxResults(5)->getQuery()->getSingleColumnResult();
+        $read = true;
+        foreach ($ids as $id) {
+            $payment = $this->reload((string) $id);
+            if ($payment instanceof Payment) $read = $this->readStatus($payment, force: true) && $read;
+        }
+        $this->entityManager->clear();
+
+        return $read;
+    }
+
     /** For the scheduled command: catches payments whose page was closed and whose webhook was lost. */
     public function reconcile(): int
     {

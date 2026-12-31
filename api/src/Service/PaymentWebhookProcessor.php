@@ -17,6 +17,8 @@ use Doctrine\ORM\EntityManagerInterface;
 final class PaymentWebhookProcessor
 {
     private const MISMATCH = 'amount_mismatch';
+    /** On a paid attempt: the order was already paid by another one, so this money goes back to the customer. */
+    public const REFUND_DUE = 'refund_due';
 
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
@@ -59,7 +61,7 @@ final class PaymentWebhookProcessor
                 'providerReference' => $notification->transactionReference,
             ]);
             if ($payments === []) {
-                $unreferenced = array_values(array_filter(
+                $unreferenced = $this->bestMatch($notification, array_filter(
                     $this->entityManager->getRepository(Payment::class)->findBy(['order' => $order, 'provider' => $provider, 'providerReference' => null]),
                     static fn (Payment $candidate): bool => in_array($candidate->getStatus(), ['pending', 'expired', 'failed'], true),
                 ));
@@ -72,7 +74,9 @@ final class PaymentWebhookProcessor
                 throw new PaymentWebhookException('The verified payment does not match one pending payment.');
             }
             $payment = $payments[0];
-            if (!$this->isPriceOfOrder($payment, $order)) {
+            // A new attempt can change the total of the order: an earlier one keeps the price that the customer saw then.
+            $replaced = $this->isReplaced($payment);
+            if (!$replaced && !$this->isPriceOfOrder($payment, $order)) {
                 throw new PaymentWebhookException('The stored payment does not match the order total.');
             }
             if (!$this->isExpectedAmount($payment, $notification)) {
@@ -100,23 +104,32 @@ final class PaymentWebhookProcessor
                 }
                 $payment->setStatus('paid')->setFailureCode(null);
                 $late = in_array($previousStatus, ['expired', 'failed'], true);
-                $otherOrder = $this->orderAlreadyPaidForTheSameCart($payment, $late);
-                if ($otherOrder !== null) {
+                $alreadyPaid = $this->isAlreadyPaid($payment);
+                $otherOrder = $alreadyPaid ? null : $this->orderAlreadyPaidForTheSameCart($payment, $late);
+                if ($alreadyPaid) {
+                    $payment->setFailureCode(self::REFUND_DUE);
+                    $orderStatus = $order->getStatus() === 'processing' ? 'paid_stock_review' : $order->getStatus();
+                    $note = sprintf('Second payment received for this order (%s). Ship it once and refund this payment.', $notification->transactionReference);
+                } elseif ($otherOrder !== null) {
                     $orderStatus = 'paid_refund_due';
                     $note = sprintf('Second payment received for the same cart, already paid with order %s. Refund this one, do not ship it.', $otherOrder);
                     $this->reservations->settleDuplicate($order);
                 } else {
-                    $orderStatus = $late ? 'paid_stock_review' : 'processing';
-                    $note = 'Payment verified by provider webhook.';
-                    if ($late) $this->reservations->settleAfterExpiry($order, $payment->getCheckoutCartId());
-                    else $this->reservations->settle($order);
+                    // A newer attempt of this order may be holding its stock: the articles are then still set aside.
+                    $holdsStock = !$late || $order->getItems()->exists(static fn (int $key, $item): bool => $item->getReservedQuantity() > 0);
+                    $samePrice = !$replaced || $this->isPriceOfOrder($payment, $order);
+                    $orderStatus = $holdsStock && $samePrice ? 'processing' : 'paid_stock_review';
+                    $note = 'Payment verified by provider webhook.'.($samePrice ? '' : ' This earlier attempt was paid at its own price, not at the current total of the order.');
+                    $this->reservations->settle($order, $payment->getCheckoutCartId());
                 }
                 $order->setStatus($orderStatus)->addStatusHistory(new OrderStatusHistory($orderStatus, $note));
                 $this->notifications->add($order);
             } elseif ($notification->status === 'failed' && $previousStatus === 'pending') {
                 $payment->setStatus('failed')->setFailureCode($notification->failureCode);
-                $order->setStatus('payment_failed')->addStatusHistory(new OrderStatusHistory('payment_failed', 'Payment attempt failed.'));
-                $this->reservations->release($order);
+                if ($order->getStatus() === 'pending') {
+                    $order->setStatus('payment_failed')->addStatusHistory(new OrderStatusHistory('payment_failed', 'Payment attempt failed.'));
+                    $this->reservations->release($order);
+                }
             }
 
             $this->entityManager->persist(new PaymentWebhookReceipt($provider, $notification->eventId));
@@ -132,6 +145,41 @@ final class PaymentWebhookProcessor
             if ($connection->isTransactionActive()) $connection->rollBack();
             throw $exception;
         }
+    }
+
+    /**
+     * The answer to a request was lost, so its attempt has no reference. When several match, only a success is recorded:
+     * the order is paid in any case, while a refusal could close the wrong attempt.
+     *
+     * @param array<Payment> $candidates
+     *
+     * @return list<Payment>
+     */
+    private function bestMatch(VerifiedPaymentNotification $notification, array $candidates): array
+    {
+        if (count($candidates) < 2) return array_values($candidates);
+        if ($notification->status !== 'succeeded') return [];
+        $candidates = array_filter($candidates, fn (Payment $payment): bool => $this->isExpectedAmount($payment, $notification));
+        $rank = static fn (Payment $payment): array => [array_search($payment->getStatus(), ['failed', 'expired', 'pending'], true), $payment->getCreatedAt()];
+        usort($candidates, static fn (Payment $a, Payment $b): int => $rank($b) <=> $rank($a));
+
+        return array_slice($candidates, 0, 1);
+    }
+
+    private function isReplaced(Payment $payment): bool
+    {
+        return (bool) $this->entityManager->getConnection()->fetchOne(
+            'SELECT 1 FROM payment WHERE order_id = ? AND id <> ? AND created_at >= ? AND ? <> ? LIMIT 1',
+            [$payment->getOrder()->getId(), $payment->getId(), $payment->getCreatedAt()->format('Y-m-d H:i:s'), $payment->getStatus(), 'pending'],
+        );
+    }
+
+    private function isAlreadyPaid(Payment $payment): bool
+    {
+        return (bool) $this->entityManager->getConnection()->fetchOne(
+            'SELECT 1 FROM payment WHERE order_id = ? AND id <> ? AND status = ? LIMIT 1 FOR SHARE',
+            [$payment->getOrder()->getId(), $payment->getId(), 'paid'],
+        );
     }
 
     /** The amount must come from the total of this order: unchanged in both CFA francs, or at the rate frozen on the attempt in naira. */
@@ -181,11 +229,11 @@ final class PaymentWebhookProcessor
         $createdAt = $payment->getCreatedAt()->format('Y-m-d H:i:s');
         $number = $connection->fetchOne(
             'SELECT o.order_number FROM payment p JOIN customer_order o ON o.id = p.order_id'
-            .' WHERE p.checkout_cart_id = ? AND p.id <> ? AND p.status = ? AND o.status <> ?'
+            .' WHERE p.checkout_cart_id = ? AND p.order_id <> ? AND p.status = ? AND o.status <> ?'
             .' AND ((? = 1 AND p.created_at >= ?) OR (p.created_at <= ? AND EXISTS ('
             .'SELECT 1 FROM order_status_history h WHERE h.order_id = o.id AND h.status = ? AND h.created_at >= ?)))'
             .' LIMIT 1 FOR SHARE',
-            [$payment->getCheckoutCartId(), $payment->getId(), 'paid', 'paid_refund_due', $late ? 1 : 0, $createdAt, $createdAt, 'paid_stock_review', $createdAt],
+            [$payment->getCheckoutCartId(), $payment->getOrder()->getId(), 'paid', 'paid_refund_due', $late ? 1 : 0, $createdAt, $createdAt, 'paid_stock_review', $createdAt],
         );
 
         return $number === false ? null : (string) $number;

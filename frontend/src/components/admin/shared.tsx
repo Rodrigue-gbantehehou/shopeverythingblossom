@@ -32,7 +32,7 @@ export type OrderItem = { productId: string | null; productName: string; unitPri
 
 export type Order = { customerName?: string | null; email?: string; shippingAddress?: { recipientName: string; phone: string; countryCode: string; city: string; region: string | null; addressLine1: string; addressLine2: string | null; postalCode: string | null } | null; id: string; orderNumber: string; customerId: string | null; status: string; currency: string; subtotalMinor: number; discountMinor: number; shippingMinor: number; totalMinor: number; createdAt: string; items?: OrderItem[]; statusHistory?: { status: string; note: string | null; createdAt: string }[]; payments?: OrderPayment[] };
 
-export type OrderPayment = { id: string; provider: string; channel: string | null; channelName: Record<Locale, string> | null; reference: string | null; status: string; amountMinor: number; currency: string; chargedMinor: number; ngnPerThousandXof: string | null; rateDate: string | null; createdAt: string };
+export type OrderPayment = { id: string; provider: string; channel: string | null; channelName: Record<Locale, string> | null; reference: string | null; status: string; failureCode?: string | null; amountMinor: number; currency: string; chargedMinor: number; ngnPerThousandXof: string | null; rateDate: string | null; createdAt: string };
 
 export type Media = { path: string; size: number };
 

@@ -139,7 +139,7 @@ final class OrderNotificationSender
     /** @return array<string, mixed> */
     private function context(CustomerOrder $order, string $locale): array
     {
-        $payment = $this->entityManager->getRepository(Payment::class)->findOneBy(['order' => $order, 'status' => 'paid']);
+        $payment = $this->entityManager->getRepository(Payment::class)->findOneBy(['order' => $order, 'status' => 'paid'], ['createdAt' => 'ASC']);
         $date = static fn (\DateTimeImmutable $value): string => $value->setTimezone(new \DateTimeZone('Africa/Porto-Novo'))->format($locale === 'fr' ? 'd/m/Y H:i' : 'Y-m-d H:i');
         $paidAt = $order->getCreatedAt();
         foreach ($order->getStatusHistory() as $entry) {

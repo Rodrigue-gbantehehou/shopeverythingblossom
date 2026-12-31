@@ -29,28 +29,39 @@ final class PaymentReservationService
         $this->closeCart($order, false);
     }
 
-    /** Stock was decremented atomically when the payment attempt was created. */
-    public function settle(CustomerOrder $order): void
-    {
-        foreach ($order->getItems() as $item) $item->setReservedQuantity(0);
-        $this->closeCart($order, true);
-    }
-
-    /** A late success is recorded after expiry; released stock is not deducted again. */
-    public function settleAfterExpiry(CustomerOrder $order, ?string $cartId = null): void
+    /**
+     * The stock was already taken when the attempt was created. After a late success it was given back: it is not taken again,
+     * and the order is marked for a stock check.
+     */
+    public function settle(CustomerOrder $order, ?string $cartId = null): void
     {
         foreach ($order->getItems() as $item) $item->setReservedQuantity(0);
         $this->closeCart($order, true);
 
-        // The cart was reopened for a retry. If it still holds what was just paid, empty it so it is not paid again.
+        // The cart was reopened after a failure. If it still holds what was just paid, empty it so it is not paid again.
         $cart = $cartId === null ? null : $this->entityManager->find(ShoppingCart::class, $cartId);
         if (!$cart instanceof ShoppingCart || $cart->getActiveCheckoutOrderId() !== null) return;
-        $paid = $current = [];
-        foreach ($order->getItems() as $item) $paid[(string) $item->getProductId()] = $item->getQuantity();
+        if (self::holdsSameItems($cart, $order)) $cart->clearItems();
+    }
+
+    public static function holdsSameItems(ShoppingCart $cart, CustomerOrder $order): bool
+    {
+        $ordered = $current = [];
+        foreach ($order->getItems() as $item) $ordered[(string) $item->getProductId()] = $item->getQuantity();
         foreach ($cart->getItems() as $item) $current[$item->getProduct()->getId()] = $item->getQuantity();
-        ksort($paid);
+        ksort($ordered);
         ksort($current);
-        if ($paid === $current) $cart->clearItems();
+
+        return $ordered !== [] && $ordered === $current;
+    }
+
+    /** An order can have several attempts: once another one is paid, the end of this one changes neither the order nor its stock. */
+    private function closeOrder(CustomerOrder $order, string $status, string $note): void
+    {
+        $this->entityManager->refresh($order);
+        if ($order->getStatus() !== 'pending') return;
+        $order->setStatus($status)->addStatusHistory(new \App\Entity\OrderStatusHistory($status, $note));
+        $this->release($order);
     }
 
     /** This cart was already paid through another attempt: give the stock back and leave nothing to pay. */
@@ -114,8 +125,7 @@ final class PaymentReservationService
             $locked = $em->find(Payment::class, $payment->getId(), LockMode::PESSIMISTIC_WRITE);
             if (!$locked instanceof Payment || $locked->getStatus() !== 'pending' || $locked->getExpiresAt() === null || $locked->getExpiresAt() > new \DateTimeImmutable()) return false;
             $locked->setStatus('expired');
-            $locked->getOrder()->setStatus('payment_expired')->addStatusHistory(new \App\Entity\OrderStatusHistory('payment_expired', 'Payment attempt expired.'));
-            $this->release($locked->getOrder());
+            $this->closeOrder($locked->getOrder(), 'payment_expired', 'Payment attempt expired.');
             $em->flush();
             return true;
         });
@@ -128,8 +138,7 @@ final class PaymentReservationService
             $locked = $em->find(Payment::class, $payment->getId(), LockMode::PESSIMISTIC_WRITE);
             if (!$locked instanceof Payment || $locked->getStatus() !== 'pending' || $locked->getProviderReference() !== null) return false;
             $locked->setStatus('failed')->setFailureCode($failureCode);
-            $locked->getOrder()->setStatus('payment_failed')->addStatusHistory(new \App\Entity\OrderStatusHistory('payment_failed', mb_substr(($failureCode === \App\Payment\FeexPayProviderDefinition::NETWORK_CLOSED ? 'FeexPay answered that this network is not available for the shop.' : 'Payment request was not accepted by the provider.').($detail === null ? '' : ' '.$detail), 0, 255)));
-            $this->release($locked->getOrder());
+            $this->closeOrder($locked->getOrder(), 'payment_failed', mb_substr(($failureCode === \App\Payment\FeexPayProviderDefinition::NETWORK_CLOSED ? 'FeexPay answered that this network is not available for the shop.' : 'Payment request was not accepted by the provider.').($detail === null ? '' : ' '.$detail), 0, 255));
             $em->flush();
             return true;
         });

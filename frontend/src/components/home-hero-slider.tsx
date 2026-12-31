@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { WholePhoto } from "@/components/whole-photo";
 
 export type HeroSlide = {
   id: string;
@@ -23,7 +23,6 @@ export function HomeHeroSlider({ slides, previousLabel, nextLabel, slideLabel }:
   const [focused, setFocused] = useState(false);
   const [motionAllowed, setMotionAllowed] = useState(false);
   const [imageIndexes, setImageIndexes] = useState<Record<string, number>>({});
-  const [imageOrientations, setImageOrientations] = useState<Record<string, "portrait" | "landscape">>({});
   const touchStart = useRef<number | null>(null);
   const count = slides.length;
   const go = useCallback((next: number) => setIndex((next + count) % count), [count]);
@@ -54,9 +53,9 @@ export function HomeHeroSlider({ slides, previousLabel, nextLabel, slideLabel }:
     {slides.map((slide, position) => {
       const imageIndex = imageIndexes[slide.id] ?? 0;
       const image = slide.imageCandidates[imageIndex];
-      return <div key={slide.id} className={`hs-slide ${slide.kind === "message" ? "hs-slide-message" : "hs-slide-product"}`} data-active={position === index} data-image-orientation={imageOrientations[slide.id] ?? "portrait"} aria-hidden={position !== index} role="group" aria-roledescription="slide" aria-label={slideLabel.replace("{current}", String(position + 1)).replace("{total}", String(count))}>
+      return <div key={slide.id} className={`hs-slide ${slide.kind === "message" ? "hs-slide-message" : "hs-slide-product"}`} data-active={position === index} aria-hidden={position !== index} role="group" aria-roledescription="slide" aria-label={slideLabel.replace("{current}", String(position + 1)).replace("{total}", String(count))}>
       {slide.kind === "product" && image && <div className="hs-slide-media">
-        <Image key={image} src={image} alt={slide.imageAlt} fill sizes="(max-width: 640px) 72vw, (max-width: 900px) 42vw, 34vw" priority={position === 0} onLoad={(event) => setImageOrientations((current) => ({ ...current, [slide.id]: event.currentTarget.naturalHeight > event.currentTarget.naturalWidth ? "portrait" : "landscape" }))} onError={() => setImageIndexes((current) => ({ ...current, [slide.id]: Math.min((current[slide.id] ?? 0) + 1, slide.imageCandidates.length) }))} />
+        <WholePhoto key={image} src={image} alt={slide.imageAlt} sizes="(max-width: 640px) 72vw, (max-width: 900px) 42vw, 34vw" priority={position === 0} onError={() => setImageIndexes((current) => ({ ...current, [slide.id]: Math.min((current[slide.id] ?? 0) + 1, slide.imageCandidates.length) }))} />
       </div>}
       <div className="hs-slide-copy">
         {slide.kicker && <span className="hs-kicker">{slide.kicker}</span>}

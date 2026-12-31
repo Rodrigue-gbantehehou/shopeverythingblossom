@@ -17,17 +17,12 @@
   transform: translateY(-2px);
 }
 
-.media {
-  aspect-ratio: 1;
+.card .media {
+  aspect-ratio: 14 / 17;
   border-radius: 0;
   padding: 0;
   background: var(--ivory-cream);
   touch-action: pan-y;
-}
-
-.card .media img {
-  object-fit: cover;
-  object-position: center;
 }
 
 .galleryControl {

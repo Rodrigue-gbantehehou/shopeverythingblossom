@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import type { Locale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n";
 import { formatPrice, resolveProductImage, type Product } from "@/lib/catalog";
@@ -10,6 +9,7 @@ import { useWishlist } from "@/lib/wishlist";
 import { useCart } from "@/lib/cart";
 import { ApiRequestError } from "@/lib/session";
 import { StarRating } from "@/components/star-rating";
+import { WholePhoto } from "@/components/whole-photo";
 import styles from "./product-card.module.css";
 
 export function ProductCard({ product, locale, eagerImage = false }: { product: Product; locale: Locale; eagerImage?: boolean }) {
@@ -121,7 +121,7 @@ export function ProductCard({ product, locale, eagerImage = false }: { product: 
       }} onTouchCancel={() => { touchStartX.current = null; }}>
         {!isDemoListing && !product.inStock && <span className={styles.stockBadge}>{messages.outOfStock}</span>}
         {regularPrice && <span className={styles.saleBadge}>{messages.storePromoBadge}</span>}
-        {activeImage ? <Image key={activeImage.id} src={activeImage.src} alt={activeImage.altText ?? product.name ?? ""} fill sizes="(max-width: 640px) 46vw, (max-width: 900px) 46vw, 18vw" loading={eagerImage ? "eager" : "lazy"} /> : <span className="image-pending">{messages.productImageUnavailable}</span>}
+        {activeImage ? <WholePhoto key={activeImage.id} src={activeImage.src} alt={activeImage.altText ?? product.name ?? ""} sizes="(max-width: 640px) 46vw, (max-width: 900px) 46vw, 18vw" loading={eagerImage ? "eager" : "lazy"} /> : <span className="image-pending">{messages.productImageUnavailable}</span>}
         {images.length > 1 && <>
           <button type="button" className={`${styles.galleryControl} ${styles.galleryPrevious}`} aria-label={messages.galleryPreviousImage} onTouchStart={(event) => event.stopPropagation()} onClick={showPreviousImage}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>

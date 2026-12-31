@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ProductCard } from "@/components/product-card";
 import { ProductCarousel } from "@/components/product-carousel";
 import { CategoryIcon } from "@/components/category-icon";
+import { WholePhoto } from "@/components/whole-photo";
 import { HomeHeroSlider, type HeroSlide } from "@/components/home-hero-slider";
 import { formatPrice, getCategories, getProducts, resolveProductImage, type Category, type Product } from "@/lib/catalog";
 import { getActiveBanners, getPublishedCmsPage, getPublishedFaqs } from "@/lib/content";
@@ -125,7 +126,8 @@ export default async function HomePage({
           {slides.length > 0 && <HomeHeroSlider slides={slides} previousLabel={messages.heroPrevious} nextLabel={messages.heroNext} slideLabel={messages.heroSlideLabel} />}
           <div className="hs-tiles">
             {newInProduct && <Link className="hs-tile hs-tile-new" href={productHref(newInProduct)}>
-              <span className="hs-tile-new-media" aria-hidden="true"><NextImage src={heroImageOf(newInProduct)!} alt="" fill sizes="(max-width: 900px) 50vw, 24vw" /></span>
+              <span className="hs-tile-new-media" aria-hidden="true"><NextImage className="photo-backdrop" src={heroImageOf(newInProduct)!} alt="" fill sizes="(max-width: 900px) 24vw, 14vw" /></span>
+              <span className="hs-tile-new-photo" aria-hidden="true"><NextImage className="photo-whole" src={heroImageOf(newInProduct)!} alt="" fill sizes="(max-width: 900px) 24vw, 14vw" /></span>
               <span className="hs-tile-new-content">
                 <span className="hs-tile-new-label">{messages.heroNewTitle}</span>
                 <span className="hs-tile-new-name">{newInProduct.name ?? newInProduct.slug}</span>
@@ -133,7 +135,7 @@ export default async function HomePage({
               </span>
             </Link>}
             {secondTile && <Link className="hs-tile hs-tile-promo" href={productHref(secondTile)}>
-              {heroImageOf(secondTile) && <span className="hs-tile-product" aria-hidden="true"><NextImage src={heroImageOf(secondTile)!} alt="" fill sizes="8rem" /></span>}
+              {heroImageOf(secondTile) && <span className="hs-tile-product" aria-hidden="true"><WholePhoto src={heroImageOf(secondTile)!} alt="" sizes="(max-width: 900px) 20vw, 12vw" /></span>}
               {bestDeal && <span className="hs-tile-badge">−{discountOf(bestDeal)}%</span>}
               <span className="hs-tile-title">{bestDeal ? messages.heroPromoTitle : messages.heroPickTitle}</span>
               <span className="hs-tile-text">{secondTile.name ?? (bestDeal ? messages.heroPromoText : messages.heroPickText)}</span>

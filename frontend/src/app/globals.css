@@ -271,6 +271,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--cacao); outline
 .dz-media, .product-detail-media { position: relative; display: grid; overflow: hidden; place-items: center; background: var(--ivory-cream); }
 .dz-media { aspect-ratio: 0.88; border-radius: 0; }
 .dz-media > img, .product-detail-media img { width: 100%; height: 100%; object-fit: cover; }
+/* A whole photo over its own blurred copy: see components/whole-photo.tsx. */
+/* The photo is whole, then enlarged by 11 %: at most a tenth is cut, and frames of 14:17 are filled or nearly so for photos from 2:3 to 9:10. */
+img.photo-whole.photo-whole { padding: 0; object-fit: contain; object-position: center; transform: scale(1.11); }
+img.photo-backdrop.photo-backdrop { padding: 0; object-fit: cover; object-position: center; filter: blur(1.1rem) brightness(1.06); transform: scale(1.2); }
 .dz-media > .image-pending { position: relative; z-index: 1; }
 .shop-meta { position: absolute; z-index: 2; right: 0; bottom: -5rem; left: 0; display: flex; align-items: center; justify-content: center; gap: 0.4rem; transition: bottom 250ms ease; }
 .product-card-mobile-actions { display: none; }

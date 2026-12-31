@@ -18,11 +18,14 @@
 .primary { background: var(--cacao, #4E0519); color: var(--ivory-cream, #F8F5F1); }
 .primary:hover { background: var(--brand-burgundy-deep, #4E0519); }
 @media (max-width: 560px) {
-  .panel { right: .6rem; bottom: max(.6rem, env(safe-area-inset-bottom)); width: calc(100vw - 1.2rem); max-height: 88vh; padding: 1rem; }
-  .headingRow h2 { font-size: 1.2rem; }
-  .description { margin-block: .5rem .75rem; font-size: .73rem; }
+  .panel { right: .6rem; bottom: max(.6rem, env(safe-area-inset-bottom)); width: calc(100vw - 1.2rem); max-height: 88vh; padding: .75rem .85rem; }
+  .eyebrow { display: none; }
+  .headingRow h2 { font-size: 1.05rem; }
+  .description { margin-block: .25rem .55rem; font-size: .72rem; line-height: 1.4; }
   .preferenceRow { gap: .65rem; padding-block: .6rem; }
   .preferenceRow p, .detail { font-size: .66rem; }
-  .actions { display: grid; grid-template-columns: 1fr; }
-  .actions button { width: 100%; min-height: 2.8rem; }
+  /* Refuse and accept side by side, same size and colour; the settings below. */
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: .15rem .5rem; margin-top: 0; }
+  .actions button { width: 100%; min-height: 2.75rem; padding-inline: .4rem; }
+  .actions .secondary { grid-column: 1 / -1; order: 1; min-height: 2.25rem; border-color: transparent; text-decoration: underline; text-underline-offset: .2rem; }
 }

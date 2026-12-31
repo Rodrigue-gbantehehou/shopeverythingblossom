@@ -1,0 +1,22 @@
+{% set duplicate = order_status == 'paid_refund_due' %}
+{{ duplicate ? 'Paiement en double, à rembourser' : 'Nouvelle commande payée' }}
+
+{% if duplicate %}Le client a payé deux fois. Remboursez cette commande et ne l’expédiez pas.
+
+{% elseif order_status == 'paid_stock_review' %}Ce paiement est arrivé après expiration : vérifiez le stock avant de préparer la commande.
+
+{% endif %}
+Commande {{ order_number }} du {{ order_date }}.
+
+Client : {{ customer_name }}
+Téléphone : {{ customer_phone }}
+E-mail : {{ customer_email }}
+Adresse : {{ address }}
+
+{% for item in items %}- {{ item.name }} x {{ item.quantity }} : {{ item.total }}
+{% endfor %}{% if discount %}Réduction : -{{ discount }}
+{% endif %}Total payé : {{ total }}
+{% if network %}Payé avec {{ network }}
+{% endif %}
+
+Voir la commande : {{ order_url }}

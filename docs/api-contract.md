@@ -101,11 +101,16 @@ Ce document décrit le contrat backend produit après la décision du 2026-12-14
 | `PUT` | `/api/v1/admin/newsletter/campaigns/{id}` | permission `newsletter.manage` | Modifier le nom et le contenu localisé d'un brouillon |
 | `GET` | `/api/v1/admin/newsletter/campaigns/{id}/preview` | permission `newsletter.read` | Prévisualiser `eligibleRecipients` et `eligibleByLocale` pour les abonnés confirmés et non désinscrits ; aucune adresse n'est retournée et aucun courriel n'est envoyé |
 | `GET` | `/api/v1/admin/contact-messages` | permission `contact.read` | Lister les messages de contact soumis, paginés |
+| `GET` | `/api/v1/admin/contact-messages/{id}` | permission `contact.read` | Lire un message de contact |
 | `PUT` | `/api/v1/admin/contact-messages/{id}` | permission `contact.manage` | Modifier le statut de suivi du message (`new`, `read`, `closed`) |
 | `GET` | `/api/v1/admin/reviews` | permission `reviews.read` | Lister les avis soumis et leur état, paginés |
+| `GET` | `/api/v1/admin/reviews/{id}` | permission `reviews.read` | Lire un avis complet, avec les noms du produit (`productNames`) |
 | `PUT` | `/api/v1/admin/reviews/{id}` | permission `reviews.manage` | Modérer un avis (`pending`, `approved`, `rejected`) |
+| `GET` | `/api/v1/admin/order-alerts` | permission `commerce_settings.read` | Lire les alertes de commande (`enabled`, `recipients`, `locale`) |
+| `PUT` | `/api/v1/admin/order-alerts` | permission `commerce_settings.manage` | Enregistrer les alertes, 5 adresses au maximum |
+| `POST` | `/api/v1/admin/order-alerts/test` | permission `commerce_settings.manage` | Envoyer un e-mail de test aux adresses enregistrées (`502` si le serveur d'envoi refuse) |
 | `GET` | `/api/v1/admin/orders/{orderId}/shipments` | permission `orders.read` | Lister les expéditions d'une commande |
-| `POST` | `/api/v1/admin/orders/{orderId}/shipments` | permission `orders.manage` | Enregistrer une expédition avec méthode, coût et devise fournis par l'opérateur |
+| `POST` | `/api/v1/admin/orders/{orderId}/shipments` | permission `orders.manage` | Enregistrer une expédition avec méthode, coût et devise fournis par l'opérateur ; `409 order_not_shippable` si la commande n'est pas payée |
 | `PUT` | `/api/v1/admin/shipments/{id}` | permission `orders.manage` | Mettre à jour les données de suivi et faire progresser l'expédition de `pending` à `shipped`, puis `delivered` |
 | `GET` | `/api/v1/admin/media` | permission `media.read` | Lister les images chargées dans le stockage local |
 | `POST` | `/api/v1/admin/media` | permission `media.manage` | Charger un multipart `file` (JPEG/PNG/WebP, maximum 5 Mio), nom serveur aléatoire, retourne `path` |

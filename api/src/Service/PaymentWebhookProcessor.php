@@ -17,6 +17,7 @@ final class PaymentWebhookProcessor
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly PaymentReservationService $reservations,
+        private readonly OrderNotificationQueue $notifications,
     )
     {
     }
@@ -100,6 +101,7 @@ final class PaymentWebhookProcessor
                     else $this->reservations->settle($order);
                 }
                 $order->setStatus($orderStatus)->addStatusHistory(new OrderStatusHistory($orderStatus, $note));
+                $this->notifications->add($order);
             } elseif ($notification->status === 'failed' && $previousStatus === 'pending') {
                 $payment->setStatus('failed')->setFailureCode($notification->failureCode);
                 $order->setStatus('payment_failed')->addStatusHistory(new OrderStatusHistory('payment_failed', 'Payment attempt failed.'));

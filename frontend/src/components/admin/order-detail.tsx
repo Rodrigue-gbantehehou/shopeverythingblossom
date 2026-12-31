@@ -1,12 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
 import type { Locale } from "@/lib/i18n";
 import { availablePaymentMethods } from "@/lib/payment-methods";
-import { ApiRequestError, useSession } from "@/lib/session";
 import { orderStatusNames } from "./dashboard";
-import { AdminDetailCard, AdminDetailPage } from "./detail-page";
+import { AdminDetailCard, AdminDetailPage, AdminDetailPending, useAdminRecord } from "./detail-page";
 import { ShipmentManager } from "./sales";
 import type { Copy, Order, OrderPayment } from "./shared";
 
@@ -25,32 +22,14 @@ function historyLabel(entry: HistoryEntry, locale: Locale, m: Copy): { label: st
   if (note.startsWith("Payment request was not accepted")) return { label: m.orderEventRefused, note: null };
   const duplicate = /already paid with order (\S+?)\. /.exec(note);
   if (duplicate) return { label: m.orderEventDuplicate.replace("{order}", duplicate[1]), note: null };
-  if (/^Payment (verified by provider webhook|attempt (failed|expired))\.$/.test(note)) return { label, note: null };
+  if (/^Payment (verified by provider webhook|attempt (failed|expired))\.$/.test(note) || note === "Shipment status updated by the store.") return { label, note: null };
   return { label, note: entry.note };
 }
 
-export function OrderDetailPage({ id, locale, m, backHref, canManage }: { id: string; locale: Locale; m: Copy; backHref: string; canManage: boolean }) {
-  const { request } = useSession();
-  const [order, setOrder] = useState<Order | null>(null);
-  const [error, setError] = useState("");
-  const fetchOrder = useCallback(() => request<Order>(`/api/v1/admin/orders/${encodeURIComponent(id)}`, {}, { requiresAuth: true }), [id, request]);
-  const describe = useCallback((reason: unknown) => reason instanceof ApiRequestError && reason.status === 404 ? m.orderNotFound : reason instanceof ApiRequestError && reason.status === 403 ? m.permissionRequired : m.requestFailed, [m]);
+export function OrderDetailPage({ id, locale, m, backHref, canManage, onUpdated }: { id: string; locale: Locale; m: Copy; backHref: string; canManage: boolean; onUpdated: (order: Order) => void }) {
+  const { record: order, error, reload } = useAdminRecord<Order>(`/api/v1/admin/orders/${encodeURIComponent(id)}`, m);
 
-  useEffect(() => {
-    let current = true;
-    fetchOrder().then((result) => { if (current) setOrder(result); }).catch((reason) => { if (current) setError(describe(reason)); });
-    return () => { current = false; };
-  }, [describe, fetchOrder]);
-
-  async function retry() {
-    setError("");
-    try { setOrder(await fetchOrder()); } catch (reason) { setError(describe(reason)); }
-  }
-
-  if (!order) return <article className="admin-detail">
-    <Link className="admin-form-return" href={backHref}>{m.orderBackToList}</Link>
-    {error ? <section className="admin-card" role="alert"><p>{error}</p><button type="button" className="button button-secondary" onClick={() => void retry()}>{m.retry}</button></section> : <p role="status">{m.loading}</p>}
-  </article>;
+  if (!order) return <AdminDetailPending backHref={backHref} error={error} retry={() => void reload()} m={m} />;
 
   const money = (minor: number, currency: string) => { const format = new Intl.NumberFormat(locale, { style: "currency", currency }); return format.format(minor / (10 ** (format.resolvedOptions().maximumFractionDigits ?? 2))); };
   const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -60,7 +39,7 @@ export function OrderDetailPage({ id, locale, m, backHref, canManage }: { id: st
   // Entries of the same second keep "created" first.
   const history = [...(order.statusHistory ?? [])].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || Number(b.status === "pending") - Number(a.status === "pending"));
 
-  return <AdminDetailPage backHref={backHref} backLabel={m.orderBackToList} title={m.orderPageTitle.replace("{number}", order.orderNumber)} amount={money(order.totalMinor, order.currency)}
+  return <AdminDetailPage backHref={backHref} m={m} error={error} title={m.orderPageTitle.replace("{number}", order.orderNumber)} amount={money(order.totalMinor, order.currency)}
     meta={<><span className={`dash-badge dash-status-${order.status}`}>{orderStatusNames[locale][order.status] ?? order.status}</span><p>{m.orderPlacedOn.replace("{date}", date(order.createdAt))}</p></>}
     side={<>
       <AdminDetailCard title={m.orderCustomerAndDelivery}><dl>
@@ -89,6 +68,6 @@ export function OrderDetailPage({ id, locale, m, backHref, canManage }: { id: st
         <dt className="is-total">{m.orderTotal}</dt><dd className="is-total">{money(order.totalMinor, order.currency)}</dd>
       </dl>
     </AdminDetailCard>
-    <ShipmentManager order={order} locale={locale} m={m} canManage={canManage} canCreate={shippableStatuses.includes(order.status)} />
+    <ShipmentManager order={order} locale={locale} m={m} canManage={canManage} canCreate={shippableStatuses.includes(order.status)} onChanged={() => void reload().then((updated) => { if (updated) onUpdated(updated); })} />
   </AdminDetailPage>;
 }

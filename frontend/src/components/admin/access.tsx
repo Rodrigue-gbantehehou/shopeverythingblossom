@@ -8,6 +8,7 @@ import { getMessages, type Locale } from "@/lib/i18n";
 import { resolveProductImage } from "@/lib/catalog";
 import { ApiRequestError, useSession } from "@/lib/session";
 import { Permission, Role, TeamMember, Copy, ManagerProps, LoadMoreButton, AdminTable, AdminSectionHeader, Toggle, AdminFormTitle, FormActions } from "./shared";
+import { OrderAlertSettingsManager } from "./order-alerts";
 
 export function RoleManager({ roles, permissions, canManage, busy, m, submit, ...listProps }: ManagerProps & { roles: Role[]; permissions: Permission[]; canManage: boolean }) {
   const [id, setId] = useState(""); const [name, setName] = useState(""); const [active, setActive] = useState(true); const [permissionIds, setPermissionIds] = useState<string[]>([]);
@@ -71,9 +72,9 @@ export function UserRoleManager({ roles, initialMember, memberId, busy, m, submi
   </section>;
 }
 
-export type AccessView = "members" | "roles" | "permissions";
+export type AccessView = "members" | "roles" | "permissions" | "alerts";
 
-export function UserAccessManager({ locale, initialView, formRecord, teamMembers, roles, permissions, canAssignRoles, canReadRoles, canManageRoles, canReadPermissions, canManagePermissions, busy, m, submit, ...listProps }: ManagerProps & { initialView: AccessView; formRecord: string | null; teamMembers: TeamMember[]; roles: Role[]; permissions: Permission[]; canAssignRoles: boolean; canReadRoles: boolean; canManageRoles: boolean; canReadPermissions: boolean; canManagePermissions: boolean }) {
+export function UserAccessManager({ locale, initialView, formRecord, teamMembers, roles, permissions, canAssignRoles, canReadRoles, canManageRoles, canReadPermissions, canManagePermissions, canReadAlerts, canManageAlerts, busy, m, submit, ...listProps }: ManagerProps & { canReadAlerts: boolean; canManageAlerts: boolean; initialView: AccessView; formRecord: string | null; teamMembers: TeamMember[]; roles: Role[]; permissions: Permission[]; canAssignRoles: boolean; canReadRoles: boolean; canManageRoles: boolean; canReadPermissions: boolean; canManagePermissions: boolean }) {
   const [selectedView, setSelectedView] = useState<AccessView>(initialView === "permissions" ? "roles" : initialView);
   useEffect(() => setSelectedView(initialView === "permissions" ? "roles" : initialView), [initialView]);
   const isAssignmentForm = formRecord !== null && (initialView === "members");
@@ -82,11 +83,12 @@ export function UserAccessManager({ locale, initialView, formRecord, teamMembers
   const views: { id: AccessView; label: string; visible: boolean }[] = [
     { id: "members", label: m.teamMembers, visible: canAssignRoles && canReadRoles },
     { id: "roles", label: m.accessRoles, visible: canReadRoles },
+    { id: "alerts", label: m.orderAlerts, visible: canReadAlerts && formRecord === null },
   ];
   const visibleViews = views.filter((view) => view.visible);
   const view = visibleViews.some((item) => item.id === selectedView) ? selectedView : visibleViews[0]?.id;
   const canViewAdvanced = canReadPermissions;
-  return <div className="admin-access-workspace">{visibleViews.length > 1 && <nav className="admin-tabs" aria-label={m.adminGroupAccess}>{visibleViews.map((item) => <button key={item.id} type="button" aria-current={view === item.id ? "page" : undefined} onClick={() => setSelectedView(item.id)}>{item.label}</button>)}</nav>}
+  return <div className="admin-access-workspace">{visibleViews.length > 1 && <nav className="admin-tabs" aria-label={m.adminSettings}>{visibleViews.map((item) => <button key={item.id} type="button" aria-current={view === item.id ? "page" : undefined} onClick={() => setSelectedView(item.id)}>{item.label}</button>)}</nav>}
     {view === "members" && canAssignRoles && canReadRoles && <>
       {!isAssignmentForm && <TeamMembersManager members={teamMembers} canManage={canAssignRoles} m={m} listProps={{ hasMore: listProps.hasMore, loadingMore: listProps.loadingMore, loadMore: listProps.loadMore }} />}
       {isAssignmentForm && <UserRoleManager locale={locale} roles={roles} initialMember={selectedMember} memberId={formRecord && formRecord !== "new" ? formRecord : null} busy={busy} m={m} submit={submit} hasMore={listProps.hasMore} loadingMore={listProps.loadingMore} loadMore={listProps.loadMore} />}
@@ -94,6 +96,7 @@ export function UserAccessManager({ locale, initialView, formRecord, teamMembers
     {view === "roles" && canReadRoles && <>
       {!isPermissionsForm && <RoleManager locale={locale} roles={roles} permissions={permissions} canManage={canManageRoles && canReadPermissions} busy={busy} m={m} submit={submit} hasMore={listProps.hasMore} loadingMore={listProps.loadingMore} loadMore={listProps.loadMore} />}
     </>}
-    {canViewAdvanced && <details className="admin-access-advanced" open={isPermissionsForm}><summary>{m.advancedPermissions}</summary><PermissionManager locale={locale} permissions={permissions} canManage={canManagePermissions} busy={busy} m={m} submit={submit} hasMore={listProps.hasMore} loadingMore={listProps.loadingMore} loadMore={listProps.loadMore} /></details>}
+    {view === "alerts" && <OrderAlertSettingsManager canManage={canManageAlerts} m={m} />}
+    {canViewAdvanced && view !== "alerts" && <details className="admin-access-advanced" open={isPermissionsForm}><summary>{m.advancedPermissions}</summary><PermissionManager locale={locale} permissions={permissions} canManage={canManagePermissions} busy={busy} m={m} submit={submit} hasMore={listProps.hasMore} loadingMore={listProps.loadingMore} loadMore={listProps.loadMore} /></details>}
   </div>;
 }

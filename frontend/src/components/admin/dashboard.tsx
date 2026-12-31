@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { getMessages, type Locale } from "@/lib/i18n";
 import { resolveProductImage } from "@/lib/catalog";
 import { ApiRequestError, useSession } from "@/lib/session";
-import { DashboardData, Tab, Copy } from "./shared";
+import { DashboardData, Tab, Copy, adminDetailPath } from "./shared";
 
 export const orderStatusNames: Record<Locale, Record<string, string>> = {
   en: { pending: "Awaiting payment", processing: "Paid, to prepare", paid_stock_review: "Paid, check stock", paid_refund_due: "Paid twice, refund due", payment_failed: "Payment failed", payment_expired: "Payment expired", shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled" },
@@ -20,6 +20,7 @@ export function DashboardManager({ data, locale, m, onNavigate, onCreateProduct,
     const digits = formatter.resolvedOptions().maximumFractionDigits ?? 0;
     return formatter.format(minor / (10 ** digits));
   };
+  const pathname = usePathname();
   const statusName = (status: string) => orderStatusNames[locale][status] ?? status.replace(/_/g, " ");
   const countOf = (...statuses: string[]) => data.ordersByStatus.filter((row) => statuses.includes(row.status)).reduce((total, row) => total + row.count, 0);
   const periods = data.salesByPeriod;
@@ -83,7 +84,7 @@ export function DashboardManager({ data, locale, m, onNavigate, onCreateProduct,
         <div className="dash-panel-head"><h2 id="dash-orders-title">{m.dashRecentOrders}</h2>{(data.recentOrders?.length ?? 0) > 0 && <button type="button" className="dash-link" onClick={() => onNavigate("orders")}>{m.dashSeeAllOrders}</button>}</div>
         {(data.recentOrders?.length ?? 0) === 0 ? <p className="dash-empty">{m.dashNoOrders}</p> : <ul className="dash-orders">
           {data.recentOrders!.map((order) => <li key={order.id}>
-            <span className="dash-order-main"><strong>{order.orderNumber}{order.customerName ? ` · ${order.customerName}` : ""}</strong><small>{new Date(order.createdAt).toLocaleDateString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></span>
+            <span className="dash-order-main"><strong><Link href={adminDetailPath(pathname, "orders", order.id)}>{order.orderNumber}</Link>{order.customerName ? ` · ${order.customerName}` : ""}</strong><small>{new Date(order.createdAt).toLocaleDateString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></span>
             <span className={`dash-badge dash-status-${order.status}`}>{statusName(order.status)}</span>
             <span className="dash-order-total">{money(order.totalMinor, order.currency)}</span>
           </li>)}

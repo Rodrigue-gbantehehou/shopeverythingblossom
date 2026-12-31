@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { getMessages, type Locale } from "@/lib/i18n";
 import { resolveProductImage } from "@/lib/catalog";
 import { ApiRequestError, useSession } from "@/lib/session";
+import type { AdminDetailSection } from "@/lib/admin-sections";
 
 
 export type Translation = { name: string; description: string | null; seoTitle: string | null; seoDescription: string | null };
@@ -51,7 +52,7 @@ export type NewsletterAudiencePreview = { campaign: NewsletterCampaign; sendEnab
 
 export type ContactRecord = { id: string; name: string; email: string; subject: string; message: string; locale: string; status: string; createdAt: string };
 
-export type ReviewRecord = { id: string; productId: string; authorId: string | null; rating: number; locale: string; title: string | null; content: string; status: string; createdAt: string };
+export type ReviewRecord = { id: string; productId: string; productNames?: Record<string, string>; authorId: string | null; rating: number; locale: string; title: string | null; content: string; status: string; createdAt: string };
 
 export type Shipment = { id: string; orderId: string; orderNumber: string; methodCode: string; carrier: string | null; trackingNumber: string | null; status: "pending" | "shipped" | "delivered"; cost: { amountMinor: number; currency: string }; shippedAt: string | null; deliveredAt: string | null };
 
@@ -71,7 +72,7 @@ export function adminRootPath(pathname: string): string {
 }
 
 /** Read-only page of a record, e.g. /fr/admin/orders/{id}. */
-export function adminDetailPath(pathname: string, resource: "orders", record: string): string {
+export function adminDetailPath(pathname: string, resource: AdminDetailSection, record: string): string {
   return `${adminRootPath(pathname)}/${resource}/${encodeURIComponent(record)}`;
 }
 
@@ -84,7 +85,8 @@ export function adminResourceFormPath(pathname: string, resource: string, record
   return `${adminRootPath(pathname)}/forms/${resource}/${record}`;
 }
 
-/** Commerce settings are not listed on purpose: authorised accounts open them at /admin?section=commerce. */
+/** "users" is the single Settings entry: team, roles and order alerts are its tabs.
+ * Commerce settings are not listed on purpose: authorised accounts open them at /admin?section=commerce. */
 export const adminNavGroups: { label: keyof Copy; items: Tab[] }[] = [
   { label: "adminGroupOverview", items: ["dashboard", "orders"] },
   { label: "adminGroupCatalog", items: ["products", "stock", "categories"] },
@@ -105,7 +107,7 @@ export const tabPermissionCodes: Record<Tab, string[]> = {
 };
 
 export function canAccessAdminTab(tab: Tab, permissions: string[]): boolean {
-  if (tab === "users") return permissions.includes("roles.read") || permissions.includes("permissions.read");
+  if (tab === "users") return ["roles.read", "permissions.read", "commerce_settings.read"].some((permission) => permissions.includes(permission));
   return tabPermissionCodes[tab].some((permission) => permissions.includes(permission));
 }
 
@@ -116,7 +118,7 @@ export function recordList<T>(value: T[] | { items?: T[] } | null): T[] {
   return value?.items ?? [];
 }
 
-export function ReadOnlyRecords({ title, note, headers, empty, rows, loadMoreProps, resource, action }: { title: string; note: string; headers: string[]; empty: string; rows: { id: string; label: string; cells: React.ReactNode[] }[]; loadMoreProps: Pick<ManagerProps, "hasMore" | "loadingMore" | "loadMore" | "m">; resource: ListResource; action?: React.ReactNode }) {
+export function ReadOnlyRecords({ title, note, headers, empty, rows, loadMoreProps, resource, action }: { title: string; note: string; headers: string[]; empty: string; rows: { id: string; label: string; cells: React.ReactNode[]; viewHref?: string }[]; loadMoreProps: Pick<ManagerProps, "hasMore" | "loadingMore" | "loadMore" | "m">; resource: ListResource; action?: React.ReactNode }) {
   return <section className="admin-section"><header className="admin-section-heading"><div><h2>{title}</h2><p>{note}</p></div>{action}</header><AdminTable headers={headers} emptyLabel={empty} rows={rows} /><LoadMoreButton resource={resource} props={loadMoreProps} /></section>;
 }
 

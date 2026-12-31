@@ -595,7 +595,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--cacao); outline
 .admin-form-page .admin-workspace > .admin-section > header:not(.admin-form-page-title) { display: none !important; }
 .admin-form-page .admin-workspace .admin-form { width: min(100%, 52rem); max-height: none; overflow: visible; }
 .admin-form-return:focus-visible { outline: 2px solid var(--admin-ink); outline-offset: 3px; }
-.admin-shell:not(.admin-form-page) .admin-workspace form:not(.admin-shipment-form):not(.admin-table-search-form):not(.admin-role-assignment-form):not(.commerce-settings-form) { display: none !important; }
+.admin-shell:not(.admin-form-page) .admin-workspace form:not(.admin-shipment-form):not(.admin-alerts-form):not(.admin-table-search-form):not(.admin-role-assignment-form):not(.commerce-settings-form) { display: none !important; }
 .admin-form-page .admin-workspace .admin-media-upload-page .admin-section-heading,
 .admin-form-page .admin-workspace .admin-media-upload-page .admin-media-tabs,
 .admin-form-page .admin-workspace .admin-media-upload-page .admin-media-toolbar,

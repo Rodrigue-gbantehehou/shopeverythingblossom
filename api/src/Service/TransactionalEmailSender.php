@@ -18,12 +18,16 @@ final readonly class TransactionalEmailSender
     ) {
     }
 
-    /** @param array<string, mixed> $context */
-    public function send(string $recipient, string $subject, string $template, string $locale, array $context = [], ?string $textTemplate = null): void
+    /**
+     * @param string|list<string>   $recipient
+     * @param array<string, mixed>  $context
+     * @param array<string, string> $pdfs    content by file name
+     */
+    public function send(string|array $recipient, string $subject, string $template, string $locale, array $context = [], ?string $textTemplate = null, array $pdfs = []): void
     {
         $email = (new TemplatedEmail())
             ->from(new Address($this->fromAddress, $this->fromName))
-            ->to($recipient)
+            ->to(...(array) $recipient)
             ->subject($subject)
             ->htmlTemplate($template)
             ->context($context + ['email_locale' => $locale === 'fr' ? 'fr' : 'en']);
@@ -31,6 +35,8 @@ final readonly class TransactionalEmailSender
         if ($textTemplate !== null) {
             $email->textTemplate($textTemplate);
         }
+
+        foreach ($pdfs as $name => $content) $email->attach($content, $name, 'application/pdf');
 
         $this->mailer->send($email);
     }

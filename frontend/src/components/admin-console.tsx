@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { getMessages, type Locale } from "@/lib/i18n";
 import { resolveProductImage } from "@/lib/catalog";
 import { ApiRequestError, useSession } from "@/lib/session";
+import { adminDetailFromPath } from "@/lib/admin-sections";
 import { UserAccessManager } from "./admin/access";
 import { ProductManager, CategoryManager } from "./admin/catalog";
 import { NewsletterSubscriberExport, CmsPageManager, FaqManager, NewsletterCampaignManager } from "./admin/content";
@@ -15,8 +16,9 @@ import { StockManager } from "./admin/stock";
 import { MediaManager, BannerManager } from "./admin/media";
 import { CustomerManager, OrderManager, CouponManager } from "./admin/sales";
 import { OrderDetailPage } from "./admin/order-detail";
+import { ContactDetailPage, CustomerDetailPage, ReviewDetailPage } from "./admin/record-details";
 import { CommerceSettingsManager } from "./commerce-settings-manager";
-import { Product, Category, Permission, Role, TeamMember, CmsPage, FaqItem, Customer, Order, Media, Banner, Coupon, DashboardData, NewsletterRecord, NewsletterCampaign, ContactRecord, ReviewRecord, Tab, ListResource, Copy, tabByFormResource, adminRootPath, adminResourceFormPath, adminNavGroups, canAccessAdminTab, recordList, ReadOnlyRecords } from "./admin/shared";
+import { Product, Category, Permission, Role, TeamMember, CmsPage, FaqItem, Customer, Order, Media, Banner, Coupon, DashboardData, NewsletterRecord, NewsletterCampaign, ContactRecord, ReviewRecord, Tab, ListResource, Copy, tabByFormResource, adminRootPath, adminDetailPath, adminResourceFormPath, adminNavGroups, canAccessAdminTab, recordList, ReadOnlyRecords } from "./admin/shared";
 
 export function AdminConsole({ locale }: { locale: Locale }) {
   const pathname = usePathname();
@@ -25,10 +27,12 @@ export function AdminConsole({ locale }: { locale: Locale }) {
   const formTab = formSegments ? tabByFormResource[formSegments[1]] ?? null : null;
   const formRecord = formSegments?.[2] ?? null;
   const isAdminFormPage = formTab !== null;
-  const orderId = pathname.match(/\/admin\/orders\/([^/]+)$/)?.[1] ?? null;
+  const detail = adminDetailFromPath(pathname);
+  const detailSection = detail?.section ?? null;
+  const listPath = adminRootPath(pathname);
   const m = getMessages(locale);
   const { request, signOut, isAuthenticated, isRestoring } = useSession();
-  const [tab, setTab] = useState<Tab>(formTab ?? (orderId ? "orders" : "dashboard"));
+  const [tab, setTab] = useState<Tab>(formTab ?? detailSection ?? "dashboard");
   const [accountPermissions, setAccountPermissions] = useState<string[] | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
@@ -39,7 +43,6 @@ export function AdminConsole({ locale }: { locale: Locale }) {
   const [pages, setPages] = useState<CmsPage[]>([]);
   const [faqs, setFaqs] = useState<FaqItem[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [customerDetail, setCustomerDetail] = useState<Customer | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [media, setMedia] = useState<Media[]>([]);
   const [banners, setBanners] = useState<Banner[]>([]);
@@ -88,7 +91,7 @@ export function AdminConsole({ locale }: { locale: Locale }) {
       }
       if (target === "pages") { const items = recordList(await request<CmsPage[] | { items: CmsPage[] }>("/api/v1/admin/pages?page=1&size=100", {}, { requiresAuth: true })); setPages(items); setHasMore((current) => ({ ...current, pages: items.length === 100 })); }
       if (target === "faqs") setFaqs(recordList(await request<FaqItem[] | { items: FaqItem[] }>("/api/v1/admin/faqs", {}, { requiresAuth: true })));
-      if (target === "customers") { const result = await request<Customer[] | { items: Customer[] }>("/api/v1/admin/customers?page=1&size=100", {}, { requiresAuth: true }); const items = recordList(result); setCustomers(items); setHasMore((current) => ({ ...current, customers: items.length === 100 })); setCustomerDetail(null); }
+      if (target === "customers") { const result = await request<Customer[] | { items: Customer[] }>("/api/v1/admin/customers?page=1&size=100", {}, { requiresAuth: true }); const items = recordList(result); setCustomers(items); setHasMore((current) => ({ ...current, customers: items.length === 100 })); }
       if (target === "orders") { const result = await request<Order[] | { items: Order[] }>("/api/v1/admin/orders?page=1&size=100", {}, { requiresAuth: true }); const items = recordList(result); setOrders(items); setHasMore((current) => ({ ...current, orders: items.length === 100 })); }
       if (target === "media") setMedia(recordList(await request<Media[] | { items: Media[] }>("/api/v1/admin/media", {}, { requiresAuth: true })));
       if (target === "banners") setBanners(recordList(await request<Banner[] | { items: Banner[] }>("/api/v1/admin/banners", {}, { requiresAuth: true })));
@@ -154,7 +157,7 @@ export function AdminConsole({ locale }: { locale: Locale }) {
   useEffect(() => { if (!isRestoring && isAuthenticated) void load(tab); }, [isAuthenticated, isRestoring, load, tab]);
 
   useEffect(() => { if (formTab && formTab !== tab) setTab(formTab); }, [formTab, tab]);
-  useEffect(() => { if (orderId) setTab("orders"); }, [orderId]);
+  useEffect(() => { if (detailSection) setTab(detailSection); }, [detailSection]);
   useEffect(() => {
     if (isRestoring || !isAuthenticated || !accountPermissions?.includes("dashboard.read")) return;
     let current = true;
@@ -219,7 +222,7 @@ export function AdminConsole({ locale }: { locale: Locale }) {
       <nav className="admin-nav" aria-label={m.adminSections}>{adminNavGroups.map((group) => {
         const visibleItems = accountPermissions === null ? [] : group.items.filter((key) => canAccessAdminTab(key, accountPermissions));
         if (!visibleItems.length) return null;
-        return <div className="admin-nav-group" key={group.label}><p className="admin-nav-heading">{m[group.label]}</p>{visibleItems.map((key) => <button type="button" key={key} aria-current={tab === key ? "page" : undefined} onClick={() => { if (isAdminFormPage || orderId) router.push(adminRootPath(pathname)); setTab(key); setError(""); setNotice(""); setSidebarOpen(false); }}><AdminNavIcon tab={key} />{m[tabMessageKey[key]]}{(navCounts[key] ?? 0) > 0 && <span className="adm-pill">{navCounts[key]}</span>}</button>)}</div>;
+        return <div className="admin-nav-group" key={group.label}><p className="admin-nav-heading">{m[group.label]}</p>{visibleItems.map((key) => <button type="button" key={key} aria-current={tab === key ? "page" : undefined} onClick={() => { if (isAdminFormPage || detail) router.push(adminRootPath(pathname)); setTab(key); setError(""); setNotice(""); setSidebarOpen(false); }}><AdminNavIcon tab={key} />{m[tabMessageKey[key]]}{(navCounts[key] ?? 0) > 0 && <span className="adm-pill">{navCounts[key]}</span>}</button>)}</div>;
       })}</nav>
       <div className="admin-sidebar-footer"><Link className="admin-store-link" href={`/${locale}`}>{m.viewStore}</Link><button type="button" className="admin-signout" onClick={() => void signOut()}><span aria-hidden="true">⏻</span>{m.signOut}</button></div>
     </aside>
@@ -236,27 +239,35 @@ export function AdminConsole({ locale }: { locale: Locale }) {
       {tab === "products" && <ProductManager locale={locale} products={products} categories={categories} canManageImages={accountPermissions?.includes("catalog.manage") === true && accountPermissions.includes("media.read")} canUploadMedia={accountPermissions?.includes("media.manage") === true} showForm={isAdminFormPage} formRecord={formRecord} busy={busy} m={m} submit={submit} hasMore={hasMore} loadingMore={loadingMore} loadMore={loadMore} />}
       {tab === "stock" && <StockManager locale={locale} products={products} m={m} onUpdated={(updated) => setProducts((items) => items.map((item) => item.id === updated.id ? { ...item, stockQuantity: updated.stockQuantity } : item))} onOpenProduct={(id) => router.push(adminResourceFormPath(pathname, "products", id))} />}
       {tab === "categories" && <CategoryManager locale={locale} categories={categories} busy={busy} m={m} submit={submit} hasMore={hasMore} loadingMore={loadingMore} loadMore={loadMore} />}
-    {tab === "users" && <UserAccessManager locale={locale} initialView={formSegments?.[1] === "roles" ? "roles" : formSegments?.[1] === "permissions" ? "permissions" : "members"} formRecord={formRecord} teamMembers={teamMembers} roles={roles} permissions={permissions} canAssignRoles={accountPermissions?.includes("users.assign_roles") === true} canReadRoles={accountPermissions?.includes("roles.read") === true} canManageRoles={accountPermissions?.includes("roles.manage") === true} canReadPermissions={accountPermissions?.includes("permissions.read") === true} canManagePermissions={accountPermissions?.includes("permissions.manage") === true} busy={busy} m={m} submit={submit} hasMore={hasMore} loadingMore={loadingMore} loadMore={loadMore} />}
+    {tab === "users" && <UserAccessManager locale={locale} initialView={formSegments?.[1] === "roles" ? "roles" : formSegments?.[1] === "permissions" ? "permissions" : "members"} formRecord={formRecord} teamMembers={teamMembers} roles={roles} permissions={permissions} canAssignRoles={accountPermissions?.includes("users.assign_roles") === true} canReadRoles={accountPermissions?.includes("roles.read") === true} canManageRoles={accountPermissions?.includes("roles.manage") === true} canReadPermissions={accountPermissions?.includes("permissions.read") === true} canManagePermissions={accountPermissions?.includes("permissions.manage") === true} canReadAlerts={accountPermissions?.includes("commerce_settings.read") === true} canManageAlerts={accountPermissions?.includes("commerce_settings.manage") === true} busy={busy} m={m} submit={submit} hasMore={hasMore} loadingMore={loadingMore} loadMore={loadMore} />}
       {tab === "commerce" && <CommerceSettingsManager locale={locale} canManage={accountPermissions?.includes("commerce_settings.manage") === true} />}
       {tab === "pages" && <CmsPageManager locale={locale} pages={pages} busy={busy} m={m} submit={submit} listProps={{ hasMore, loadingMore, loadMore, m }} />}
       {tab === "faqs" && <FaqManager locale={locale} faqs={faqs} busy={busy} m={m} submit={submit} />}
-      {tab === "customers" && <CustomerManager locale={locale} customers={customers} selected={customerDetail} canManage={accountPermissions?.includes("customers.manage") ?? false} canReadOrders={accountPermissions?.includes("orders.read") ?? false} setActive={(customer, active) => void submit(`/api/v1/admin/customers/${encodeURIComponent(customer.id)}`, "PUT", { active }, m.adminSaved, () => { setCustomers((rows) => rows.map((row) => row.id === customer.id ? { ...row, active } : row)); void request<Customer>(`/api/v1/admin/customers/${encodeURIComponent(customer.id)}`, {}, { requiresAuth: true }).then(setCustomerDetail).catch((reason) => setError(reason instanceof Error ? reason.message : m.requestFailed)); })} select={async (id) => { try { setCustomerDetail(await request<Customer>(`/api/v1/admin/customers/${encodeURIComponent(id)}`, {}, { requiresAuth: true })); setError(""); } catch (reason) { setError(reason instanceof Error ? reason.message : m.requestFailed); } }} busy={busy} listProps={{ hasMore, loadingMore, loadMore, m }} />}
-      {/* The list stays mounted behind a detail page, so its tab, search and loaded rows are kept on return. */}
-      {tab === "orders" && <div hidden={orderId !== null}><OrderManager locale={locale} orders={orders} listProps={{ hasMore, loadingMore, loadMore, m }} /></div>}
-      {tab === "orders" && orderId && <OrderDetailPage key={orderId} id={orderId} locale={locale} m={m} backHref={adminRootPath(pathname)} canManage={accountPermissions?.includes("orders.manage") === true} />}
+      {/* A list stays mounted behind its detail page, so its tab, search and loaded rows are kept on return. */}
+      {tab === "customers" && <div hidden={detail !== null}><CustomerManager customers={customers} listProps={{ hasMore, loadingMore, loadMore, m }} /></div>}
+      {tab === "customers" && detailSection === "customers" && detail && <CustomerDetailPage key={detail.id} id={detail.id} locale={locale} m={m} backHref={listPath} canManage={accountPermissions?.includes("customers.manage") === true} canReadOrders={accountPermissions?.includes("orders.read") === true} onUpdated={(updated) => setCustomers((rows) => rows.map((row) => row.id === updated.id ? updated : row))} />}
+      {tab === "orders" && <div hidden={detail !== null}><OrderManager locale={locale} orders={orders} listProps={{ hasMore, loadingMore, loadMore, m }} /></div>}
+      {tab === "orders" && detailSection === "orders" && detail && <OrderDetailPage key={detail.id} id={detail.id} locale={locale} m={m} backHref={listPath} canManage={accountPermissions?.includes("orders.manage") === true} onUpdated={(updated) => setOrders((rows) => rows.map((row) => row.id === updated.id ? { ...row, status: updated.status } : row))} />}
       {tab === "media" && <MediaManager uploadOnly={isAdminFormPage && formRecord === "new"} media={media} m={m} refresh={() => load("media")} onUploaded={(uploaded) => setMedia((items) => [uploaded, ...items.filter((item) => item.path !== uploaded.path)])} reportError={reportAdminError} />}
       {tab === "banners" && <BannerManager banners={banners} locale={locale} canUploadMedia={accountPermissions?.includes("media.manage") === true} busy={busy} m={m} submit={submit} refresh={() => load("banners")} reportError={reportAdminError} />}
       {tab === "coupons" && <CouponManager coupons={coupons} locale={locale} busy={busy} m={m} submit={submit} />}
       {tab === "newsletter" && <div className="admin-stack"><NewsletterCampaignManager campaigns={newsletterCampaigns} locale={locale} canManage={accountPermissions?.includes("newsletter.manage") === true} busy={busy} m={m} submit={submit} reportError={reportAdminError} /><ReadOnlyRecords title={m.adminNewsletter} note={m.newsletterAdminNote} headers={[m.email, m.language, m.consentRecorded, m.unsubscribed]} empty={m.noAdminRecords} rows={newsletterRecords.map((r) => ({ id: r.id, label: r.email, cells: [r.locale.toUpperCase(), new Date(r.consentAt).toLocaleString(locale), r.unsubscribedAt ? new Date(r.unsubscribedAt).toLocaleString(locale) : m.no] }))} loadMoreProps={{ hasMore, loadingMore, loadMore, m }} resource="newsletter" action={<NewsletterSubscriberExport locale={locale} m={m} />} /></div>}
-      {tab === "contacts" && <ReadOnlyRecords title={m.adminContacts} note={m.contactAdminNote} headers={[m.contactName, m.email, m.contactSubject, m.adminStatus, m.createdAt, m.message, m.moderationAction]} empty={m.noAdminRecords} rows={contactRecords.map((r) => ({ id: r.id, label: r.name, cells: [r.email, r.subject, r.status, new Date(r.createdAt).toLocaleString(locale), r.message, <select aria-label={m.moderationAction} value={r.status} disabled={busy} onChange={(event) => void submit(`/api/v1/admin/contact-messages/${encodeURIComponent(r.id)}`, "PUT", { status: event.target.value }, m.adminSaved)}><option value="new">{m.messageStatusNew}</option><option value="read">{m.messageStatusRead}</option><option value="closed">{m.messageStatusClosed}</option></select>] }))} loadMoreProps={{ hasMore, loadingMore, loadMore, m }} resource="contacts" />}
-      {tab === "reviews" && <ReadOnlyRecords title={m.adminReviews} note={m.reviewAdminNote} headers={[m.reviewContent, m.rating, m.adminStatus, m.createdAt, m.moderationAction]} empty={m.noAdminRecords} rows={reviewRecords.map((r) => ({ id: r.id, label: r.title || r.content, cells: [r.rating, r.status, new Date(r.createdAt).toLocaleString(locale), <select aria-label={m.moderationAction} value={r.status} disabled={busy} onChange={(event) => void submit(`/api/v1/admin/reviews/${encodeURIComponent(r.id)}`, "PUT", { status: event.target.value }, m.adminSaved)}><option value="pending">{m.reviewStatusPending}</option><option value="approved">{m.reviewStatusApproved}</option><option value="rejected">{m.reviewStatusRejected}</option></select>] }))} loadMoreProps={{ hasMore, loadingMore, loadMore, m }} resource="reviews" />}
+      {tab === "contacts" && <div hidden={detail !== null}><ReadOnlyRecords title={m.adminContacts} note={m.contactAdminNote} headers={[m.contactName, m.email, m.contactSubject, m.adminStatus, m.createdAt, m.message, m.moderationAction]} empty={m.noAdminRecords} rows={contactRecords.map((r) => ({ id: r.id, label: r.name, cells: [r.email, r.subject, r.status, new Date(r.createdAt).toLocaleString(locale), excerpt(r.message), <select aria-label={m.moderationAction} value={r.status} disabled={busy} onChange={(event) => void submit(`/api/v1/admin/contact-messages/${encodeURIComponent(r.id)}`, "PUT", { status: event.target.value }, m.adminSaved)}><option value="new">{m.messageStatusNew}</option><option value="read">{m.messageStatusRead}</option><option value="closed">{m.messageStatusClosed}</option></select>], viewHref: adminDetailPath(pathname, "contacts", r.id) }))} loadMoreProps={{ hasMore, loadingMore, loadMore, m }} resource="contacts" /></div>}
+      {tab === "contacts" && detailSection === "contacts" && detail && <ContactDetailPage key={detail.id} id={detail.id} locale={locale} m={m} backHref={listPath} canManage={accountPermissions?.includes("contact.manage") === true} onUpdated={(updated) => setContactRecords((rows) => rows.map((row) => row.id === updated.id ? updated : row))} />}
+      {tab === "reviews" && <div hidden={detail !== null}><ReadOnlyRecords title={m.adminReviews} note={m.reviewAdminNote} headers={[m.reviewTitleColumn, m.reviewContent, m.rating, m.adminStatus, m.createdAt, m.moderationAction]} empty={m.noAdminRecords} rows={reviewRecords.map((r) => ({ id: r.id, label: r.title || "—", cells: [excerpt(r.content), r.rating, r.status, new Date(r.createdAt).toLocaleString(locale), <select aria-label={m.moderationAction} value={r.status} disabled={busy} onChange={(event) => void submit(`/api/v1/admin/reviews/${encodeURIComponent(r.id)}`, "PUT", { status: event.target.value }, m.adminSaved)}><option value="pending">{m.reviewStatusPending}</option><option value="approved">{m.reviewStatusApproved}</option><option value="rejected">{m.reviewStatusRejected}</option></select>], viewHref: adminDetailPath(pathname, "reviews", r.id) }))} loadMoreProps={{ hasMore, loadingMore, loadMore, m }} resource="reviews" /></div>}
+      {tab === "reviews" && detailSection === "reviews" && detail && <ReviewDetailPage key={detail.id} id={detail.id} locale={locale} m={m} backHref={listPath} canManage={accountPermissions?.includes("reviews.manage") === true} onUpdated={(updated) => setReviewRecords((rows) => rows.map((row) => row.id === updated.id ? updated : row))} />}
     </div>}
       </div>
     </section>
   </main>;
 }
 
-export const tabMessageKey: Record<Tab, keyof Copy> = { dashboard: "adminDashboard", stock: "adminStock", products: "adminProducts", categories: "adminCategories", roles: "adminRoles", permissions: "adminPermissions", users: "teamSectionLabel", commerce: "commerceSettings", pages: "adminContentPages", faqs: "adminFaqs", customers: "adminCustomers", orders: "adminOrders", media: "adminMedia", banners: "adminBanners", coupons: "adminCoupons", newsletter: "adminNewsletter", contacts: "adminContacts", reviews: "adminReviews" };
+/** Short preview for a list; the full text is on the detail page. */
+function excerpt(text: string): string {
+  return text.length > 120 ? `${text.slice(0, 120).trimEnd()}…` : text;
+}
+
+export const tabMessageKey: Record<Tab, keyof Copy> = { dashboard: "adminDashboard", stock: "adminStock", products: "adminProducts", categories: "adminCategories", roles: "adminRoles", permissions: "adminPermissions", users: "adminSettings", commerce: "commerceSettings", pages: "adminContentPages", faqs: "adminFaqs", customers: "adminCustomers", orders: "adminOrders", media: "adminMedia", banners: "adminBanners", coupons: "adminCoupons", newsletter: "adminNewsletter", contacts: "adminContacts", reviews: "adminReviews" };
 
 export function AdminNavIcon({ tab }: { tab: Tab }) {
   const shared = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };

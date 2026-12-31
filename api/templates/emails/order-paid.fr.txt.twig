@@ -1,0 +1,23 @@
+{% set duplicate = order_status == 'paid_refund_due' %}
+{{ duplicate ? 'Second paiement reçu' : 'Paiement reçu' }}
+
+{% if duplicate %}Nous avons reçu un second paiement pour des articles déjà payés. Il concerne la commande {{ order_number }}. La boutique vous contactera pour vous le rembourser.{% else %}Merci. Nous avons bien reçu le paiement de votre commande {{ order_number }}, passée le {{ order_date }}.{% endif %}
+
+{% if order_status == 'paid_stock_review' %}La boutique vérifie la disponibilité de vos articles et vous contactera si nécessaire.
+
+{% endif %}
+{% for item in items %}- {{ item.name }} x {{ item.quantity }} : {{ item.total }}
+{% endfor %}{% if discount %}Réduction : -{{ discount }}
+{% endif %}Total payé : {{ total }}
+{% if network %}Payé avec {{ network }}
+{% endif %}
+
+{% if has_receipt %}Votre reçu de paiement est joint à cet e-mail en PDF.
+
+{% endif %}
+{% if not duplicate %}Livraison
+La boutique vous contactera pour convenir de la livraison et de son prix. Aucun frais de livraison n’est inclus dans ce paiement.
+
+{% endif %}
+Une question ? Écrivez-nous et indiquez votre numéro de commande :
+{{ contact_url }}

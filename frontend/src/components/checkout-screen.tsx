@@ -178,7 +178,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
         if (status.paymentStatus === "paid") {
           setPaymentVerificationPending(false);
           setPaymentVerificationDelayed(false);
-          setPaymentNotice(status.orderStatus === "paid_refund_due" ? m.checkoutPaymentDuplicate : status.orderStatus === "paid_stock_review" ? m.checkoutPaymentStockReview : m.checkoutPaymentConfirmed);
+          setPaymentNotice(`${status.orderStatus === "paid_refund_due" ? m.checkoutPaymentDuplicate : status.orderStatus === "paid_stock_review" ? m.checkoutPaymentStockReview : m.checkoutPaymentConfirmed} ${m.checkoutPaidOrderNumber.replace("{number}", status.orderNumber)}`);
           idempotencyKey.current = null;
           sessionStorage.removeItem(ACTIVE_PAYMENT_KEY);
           window.history.replaceState({}, document.title, window.location.pathname);

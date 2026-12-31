@@ -7,6 +7,7 @@ use App\Dto\UpdateShipmentInput;
 use App\Entity\CustomerOrder;
 use App\Entity\Shipment;
 use App\Service\ApiResponseFactory;
+use App\Service\OrderFulfilmentService;
 use App\Service\ShipmentStatusEmailNotifier;
 use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Attributes as OA;
@@ -41,10 +42,15 @@ final class AdminShipmentController
         #[MapRequestPayload(acceptFormat: 'json', validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)] CreateShipmentInput $input,
         EntityManagerInterface $em,
         ApiResponseFactory $responses,
+        OrderFulfilmentService $fulfilment,
     ): JsonResponse {
         $order = $em->find(CustomerOrder::class, strtolower($orderId));
         if (!$order instanceof CustomerOrder) {
             return $this->private($responses->failure([['status' => '404', 'code' => 'not_found', 'message' => 'Order not found.']], Response::HTTP_NOT_FOUND));
+        }
+
+        if (!$fulfilment->canShip($order)) {
+            return $this->private($responses->failure([['status' => '409', 'code' => 'order_not_shippable', 'message' => 'Only a paid order can be shipped.']], Response::HTTP_CONFLICT));
         }
 
         $shipment = new Shipment($order, trim($input->methodCode), $input->costMinor, $input->currency);
@@ -63,6 +69,7 @@ final class AdminShipmentController
         EntityManagerInterface $em,
         ApiResponseFactory $responses,
         ShipmentStatusEmailNotifier $notifications,
+        OrderFulfilmentService $fulfilment,
     ): JsonResponse {
         $shipment = $em->find(Shipment::class, strtolower($id));
         if (!$shipment instanceof Shipment) {
@@ -78,7 +85,10 @@ final class AdminShipmentController
             return $this->private($responses->failure([['status' => '409', 'code' => 'invalid_shipment_transition', 'message' => 'Shipment status can only progress from pending to shipped and from shipped to delivered.']], Response::HTTP_CONFLICT));
         }
 
-        $em->flush();
+        $em->wrapInTransaction(function () use ($em, $shipment, $fulfilment): void {
+            $em->flush();
+            $fulfilment->syncStatus($shipment->getOrder());
+        });
         if ($shipment->getStatus() !== $previousStatus && in_array($shipment->getStatus(), ['shipped', 'delivered'], true)) {
             $notifications->notify($shipment);
         }

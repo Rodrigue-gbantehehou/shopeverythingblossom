@@ -191,4 +191,14 @@
 .admin-shell .admin-detail-history li:last-child { border-left-color: var(--adm-brand); }
 .admin-shell .admin-detail-history time { display: block; color: var(--adm-muted); font-size: .8rem; }
 .admin-shell .admin-table a.admin-table-action { display: inline-block; text-decoration: none; }
+.admin-shell .admin-alerts-form { display: grid; gap: 1rem; max-width: 40rem; }
+.admin-shell .admin-alerts-form .inline-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: .75rem; margin: 0; padding: 0; }
+.admin-shell .admin-alerts-form .inline-actions .button { margin: 0; }
+.admin-shell .admin-alerts-form small, .admin-shell .admin-alerts-hint { margin: 0; color: var(--adm-muted); font-size: .8rem; font-weight: 400; }
+.admin-shell .admin-detail-text { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.6; }
+.admin-shell .admin-detail-action { margin-top: 1rem; }
+.admin-shell .admin-detail-select { width: 100%; min-height: 2.5rem; border: 1px solid var(--adm-line); border-radius: 8px; padding: .45rem .7rem; background: #fff; color: var(--adm-ink); font: inherit; }
+.admin-shell .admin-detail-lines li { align-items: center; }
+.admin-shell .admin-detail-lines li > span:first-child { flex: 1; }
+.admin-shell :is(.admin-detail-lines, .dash-orders) a { color: var(--adm-brand); font-weight: 600; }
 @media (max-width: 900px) { .admin-shell .admin-detail-grid { grid-template-columns: minmax(0, 1fr); } }

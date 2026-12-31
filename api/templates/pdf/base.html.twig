@@ -1,0 +1,38 @@
+{# Base of every PDF. Dompdf has no flex or grid: use tables. Page numbers are added by PdfRenderer. #}
+<!doctype html>
+<html lang="{{ locale }}">
+  <head>
+    <meta charset="utf-8">
+    <title>{% block title %}{% endblock %}</title>
+    <style>
+      @page { margin: 125px 48px 70px; }
+      body { margin: 0; color: #35292B; font-family: "DejaVu Sans", sans-serif; font-size: 10px; line-height: 1.45; }
+      header { position: fixed; top: -95px; left: 0; right: 0; height: 75px; border-bottom: 2px solid #82032B; }
+      header table, .items, .total, .facts { width: 100%; border-collapse: collapse; }
+      header td { padding: 0; vertical-align: top; }
+      .contact { text-align: right; color: #4D3B3F; font-size: 9px; }
+      footer { position: fixed; bottom: -40px; left: 0; right: 0; height: 20px; border-top: 1px solid #E5DEDC; padding-top: 6px; color: #6B5F62; font-size: 8px; }
+      h1 { margin: 0 0 14px; color: #82032B; font-size: 20px; line-height: 1.2; }
+      p { margin: 0 0 10px; }
+      .facts { margin-bottom: 18px; }
+      .facts td { width: 50%; padding: 0 12px 0 0; vertical-align: top; }
+      .label { color: #6B5F62; }
+      .items th { padding: 7px 6px; border-bottom: 1px solid #35292B; background: #F8F5F1; text-align: left; font-size: 9px; }
+      .items td { padding: 7px 6px; border-bottom: 1px solid #E5DEDC; vertical-align: top; word-wrap: break-word; }
+      .items tr { page-break-inside: avoid; }
+      .items .number, .total .number { text-align: right; white-space: nowrap; }
+      .total { margin: 12px 0 18px; page-break-inside: avoid; }
+      .total td { padding: 4px 6px; }
+      .total .due td { border-top: 1px solid #35292B; font-size: 13px; font-weight: bold; }
+      .note { padding: 9px 12px; background: #FFF8F7; border-left: 3px solid #EE9FA8; page-break-inside: avoid; }
+    </style>
+  </head>
+  <body>
+    <header><table><tr>
+      <td>{% if logo %}<img src="{{ logo }}" alt="{{ store_name }}" height="58">{% else %}<strong>{{ store_name }}</strong>{% endif %}</td>
+      <td class="contact">{% for line in store_contact %}{{ line }}<br>{% endfor %}{{ store_site }}</td>
+    </tr></table></header>
+    <footer>{% block footer %}{{ store_name }}{% endblock %}</footer>
+    {% block content %}{% endblock %}
+  </body>
+</html>

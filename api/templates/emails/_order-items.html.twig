@@ -1,0 +1,5 @@
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 20px;border-collapse:collapse;font-size:15px;line-height:1.5">
+  {% for item in items %}<tr><td style="padding:10px 12px 10px 0;border-bottom:1px solid #E5DEDC">{{ item.name }} × {{ item.quantity }}</td><td align="right" style="padding:10px 0;border-bottom:1px solid #E5DEDC;white-space:nowrap">{{ item.total }}</td></tr>
+  {% endfor %}{% if discount %}<tr><td style="padding:10px 12px 0 0">{{ discount_label }}</td><td align="right" style="padding:10px 0 0;white-space:nowrap">-{{ discount }}</td></tr>{% endif %}
+  <tr><td style="padding:10px 12px 0 0;color:#35292B;font-weight:bold">{{ total_label }}</td><td align="right" style="padding:10px 0 0;color:#35292B;font-weight:bold;white-space:nowrap">{{ total }}</td></tr>
+</table>

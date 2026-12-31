@@ -1,0 +1,27 @@
+{% extends 'pdf/base.html.twig' %}
+{% set fr = locale == 'fr' %}
+{% block title %}{{ fr ? 'Reçu de paiement' : 'Payment receipt' }} {{ order_number }}{% endblock %}
+{% block footer %}{{ store_name }} · {{ fr ? 'Reçu de paiement, commande' : 'Payment receipt, order' }} {{ order_number }}{% endblock %}
+{% block content %}
+  <h1>{{ fr ? 'Reçu de paiement' : 'Payment receipt' }}</h1>
+  <table class="facts"><tr>
+    <td>
+      <span class="label">{{ fr ? 'Commande' : 'Order' }}</span> <strong>{{ order_number }}</strong><br>
+      <span class="label">{{ fr ? 'Paiement reçu le' : 'Payment received on' }}</span> {{ paid_at }} {{ fr ? '(heure du Bénin)' : '(Benin time)' }}<br>
+      {% if network %}<span class="label">{{ fr ? 'Payé avec' : 'Paid with' }}</span> {{ network }}<br>{% endif %}
+      {% if reference %}<span class="label">{{ fr ? 'Référence FeexPay' : 'FeexPay reference' }}</span> {{ reference }}{% endif %}
+    </td>
+    <td><span class="label">{{ fr ? 'Client' : 'Customer' }}</span><br>{% if customer_name %}<strong>{{ customer_name }}</strong><br>{% endif %}{{ customer_email }}</td>
+  </tr></table>
+  <table class="items">
+    <thead><tr><th style="width:52%">{{ fr ? 'Article' : 'Item' }}</th><th class="number" style="width:10%">{{ fr ? 'Qté' : 'Qty' }}</th><th class="number" style="width:19%">{{ fr ? 'Prix unitaire' : 'Unit price' }}</th><th class="number" style="width:19%">{{ fr ? 'Montant' : 'Amount' }}</th></tr></thead>
+    <tbody>{% for item in items %}<tr><td>{{ item.name }}</td><td class="number">{{ item.quantity }}</td><td class="number">{{ item.unit }}</td><td class="number">{{ item.total }}</td></tr>{% endfor %}</tbody>
+  </table>
+  <table class="total">
+    {% if discount %}<tr><td>{{ fr ? 'Réduction' : 'Discount' }}</td><td class="number">-{{ discount }}</td></tr>{% endif %}
+    {% if shipping %}<tr><td>{{ fr ? 'Livraison' : 'Delivery' }}</td><td class="number">{{ shipping }}</td></tr>{% endif %}
+    <tr class="due"><td>{{ fr ? 'Total payé' : 'Total paid' }}</td><td class="number">{{ total }}</td></tr>
+  </table>
+  {% if order_status == 'paid_refund_due' %}<p class="note">{{ fr ? 'Ce paiement concerne des articles déjà payés. La boutique vous contactera pour vous le rembourser.' : 'This payment is for items you had already paid for. The store will contact you to refund it.' }}</p>
+  {% elseif not shipping %}<p class="note">{{ fr ? 'La livraison n’est pas incluse dans ce montant. La boutique vous contactera pour convenir de la livraison et de son prix.' : 'Delivery is not included in this amount. The store will contact you to agree on delivery and its price.' }}</p>{% endif %}
+{% endblock %}

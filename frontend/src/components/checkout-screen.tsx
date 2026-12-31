@@ -317,8 +317,8 @@ export function CheckoutScreen({ locale, retryOrderId = null }: { locale: Locale
     cart_multiple_currencies: m.checkoutBlockerCurrency,
     shipping_rate_missing: m.checkoutBlockerShipping,
     payment_provider_credentials_missing: m.checkoutBlockerProvider,
-    payment_provider_webhook_secret_missing: m.checkoutBlockerWebhookSecret,
-    server_side_payment_verification_missing: m.checkoutBlockerVerification,
+    payment_provider_webhook_secret_missing: m.checkoutBlockerProvider,
+    server_side_payment_verification_missing: m.checkoutBlockerProvider,
     payment_currency_unsupported: m.checkoutBlockerPaymentCurrency,
     checkout_disabled_by_owner: m.checkoutBlockerOwnerDisabled,
     shipping_methods_missing: m.checkoutBlockerShipping,
@@ -544,7 +544,7 @@ export function CheckoutScreen({ locale, retryOrderId = null }: { locale: Locale
             {!checkoutReady && !retryPaid && !retryProblem && !(cartIsEmpty && visibleBlockers.length === 0) && !activePayment && !paymentVerificationPending && !paymentNotice && <div className={styles.availability} role={quoteError ? "alert" : "status"}>
               <strong>{m.checkoutUnavailable}</strong>
               <p>{quoteError ? m.checkoutQuoteError : m.checkoutAvailabilityNote}</p>
-              {visibleBlockers.length > 0 && <ul>{visibleBlockers.map((blocker) => <li key={blocker}>{blockerLabel(blocker)}</li>)}</ul>}
+              {visibleBlockers.length > 0 && <ul>{[...new Set(visibleBlockers.map(blockerLabel))].map((label) => <li key={label}>{label}</li>)}</ul>}
               {quoteError && <button type="button" onClick={() => void loadQuote()}>{m.retry}</button>}
             </div>}
 

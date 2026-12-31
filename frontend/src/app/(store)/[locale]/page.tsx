@@ -167,23 +167,6 @@ export default async function HomePage({
         </nav>}
       </section>
 
-      <section className="home-facts" aria-label={messages.homeFactsLabel}>
-        <ul>
-          <li>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z" /><circle cx="7" cy="18" r="1.6" /><circle cx="17.5" cy="18" r="1.6" /></svg>
-            <span><strong>{messages.homeFactDelivery}</strong><small>{messages.homeFactDeliveryNote}</small></span>
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M10.5 18h3" /></svg>
-            <span><strong>{messages.homeFactPayment}</strong><small>{messages.homeFactPaymentNote}</small></span>
-          </li>
-          {whatsappHref && <li>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.5 19z" /><path d="M8.5 10.5h7M8.5 13.5h4.5" /></svg>
-            <span><a href={whatsappHref} target="_blank" rel="noopener noreferrer">{messages.homeFactHelp}</a><small>{messages.homeFactHelpNote}</small></span>
-          </li>}
-        </ul>
-      </section>
-
       {homeGridProducts.length > 0 && <section className="home-product-section" aria-labelledby="home-products-title">
         <div className="section-heading">
           <div>
@@ -246,6 +229,23 @@ export default async function HomePage({
           </div>
         </div>
       </section>}
+
+      <section className="home-facts" aria-label={messages.homeFactsLabel}>
+        <ul>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z" /><circle cx="7" cy="18" r="1.6" /><circle cx="17.5" cy="18" r="1.6" /></svg>
+            <span><strong>{messages.homeFactDelivery}</strong><small>{messages.homeFactDeliveryNote}</small></span>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M10.5 18h3" /></svg>
+            <span><strong>{messages.homeFactPayment}</strong><small>{messages.homeFactPaymentNote}</small></span>
+          </li>
+          {whatsappHref && <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.5 19z" /><path d="M8.5 10.5h7M8.5 13.5h4.5" /></svg>
+            <span><a href={whatsappHref} target="_blank" rel="noopener noreferrer">{messages.homeFactHelp}</a><small>{messages.homeFactHelpNote}</small></span>
+          </li>}
+        </ul>
+      </section>
 
       {faqs.length > 0 && <section className="home-faq-section" aria-labelledby="home-faq-title">
         <div className="home-faq-section-inner home-faq-columns">

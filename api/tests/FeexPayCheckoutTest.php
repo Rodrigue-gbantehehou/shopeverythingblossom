@@ -429,11 +429,11 @@ final class FeexPayCheckoutTest extends CheckoutTestCase
         self::assertResponseStatusCodeSame(401);
 
         $container = static::getContainer();
-        $body = (string) $container->get(AdminOrderController::class)->show($intent['orderId'], $this->em(), $container->get(ApiResponseFactory::class))->getContent();
+        $body = (string) $container->get(AdminOrderController::class)->show($intent['orderId'], $this->em(), $container->get(ApiResponseFactory::class), $container->get(\App\Service\OrderCancellationService::class))->getContent();
         $order = json_decode($body, true)['data'];
         self::assertSame('processing', $order['status']);
         self::assertCount(1, $order['payments']);
-        self::assertSame(['id', 'provider', 'channel', 'channelName', 'reference', 'status', 'failureCode', 'amountMinor', 'currency', 'chargedMinor', 'ngnPerThousandXof', 'rateDate', 'createdAt'], array_keys($order['payments'][0]));
+        self::assertSame(['id', 'provider', 'channel', 'channelName', 'reference', 'status', 'failureCode', 'amountMinor', 'currency', 'chargedMinor', 'ngnPerThousandXof', 'rateDate', 'createdAt', 'refundDue', 'refund'], array_keys($order['payments'][0]));
         self::assertSame(['feexpay', 'mtn', 'paid', 4000], [$order['payments'][0]['provider'], $order['payments'][0]['channel'], $order['payments'][0]['status'], $order['payments'][0]['amountMinor']]);
         self::assertNotEmpty($order['payments'][0]['reference']);
         self::assertStringNotContainsString('97000000', $body, 'The payer phone is not sent.');

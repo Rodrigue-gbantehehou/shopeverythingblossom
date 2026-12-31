@@ -116,6 +116,8 @@ Ce document décrit le contrat backend produit après la décision du 2026-12-14
 | `GET` | `/api/v1/admin/order-alerts` | permission `commerce_settings.read` | Lire les alertes de commande (`enabled`, `recipients`, `locale`) |
 | `PUT` | `/api/v1/admin/order-alerts` | permission `commerce_settings.manage` | Enregistrer les alertes, 5 adresses au maximum |
 | `POST` | `/api/v1/admin/order-alerts/test` | permission `commerce_settings.manage` | Envoyer un e-mail de test aux adresses enregistrées (`502` si le serveur d'envoi refuse) |
+| `POST` | `/api/v1/admin/orders/{id}/cancellation` | permission `orders.manage` | Annuler une commande non expédiée : `reason`, `expectedStatus`. `409` : `order_changed`, `order_now_paid`, `order_shipped`, `order_not_cancellable`, `payment_unreadable`, `order_busy`. Aucun argent n'est envoyé |
+| `POST` | `/api/v1/admin/orders/{id}/refunds` | permission `orders.manage` | Noter un remboursement déjà fait : `paymentId`, `amountMinor`, `refundedOn`, `method` (`mobile_money`, `bank_transfer`, `cash`, `other`), `reference`. `409` : `already_refunded`, `refund_not_due`, `order_busy` |
 | `GET` | `/api/v1/admin/orders/{orderId}/shipments` | permission `orders.read` | Lister les expéditions d'une commande |
 | `POST` | `/api/v1/admin/orders/{orderId}/shipments` | permission `orders.manage` | Enregistrer une expédition avec méthode, coût et devise fournis par l'opérateur ; `409 order_not_shippable` si la commande n'est pas payée |
 | `PUT` | `/api/v1/admin/shipments/{id}` | permission `orders.manage` | Mettre à jour les données de suivi et faire progresser l'expédition de `pending` à `shipped`, puis `delivered` |

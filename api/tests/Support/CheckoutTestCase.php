@@ -30,7 +30,7 @@ abstract class CheckoutTestCase extends WebTestCase
         $connection = $em->getConnection();
         self::assertStringEndsWith('_test', (string) $connection->getDatabase(), 'Tests must never run on another database.');
         $connection->executeStatement('SET FOREIGN_KEY_CHECKS=0');
-        foreach (['order_notification', 'shipment', 'product_review', 'contact_message', 'payment_webhook_receipt', 'payment', 'order_status_history', 'order_address', 'order_item', 'customer_order', 'cart_item', 'shopping_cart', 'product_translation', 'product', 'site_setting'] as $table) {
+        foreach (['order_refund', 'order_notification', 'shipment', 'product_review', 'contact_message', 'payment_webhook_receipt', 'payment', 'order_status_history', 'order_address', 'order_item', 'customer_order', 'cart_item', 'shopping_cart', 'product_translation', 'product', 'site_setting'] as $table) {
             $connection->executeStatement('DELETE FROM '.$table);
         }
         $connection->executeStatement('SET FOREIGN_KEY_CHECKS=1');

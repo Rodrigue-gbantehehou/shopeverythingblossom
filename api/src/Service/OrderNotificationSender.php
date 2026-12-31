@@ -5,13 +5,14 @@ namespace App\Service;
 use App\Entity\CustomerOrder;
 use App\Entity\OrderItem;
 use App\Entity\OrderNotification;
+use App\Entity\OrderRefund;
 use App\Entity\Payment;
 use App\Payment\FeexPayCatalog;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
-/** Sends the recorded e-mails of paid orders. A failure is retried later and never touches the order. */
+/** Sends the recorded e-mails of orders. A failure is retried later and never touches the order. */
 final class OrderNotificationSender
 {
     /** Minutes before the next try, by number of tries already made. After the last one, the e-mail is given up. */
@@ -50,7 +51,11 @@ final class OrderNotificationSender
                 $this->entityManager->clear();
                 $notification = $this->entityManager->find(OrderNotification::class, $row['id']);
                 if (!$notification instanceof OrderNotification) continue;
-                $delivered = $notification->getKind() === OrderNotification::STORE ? $this->sendToStore($notification->getOrder()) : $this->sendToCustomer($notification->getOrder());
+                $delivered = match ($notification->getKind()) {
+                    OrderNotification::STORE => $this->sendToStore($notification->getOrder()),
+                    OrderNotification::CANCELLED, OrderNotification::REFUNDED => $this->sendCancellation($notification->getOrder(), $notification->getKind()),
+                    default => $this->sendToCustomer($notification->getOrder()),
+                };
                 $connection->executeStatement('UPDATE order_notification SET sent_at = ? WHERE id = ?', [(new \DateTimeImmutable())->format('Y-m-d H:i:s'), $row['id']]);
                 if ($delivered) $sent++;
             } catch (\Throwable $exception) {
@@ -75,7 +80,10 @@ final class OrderNotificationSender
     {
         $locale = $order->getLocale() === 'fr' ? 'fr' : 'en';
         $duplicate = $order->getStatus() === 'paid_refund_due';
+        $cancelled = in_array($order->getStatus(), OrderCancellationService::CLOSED, true);
         $subject = match (true) {
+            $cancelled && $locale === 'fr' => 'Paiement reçu, commande %s annulée — Blossom Treasure Cosmetics',
+            $cancelled => 'Payment received, order %s cancelled — Blossom Treasure Cosmetics',
             $duplicate && $locale === 'fr' => 'Second paiement reçu, commande %s — Blossom Treasure Cosmetics',
             $duplicate => 'Second payment received, order %s — Blossom Treasure Cosmetics',
             $locale === 'fr' => 'Paiement reçu, commande %s — Blossom Treasure Cosmetics',
@@ -85,6 +93,30 @@ final class OrderNotificationSender
         $receipt = $this->receipt($order, $locale, $context);
         $this->emails->send($order->getEmail(), sprintf($subject, $order->getOrderNumber()), "emails/order-paid.$locale.html.twig", $locale,
             $context + ['contact_url' => $this->url($locale, 'contact'), 'has_receipt' => $receipt !== []], "emails/order-paid.$locale.txt.twig", $receipt);
+
+        return true;
+    }
+
+    private function sendCancellation(CustomerOrder $order, string $kind): bool
+    {
+        $locale = $order->getLocale() === 'fr' ? 'fr' : 'en';
+        $subject = match ([$kind, $locale]) {
+            [OrderNotification::CANCELLED, 'fr'] => 'Commande %s annulée — Blossom Treasure Cosmetics',
+            [OrderNotification::CANCELLED, 'en'] => 'Order %s cancelled — Blossom Treasure Cosmetics',
+            [OrderNotification::REFUNDED, 'fr'] => 'Remboursement effectué, commande %s — Blossom Treasure Cosmetics',
+            default => 'Refund made, order %s — Blossom Treasure Cosmetics',
+        };
+        $payments = $this->entityManager->getRepository(Payment::class)->findBy(['order' => $order]);
+        $methods = $locale === 'fr'
+            ? ['mobile_money' => 'Mobile Money', 'bank_transfer' => 'virement bancaire', 'cash' => 'espèces', 'other' => 'autre moyen']
+            : ['mobile_money' => 'Mobile Money', 'bank_transfer' => 'bank transfer', 'cash' => 'cash', 'other' => 'another method'];
+        $refunds = $payments === [] ? [] : $this->entityManager->getRepository(OrderRefund::class)->findBy(['payment' => $payments], ['createdAt' => 'ASC']);
+        $this->emails->send($order->getEmail(), sprintf($subject, $order->getOrderNumber()), "emails/order-$kind.$locale.html.twig", $locale, [
+            'order_number' => $order->getOrderNumber(),
+            'refund_due' => $order->getStatus() !== OrderCancellationService::CANCELLED,
+            'refunds' => array_map(fn (OrderRefund $refund): array => ['amount' => $this->money($refund->getAmountMinor(), $refund->getCurrency(), $locale), 'date' => $refund->getRefundedOn()->format($locale === 'fr' ? 'd/m/Y' : 'Y-m-d'), 'method' => $methods[$refund->getMethod()] ?? $refund->getMethod(), 'reference' => $refund->getReference()], $refunds),
+            'contact_url' => $this->url($locale, 'contact'),
+        ], "emails/order-$kind.$locale.txt.twig");
 
         return true;
     }
@@ -124,6 +156,7 @@ final class OrderNotificationSender
             $locale === 'fr' => 'Nouvelle commande payée %s',
             default => 'New paid order %s',
         };
+        if (in_array($order->getStatus(), OrderCancellationService::CLOSED, true)) $subject = $locale === 'fr' ? 'À REMBOURSER : paiement reçu, commande %s annulée' : 'REFUND DUE: payment received, order %s cancelled';
         $address = $order->getShippingAddress();
         $this->emails->send($settings['recipients'], sprintf($subject, $order->getOrderNumber()), "emails/order-alert.$locale.html.twig", $locale, $this->context($order, $locale) + [
             'customer_name' => $address?->getRecipientName(),
@@ -143,7 +176,7 @@ final class OrderNotificationSender
         $date = static fn (\DateTimeImmutable $value): string => $value->setTimezone(new \DateTimeZone('Africa/Porto-Novo'))->format($locale === 'fr' ? 'd/m/Y H:i' : 'Y-m-d H:i');
         $paidAt = $order->getCreatedAt();
         foreach ($order->getStatusHistory() as $entry) {
-            if (in_array($entry->getStatus(), ['processing', 'paid_stock_review', 'paid_refund_due'], true)) $paidAt = $entry->getCreatedAt();
+            if (in_array($entry->getStatus(), ['processing', 'paid_stock_review', 'paid_refund_due', OrderCancellationService::REFUND_DUE], true)) $paidAt = $entry->getCreatedAt();
         }
 
         $discount = array_sum($order->getItems()->map(static fn (OrderItem $item): int => $item->getLineTotalMinor())->toArray()) + $order->getShippingMinor() - $order->getTotalMinor();

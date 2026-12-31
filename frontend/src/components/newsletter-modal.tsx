@@ -43,7 +43,7 @@ export function NewsletterModal({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (pathname.includes("/admin/") || pathname.endsWith("/admin") || ["/checkout", "/account/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/newsletter/unsubscribe"].some((route) => pathname.endsWith(route))) return;
     if (dismissed || !newsletterPopupAllowed()) return;
-    // Never stack the offer on top of the cookie banner: wait for the visitor's cookie choice first.
+    // Never stack this window on top of the cookie banner: wait for the visitor's cookie choice first.
     let timeoutId: number | undefined;
     const schedule = () => { window.clearTimeout(timeoutId); timeoutId = window.setTimeout(() => { setIsOpen(true); rememberNewsletterPopup("shown"); }, 8000); };
     const hasCookieChoice = document.cookie.split("; ").some((part) => part.startsWith("seb_cookie_preferences="));
@@ -93,7 +93,7 @@ export function NewsletterModal({ locale }: { locale: Locale }) {
       if (response.status === 429) {
         setStatus(messages.newsletterRateLimited);
       } else if (response.ok) {
-        setStatus(messages.newsletterPendingEmailDelivery);
+        setStatus(messages.footerNewsletterThanks);
         form.reset();
         rememberNewsletterPopup("subscribed");
       } else {
@@ -111,7 +111,7 @@ export function NewsletterModal({ locale }: { locale: Locale }) {
       ref={dialogRef}
       className={styles.dialog}
       aria-labelledby="newsletter-title"
-      aria-describedby="newsletter-description newsletter-disclaimer"
+      aria-describedby="newsletter-description"
       onCancel={(event) => { event.preventDefault(); closeModal(); }}
       onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}
     >
@@ -124,7 +124,6 @@ export function NewsletterModal({ locale }: { locale: Locale }) {
             sizes="(max-width: 680px) 100vw, 42vw"
             priority
           />
-          <span className={styles.imageAccent} aria-hidden="true">−10%</span>
         </div>
 
         <section className={styles.content}>
@@ -142,7 +141,6 @@ export function NewsletterModal({ locale }: { locale: Locale }) {
             {status && <p className={styles.status} role="status">{status}</p>}
           </form>
 
-          <p id="newsletter-disclaimer" className={styles.disclaimer}>{messages.newsletterOfferDisclaimer}</p>
           <p className={styles.consent}>{messages.newsletterConsent}</p>
         </section>
       </div>

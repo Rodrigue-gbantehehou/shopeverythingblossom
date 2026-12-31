@@ -1,7 +1,9 @@
-{% set duplicate = order_status == 'paid_refund_due' %}
-{{ duplicate ? 'Second payment, refund due' : 'New paid order' }}
+{% set duplicate = order_status == 'paid_refund_due' %}{% set closed = order_status in ['cancelled', 'cancelled_refund_due', 'refunded'] %}
+{{ closed ? 'Order cancelled, refund due' : duplicate ? 'Second payment, refund due' : 'New paid order' }}
 
-{% if duplicate %}The customer paid twice. Refund this order and do not ship it.
+{% if closed %}This order is cancelled. Refund this payment and ship nothing.
+
+{% elseif duplicate %}The customer paid twice. Refund this order and do not ship it.
 
 {% elseif order_status == 'paid_stock_review' %}This payment arrived after it had expired: check the stock before preparing the order.
 

@@ -20,7 +20,7 @@ use Psr\Log\LoggerInterface;
 final readonly class ActivityFlushListener
 {
     /** An order or a payment reaches these because of what the provider or the time limit says, not because of the visitor. */
-    private const DECIDED_BY_SYSTEM = ['paid', 'failed', 'expired', 'processing', 'payment_failed', 'payment_expired', 'paid_stock_review', 'paid_refund_due'];
+    private const DECIDED_BY_SYSTEM = ['paid', 'failed', 'expired', 'processing', 'payment_failed', 'payment_expired', 'paid_stock_review', 'paid_refund_due', 'cancelled_refund_due'];
 
     public function __construct(private ActivityContext $context, private ActivityRecorder $recorder, private LoggerInterface $logger)
     {
@@ -123,7 +123,7 @@ final readonly class ActivityFlushListener
             }
             $rows = match (true) {
                 $root instanceof E\User => $this->account($root, $action, $changes),
-                $root instanceof E\CustomerOrder, $root instanceof E\Payment, $root instanceof E\Shipment => $this->order($root, $type, $action, $changes),
+                $root instanceof E\CustomerOrder, $root instanceof E\Payment, $root instanceof E\Shipment, $root instanceof E\OrderRefund => $this->order($root, $type, $action, $changes),
                 $root instanceof E\SiteSetting => $changes === [] ? [] : [['settings', 'updated', 'setting', null, $root->getKey(), $changes, $root->getKey() === 'payment.naira_rate' ? ActivityContext::system() : null]],
                 default => $changes === [] && $action === 'updated' ? [] : [[$line['category'], $action, $type, $root->getId(), self::label($root), $changes, null]],
             };
@@ -156,7 +156,7 @@ final readonly class ActivityFlushListener
     }
 
     /** @param list<array<string, mixed>> $changes */
-    private function order(E\CustomerOrder|E\Payment|E\Shipment $root, string $type, string $action, array $changes): array
+    private function order(E\CustomerOrder|E\Payment|E\Shipment|E\OrderRefund $root, string $type, string $action, array $changes): array
     {
         if ($changes === [] && $action === 'updated') return [];
         $order = $root instanceof E\CustomerOrder ? $root : $root->getOrder();
@@ -167,10 +167,13 @@ final readonly class ActivityFlushListener
         $source = $this->context->source();
         $actor = null;
         if ($source === 'shop') {
-            $decided = $action === 'updated' && !$root instanceof E\Shipment && in_array($root->getStatus(), self::DECIDED_BY_SYSTEM, true);
+            $decided = $action === 'updated' && ($root instanceof E\CustomerOrder || $root instanceof E\Payment) && in_array($root->getStatus(), self::DECIDED_BY_SYSTEM, true);
             $actor = $decided ? ActivityContext::system() : $this->context->person($this->context->user(), $order->getEmail());
             if ($decided) $source = 'payment_check';
         }
+
+        // FeexPay is read again before a cancellation: what it answers is not a decision of the administrator.
+        if ($source === 'admin' && $action === 'updated' && ($root instanceof E\Payment || ($root instanceof E\CustomerOrder && in_array($root->getStatus(), ['processing', 'payment_failed', 'payment_expired', 'paid_stock_review', 'paid_refund_due'], true)))) [$actor, $source] = [ActivityContext::system(), 'payment_check'];
 
         return [['orders', $action, $type === 'customer_order' ? 'order' : $type, $root->getId(), $order->getOrderNumber(), $changes, $actor, $source]];
     }

@@ -1,0 +1,8 @@
+Your order is cancelled
+
+The store has cancelled your order {{ order_number }}.
+
+{% if refund_due %}The store will refund your payment. It will contact you if needed.{% else %}You have nothing to pay. If your phone still asks you to approve this payment, refuse it.{% endif %}
+
+Any questions? Write to us with your order number:
+{{ contact_url }}

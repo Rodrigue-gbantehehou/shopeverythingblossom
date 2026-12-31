@@ -5,7 +5,7 @@ namespace App\Entity;
 use App\Entity\Trait\HasUuid;
 use Doctrine\ORM\Mapping as ORM;
 
-/** One e-mail to send about a paid order. The unique key guarantees a single e-mail of each kind per order. */
+/** One e-mail to send about an order. The unique key guarantees a single e-mail of each kind per order. */
 #[ORM\Entity]
 #[ORM\Table(name: 'order_notification')]
 #[ORM\UniqueConstraint(name: 'uniq_order_notification_kind', columns: ['order_id', 'kind'])]
@@ -16,6 +16,9 @@ class OrderNotification
 
     public const CUSTOMER = 'customer';
     public const STORE = 'store';
+    /** To the customer. */
+    public const CANCELLED = 'cancelled';
+    public const REFUNDED = 'refunded';
 
     #[ORM\ManyToOne(targetEntity: CustomerOrder::class)]
     #[ORM\JoinColumn(name: 'order_id', nullable: false, onDelete: 'CASCADE')]

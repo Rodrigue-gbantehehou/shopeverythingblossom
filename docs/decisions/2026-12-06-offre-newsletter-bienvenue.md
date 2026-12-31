@@ -1,7 +1,7 @@
 # Offre de bienvenue newsletter — règles commerciales
 
 - Date : 2026-12-06
-- Statut : règles approuvées par le propriétaire.
+- Statut : règles approuvées par le propriétaire. **Offre non annoncée depuis le 2026-12-31**, tant qu'aucun code ne peut être délivré.
 - Contexte : réponse explicite à la proposition de l’offre newsletter recommandée.
 
 ## Règles approuvées
@@ -16,5 +16,7 @@
 
 - L’administration permet de consulter les consentements et d'exporter les abonnés actifs en CSV, avec la langue, la date du consentement et le statut de confirmation. Les personnes désinscrites sont exclues.
 - La génération/envoi des codes individuels et leur association à l'adresse destinataire restent à raccorder au parcours de commande.
-- Le checkout reste désactivé par les réglages du propriétaire et la configuration d'envoi des courriels doit être opérationnelle avant l'émission des codes. Le texte public précise que le code sera envoyé lorsque la commande en ligne sera disponible.
+- Le checkout reste désactivé par les réglages du propriétaire et la configuration d'envoi des courriels doit être opérationnelle avant l'émission des codes. Le texte public n'annonce plus la réduction : la fenêtre et le bas de page proposent seulement l'inscription.
+- À faire avant de l'annoncer à nouveau : un code par adresse, le contrôle « première commande » et « une fois par client » au paiement, l'exclusion des articles en promotion, puis l'envoi par e-mail.
+- Le compteur d'utilisation des codes promo n'augmente pas au paiement : une limite d'utilisation n'a donc pas encore d'effet.
 - Les campagnes newsletter restent des brouillons non envoyables.

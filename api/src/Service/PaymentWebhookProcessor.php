@@ -16,7 +16,8 @@ use Doctrine\ORM\EntityManagerInterface;
 /** Applies only provider-verified webhook notifications and makes event replay idempotent. */
 final class PaymentWebhookProcessor
 {
-    private const MISMATCH = 'amount_mismatch';
+    /** On an attempt that is not paid: money arrived, but not the expected amount. */
+    public const MISMATCH = 'amount_mismatch';
     /** On a paid attempt: the order was already paid by another one, so this money goes back to the customer. */
     public const REFUND_DUE = 'refund_due';
 
@@ -54,6 +55,8 @@ final class PaymentWebhookProcessor
             if (!$order instanceof CustomerOrder) {
                 throw new PaymentWebhookException('The verified payment references an unknown order.');
             }
+            // It may have been read before the lock, while the store was cancelling it.
+            $this->entityManager->refresh($order);
 
             $payments = $this->entityManager->getRepository(Payment::class)->findBy([
                 'order' => $order,
@@ -104,9 +107,13 @@ final class PaymentWebhookProcessor
                 }
                 $payment->setStatus('paid')->setFailureCode(null);
                 $late = in_array($previousStatus, ['expired', 'failed'], true);
-                $alreadyPaid = $this->isAlreadyPaid($payment);
-                $otherOrder = $alreadyPaid ? null : $this->orderAlreadyPaidForTheSameCart($payment, $late);
-                if ($alreadyPaid) {
+                $isCancelled = in_array($order->getStatus(), OrderCancellationService::CLOSED, true);
+                $alreadyPaid = !$isCancelled && $this->isAlreadyPaid($payment);
+                $otherOrder = $isCancelled || $alreadyPaid ? null : $this->orderAlreadyPaidForTheSameCart($payment, $late);
+                if ($isCancelled) {
+                    $orderStatus = OrderCancellationService::REFUND_DUE;
+                    $note = sprintf('Payment received after the cancellation (%s). Refund it, do not ship this order.', $notification->transactionReference);
+                } elseif ($alreadyPaid) {
                     $payment->setFailureCode(self::REFUND_DUE);
                     $orderStatus = $order->getStatus() === 'processing' ? 'paid_stock_review' : $order->getStatus();
                     $note = sprintf('Second payment received for this order (%s). Ship it once and refund this payment.', $notification->transactionReference);
@@ -209,6 +216,8 @@ final class PaymentWebhookProcessor
         if ($payment->getFailureCode() === self::MISMATCH) return;
         $payment->setFailureCode(self::MISMATCH);
         $amount = static fn (int $minor, ?string $currency): string => ($currency === 'NGN' ? intdiv($minor, 100) : $minor).' '.$currency;
+        // Cancelled by the store meanwhile: this money has to be given back too.
+        if ($payment->getOrder()->getStatus() === OrderCancellationService::CANCELLED) $payment->getOrder()->setStatus(OrderCancellationService::REFUND_DUE);
         $payment->getOrder()->addStatusHistory(new OrderStatusHistory($payment->getOrder()->getStatus(), sprintf(
             'FeexPay reports a payment of %s instead of %s. Check it with FeexPay before shipping.',
             $amount($notification->amountMinor, $notification->currency), $amount($payment->getChargedMinor(), $payment->getCurrency()),
@@ -229,11 +238,11 @@ final class PaymentWebhookProcessor
         $createdAt = $payment->getCreatedAt()->format('Y-m-d H:i:s');
         $number = $connection->fetchOne(
             'SELECT o.order_number FROM payment p JOIN customer_order o ON o.id = p.order_id'
-            .' WHERE p.checkout_cart_id = ? AND p.order_id <> ? AND p.status = ? AND o.status <> ?'
+            .' WHERE p.checkout_cart_id = ? AND p.order_id <> ? AND p.status = ? AND o.status NOT IN (?, ?, ?, ?)'
             .' AND ((? = 1 AND p.created_at >= ?) OR (p.created_at <= ? AND EXISTS ('
             .'SELECT 1 FROM order_status_history h WHERE h.order_id = o.id AND h.status = ? AND h.created_at >= ?)))'
             .' LIMIT 1 FOR SHARE',
-            [$payment->getCheckoutCartId(), $payment->getOrder()->getId(), 'paid', 'paid_refund_due', $late ? 1 : 0, $createdAt, $createdAt, 'paid_stock_review', $createdAt],
+            [$payment->getCheckoutCartId(), $payment->getOrder()->getId(), 'paid', 'paid_refund_due', ...OrderCancellationService::CLOSED, ...[$late ? 1 : 0, $createdAt, $createdAt, 'paid_stock_review', $createdAt]],
         );
 
         return $number === false ? null : (string) $number;

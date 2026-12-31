@@ -1,0 +1,9 @@
+Your refund has been made
+
+The store has refunded your payment for order {{ order_number }}.
+
+{% for refund in refunds %}{{ refund.amount }}, on {{ refund.date }}, by {{ refund.method }}{% if refund.reference %} (reference {{ refund.reference }}){% endif %}.
+{% endfor %}
+
+Any questions? Write to us with your order number:
+{{ contact_url }}

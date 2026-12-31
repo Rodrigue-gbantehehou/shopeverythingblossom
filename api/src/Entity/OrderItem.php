@@ -48,6 +48,10 @@ class OrderItem
     #[ORM\Column(options: ['default' => 0])]
     private int $reservedQuantity = 0;
 
+    /** Taken from the stock for good once the order was paid. Goes back to 0 when a cancellation returns it. */
+    #[ORM\Column(options: ['default' => 0])]
+    private int $stockTaken = 0;
+
     /** @param array<string, scalar|null> $variantOptions */
     public function __construct(string $productName, ?string $sku, int $unitPriceMinor, int $quantity, string $currency, ?string $productId = null, ?string $variantId = null, array $variantOptions = [], ?string $variantLabel = null)
     {
@@ -76,6 +80,8 @@ class OrderItem
     public function getUnitPriceMinor(): int { return $this->unitPriceMinor; }
     /** Only for an order that is not paid yet. */
     public function setUnitPriceMinor(int $amount): self { $this->unitPriceMinor = $amount; $this->lineTotalMinor = $amount * $this->quantity; return $this; }
+    public function getStockTaken(): int { return $this->stockTaken; }
+    public function setStockTaken(int $quantity): self { $this->stockTaken = $quantity; return $this; }
     public function getQuantity(): int { return $this->quantity; }
     public function getLineTotalMinor(): int { return $this->lineTotalMinor; }
     public function getCurrency(): string { return $this->currency; }

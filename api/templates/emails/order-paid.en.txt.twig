@@ -1,7 +1,7 @@
-{% set duplicate = order_status == 'paid_refund_due' %}
-{{ duplicate ? 'Second payment received' : 'Payment received' }}
+{% set duplicate = order_status == 'paid_refund_due' %}{% set closed = order_status in ['cancelled', 'cancelled_refund_due', 'refunded'] %}
+{{ closed ? 'Payment received, order cancelled' : duplicate ? 'Second payment received' : 'Payment received' }}
 
-{% if duplicate %}We received a second payment for items you had already paid for. It concerns order {{ order_number }}. The store will contact you to refund it.{% else %}Thank you. We have received the payment for your order {{ order_number }}, placed on {{ order_date }}.{% endif %}
+{% if closed %}We received a payment for order {{ order_number }}, which is cancelled. The store refunds it and will contact you if needed.{% elseif duplicate %}We received a second payment for items you had already paid for. It concerns order {{ order_number }}. The store will contact you to refund it.{% else %}Thank you. We have received the payment for your order {{ order_number }}, placed on {{ order_date }}.{% endif %}
 
 {% if order_status == 'paid_stock_review' %}The store is checking that your items are available and will contact you if needed.
 
@@ -18,7 +18,7 @@ Rate used: {{ converted_rate }}
 {% if has_receipt %}Your payment receipt is attached to this email as a PDF.
 
 {% endif %}
-{% if not duplicate %}Delivery
+{% if not duplicate and not closed %}Delivery
 The store will contact you to agree on delivery and its price. No delivery fee is included in this payment.
 
 {% endif %}

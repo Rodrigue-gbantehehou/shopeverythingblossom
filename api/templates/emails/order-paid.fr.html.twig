@@ -1,13 +1,13 @@
 {% extends 'emails/base.html.twig' %}
-{% set duplicate = order_status == 'paid_refund_due' %}
-{% block email_title %}{{ duplicate ? 'Second paiement reçu' : 'Paiement reçu' }}{% endblock %}
+{% set duplicate = order_status == 'paid_refund_due' %}{% set closed = order_status in ['cancelled', 'cancelled_refund_due', 'refunded'] %}
+{% block email_title %}{{ closed ? 'Paiement reçu, commande annulée' : duplicate ? 'Second paiement reçu' : 'Paiement reçu' }}{% endblock %}
 {% block email_content %}
-  <h1 style="margin:0 0 16px;color:#35292B;font-size:26px;line-height:1.2">{{ duplicate ? 'Second paiement reçu' : 'Paiement reçu' }}</h1>
-  <p style="margin:0 0 16px;font-size:15px;line-height:1.6">{% if duplicate %}Nous avons reçu un second paiement pour des articles déjà payés. Il concerne la commande {{ order_number }}. La boutique vous contactera pour vous le rembourser.{% else %}Merci. Nous avons bien reçu le paiement de votre commande {{ order_number }}, passée le {{ order_date }}.{% endif %}</p>
+  <h1 style="margin:0 0 16px;color:#35292B;font-size:26px;line-height:1.2">{{ closed ? 'Paiement reçu, commande annulée' : duplicate ? 'Second paiement reçu' : 'Paiement reçu' }}</h1>
+  <p style="margin:0 0 16px;font-size:15px;line-height:1.6">{% if closed %}Nous avons reçu un paiement pour la commande {{ order_number }}, qui est annulée. La boutique vous le rembourse et vous contactera si nécessaire.{% elseif duplicate %}Nous avons reçu un second paiement pour des articles déjà payés. Il concerne la commande {{ order_number }}. La boutique vous contactera pour vous le rembourser.{% else %}Merci. Nous avons bien reçu le paiement de votre commande {{ order_number }}, passée le {{ order_date }}.{% endif %}</p>
   {% if order_status == 'paid_stock_review' %}<p style="margin:0 0 16px;font-size:15px;line-height:1.6">La boutique vérifie la disponibilité de vos articles et vous contactera si nécessaire.</p>{% endif %}
   {% include 'emails/_order-items.html.twig' with {discount_label: 'Réduction', total_label: converted_amount ? 'Total' : 'Total payé', converted_label: 'Payé en nairas', rate_label: 'Taux utilisé :', fees_label: 'dont frais de paiement :'} %}
   {% if has_receipt %}<p style="margin:0 0 16px;font-size:15px;line-height:1.6">Votre reçu de paiement est joint à cet e-mail en PDF.</p>{% endif %}
   {% if network %}<p style="margin:0 0 16px;font-size:15px;line-height:1.6">Payé avec {{ network }}.</p>{% endif %}
-  {% if not duplicate %}<p style="margin:0 0 16px;font-size:15px;line-height:1.6"><strong>Livraison</strong><br>La boutique vous contactera pour convenir de la livraison et de son prix. Aucun frais de livraison n’est inclus dans ce paiement.</p>{% endif %}
+  {% if not duplicate and not closed %}<p style="margin:0 0 16px;font-size:15px;line-height:1.6"><strong>Livraison</strong><br>La boutique vous contactera pour convenir de la livraison et de son prix. Aucun frais de livraison n’est inclus dans ce paiement.</p>{% endif %}
   <p style="margin:0 0 16px;font-size:15px;line-height:1.6">Une question ? Écrivez-nous et indiquez votre numéro de commande : <a href="{{ contact_url }}" style="color:#82032B">Contacter la boutique</a></p>
 {% endblock %}

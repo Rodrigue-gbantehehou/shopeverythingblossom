@@ -29,13 +29,37 @@ final class PaymentReservationService
         $this->closeCart($order, false);
     }
 
+    /** Gives back everything that this order holds or has taken. The caller holds the lock on the order. @return int number of articles returned */
+    public function cancel(CustomerOrder $order): int
+    {
+        $returned = 0;
+        $quantities = [];
+        foreach ($order->getItems() as $item) {
+            $this->entityManager->refresh($item);
+            $returned += $item->getReservedQuantity();
+            if ($item->getStockTaken() > 0 && $item->getProductId() !== null) $quantities[$item->getProductId()] = ($quantities[$item->getProductId()] ?? 0) + $item->getStockTaken();
+            $item->setStockTaken(0);
+        }
+        $this->release($order);
+        ksort($quantities);
+        foreach ($quantities as $productId => $quantity) {
+            $product = $this->entityManager->find(Product::class, $productId, LockMode::PESSIMISTIC_WRITE);
+            // Deleted since the sale: there is no stock to correct.
+            if (!$product instanceof Product) continue;
+            $product->setStockQuantity($product->getStockQuantity() + $quantity);
+            $returned += $quantity;
+        }
+
+        return $returned;
+    }
+
     /**
      * The stock was already taken when the attempt was created. After a late success it was given back: it is not taken again,
      * and the order is marked for a stock check.
      */
     public function settle(CustomerOrder $order, ?string $cartId = null): void
     {
-        foreach ($order->getItems() as $item) $item->setReservedQuantity(0);
+        foreach ($order->getItems() as $item) $item->setStockTaken($item->getStockTaken() + $item->getReservedQuantity())->setReservedQuantity(0);
         $this->closeCart($order, true);
 
         // The cart was reopened after a failure. If it still holds what was just paid, empty it so it is not paid again.
@@ -58,8 +82,10 @@ final class PaymentReservationService
     /** An order can have several attempts: once another one is paid, the end of this one changes neither the order nor its stock. */
     private function closeOrder(CustomerOrder $order, string $status, string $note): void
     {
-        $this->entityManager->refresh($order);
+        // The store may be cancelling this order at the same moment.
+        $this->entityManager->refresh($order, LockMode::PESSIMISTIC_WRITE);
         if ($order->getStatus() !== 'pending') return;
+        foreach ($order->getItems() as $item) $this->entityManager->refresh($item);
         $order->setStatus($status)->addStatusHistory(new \App\Entity\OrderStatusHistory($status, $note));
         $this->release($order);
     }
@@ -83,7 +109,7 @@ final class PaymentReservationService
             if (!$locked instanceof Payment || $locked->getStatus() !== 'pending') return false;
             if ($locked->getFailureCode() === self::ABANDONED) return true;
             $locked->setFailureCode(self::ABANDONED);
-            $locked->getOrder()->addStatusHistory(new \App\Entity\OrderStatusHistory('pending', 'The customer reported a cancelled request. Waiting for the provider.'));
+            if ($locked->getOrder()->getStatus() === 'pending') $locked->getOrder()->addStatusHistory(new \App\Entity\OrderStatusHistory('pending', 'The customer reported a cancelled request. Waiting for the provider.'));
             $em->flush();
             return true;
         });

@@ -2,7 +2,8 @@ import { orderStatusNames } from "@/components/admin/dashboard";
 import { getAccessMessages, type AccessAreaKey } from "./access-messages";
 import type { ActivityMessages } from "./activity-messages";
 import { formatPrice } from "./catalog";
-import type { Locale } from "./i18n";
+import { getMessages, type Locale } from "./i18n";
+import { storeEvent } from "./order-events";
 
 export type ActivityChange = { field: string; kind: string; before: unknown; after: unknown; currency?: string };
 export type ActivityLine = {
@@ -46,10 +47,13 @@ export function changeValue(change: ActivityChange, side: "before" | "after", ob
   if (change.kind === "money" && typeof value === "number") return formatPrice(value, change.currency ?? "XOF", locale);
   if (change.kind === "rate" && typeof value === "number") return formatPrice(value, "NGN", locale);
   if (change.kind === "number" && typeof value === "number") return value.toLocaleString(locale);
+  // A day, without any time.
+  if (change.field === "refundedOn") return new Date(String(value).slice(0, 10)).toLocaleDateString(locale === "fr" ? "fr-FR" : "en-GB", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" });
   if (change.kind === "date") return formatMoment(String(value), locale);
   if (change.kind === "code") return statusName(String(value), objectType, t, locale);
   if (change.field === "failureCode") return own(t.reasons, String(value)) ?? String(value);
   if (change.field === "alertLocale") return own(t.languages, String(value)) ?? String(value);
+  if (change.field === "note") { const event = storeEvent(String(value), getMessages(locale)); if (event) return [event.label, event.note].filter(Boolean).join(". "); }
   return String(value);
 }
 

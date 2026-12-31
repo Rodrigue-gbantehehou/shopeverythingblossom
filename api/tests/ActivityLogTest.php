@@ -108,6 +108,14 @@ final class ActivityLogTest extends CheckoutTestCase
             'POST /categories' => fn (): array => ['/categories', $category()],
             'PUT /categories/{id}' => fn (): array => ['/categories/'.$new('/categories', $category()), $category(['active' => false])],
             'POST /orders/{orderId}/shipments' => fn (): array => ['/orders/'.$this->paidOrder().'/shipments', ['methodCode' => 'home', 'costMinor' => 1000, 'currency' => 'XOF']],
+            'POST /orders/{id}/cancellation' => fn (): array => ['/orders/'.$this->paidOrder().'/cancellation', ['reason' => 'Fictional reason', 'expectedStatus' => 'processing']],
+            'POST /orders/{id}/refunds' => function (): array {
+                $intent = $this->pay('0197000000');
+                $this->poll($intent);
+                $this->admin('POST', '/orders/'.$intent['orderId'].'/cancellation', ['reason' => 'Fictional reason', 'expectedStatus' => 'processing']);
+
+                return ['/orders/'.$intent['orderId'].'/refunds', ['paymentId' => $intent['paymentId'], 'amountMinor' => 4000, 'refundedOn' => date('Y-m-d'), 'method' => 'cash']];
+            },
             'PUT /shipments/{id}' => fn (): array => ['/shipments/'.$new('/orders/'.$this->paidOrder().'/shipments', ['methodCode' => 'home', 'costMinor' => 1000, 'currency' => 'XOF']), ['status' => 'shipped', 'carrier' => 'Fictional carrier']],
             'PUT /customers/{id}' => fn (): array => ['/customers/'.$this->person($name('buyer').'@example.test')[0], ['active' => false]],
             'PUT /contact-messages/{id}' => function (): array {

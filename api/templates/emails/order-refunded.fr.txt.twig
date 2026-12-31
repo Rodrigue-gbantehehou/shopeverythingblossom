@@ -1,0 +1,9 @@
+Votre remboursement est effectué
+
+La boutique a remboursé votre paiement pour la commande {{ order_number }}.
+
+{% for refund in refunds %}{{ refund.amount }}, le {{ refund.date }}, par {{ refund.method }}{% if refund.reference %} (référence {{ refund.reference }}){% endif %}.
+{% endfor %}
+
+Une question ? Écrivez-nous et indiquez votre numéro de commande :
+{{ contact_url }}

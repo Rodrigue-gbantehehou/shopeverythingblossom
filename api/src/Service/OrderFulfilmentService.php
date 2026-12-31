@@ -23,6 +23,14 @@ final readonly class OrderFulfilmentService
         return in_array($order->getStatus(), self::SHIPPABLE, true);
     }
 
+    /** Call first in a transaction: a cancellation at the same moment then waits, or is seen. */
+    public function lockForShipping(CustomerOrder $order): bool
+    {
+        $this->entityManager->refresh($order, LockMode::PESSIMISTIC_WRITE);
+
+        return $this->canShip($order);
+    }
+
     /** Call inside a transaction, after the shipment changes are flushed. */
     public function syncStatus(CustomerOrder $order): void
     {

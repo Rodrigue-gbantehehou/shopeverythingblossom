@@ -49,13 +49,14 @@ final class AdminShipmentController
             return $this->private($responses->failure([['status' => '404', 'code' => 'not_found', 'message' => 'Order not found.']], Response::HTTP_NOT_FOUND));
         }
 
-        if (!$fulfilment->canShip($order)) {
-            return $this->private($responses->failure([['status' => '409', 'code' => 'order_not_shippable', 'message' => 'Only a paid order can be shipped.']], Response::HTTP_CONFLICT));
-        }
+        $shipment = $em->wrapInTransaction(function () use ($em, $order, $input, $fulfilment): ?Shipment {
+            if (!$fulfilment->lockForShipping($order)) return null;
+            $shipment = new Shipment($order, trim($input->methodCode), $input->costMinor, $input->currency);
+            $em->persist($shipment);
 
-        $shipment = new Shipment($order, trim($input->methodCode), $input->costMinor, $input->currency);
-        $em->persist($shipment);
-        $em->flush();
+            return $shipment;
+        });
+        if ($shipment === null) return $this->notShippable($responses);
 
         return $this->private($responses->success($this->serialize($shipment), [], Response::HTTP_CREATED));
     }
@@ -77,23 +78,41 @@ final class AdminShipmentController
         }
 
         $previousStatus = $shipment->getStatus();
+        $em->beginTransaction();
+        // The order may have been cancelled, here or by somebody else.
+        if (!$fulfilment->lockForShipping($shipment->getOrder()) && $input->status !== $previousStatus) {
+            $em->rollback();
+
+            return $this->notShippable($responses);
+        }
         $shipment->setCarrier($input->carrier === null ? null : trim($input->carrier));
         $shipment->setTrackingNumber($input->trackingNumber === null ? null : trim($input->trackingNumber));
         try {
             $shipment->transitionTo($input->status);
         } catch (\DomainException $exception) {
+            $em->rollback();
+
             return $this->private($responses->failure([['status' => '409', 'code' => 'invalid_shipment_transition', 'message' => 'Shipment status can only progress from pending to shipped and from shipped to delivered.']], Response::HTTP_CONFLICT));
         }
 
-        $em->wrapInTransaction(function () use ($em, $shipment, $fulfilment): void {
+        try {
             $em->flush();
             $fulfilment->syncStatus($shipment->getOrder());
-        });
+            $em->commit();
+        } catch (\Throwable $exception) {
+            $em->rollback();
+            throw $exception;
+        }
         if ($shipment->getStatus() !== $previousStatus && in_array($shipment->getStatus(), ['shipped', 'delivered'], true)) {
             $notifications->notify($shipment);
         }
 
         return $this->private($responses->success($this->serialize($shipment)));
+    }
+
+    private function notShippable(ApiResponseFactory $responses): JsonResponse
+    {
+        return $this->private($responses->failure([['status' => '409', 'code' => 'order_not_shippable', 'message' => 'Only a paid order can be shipped.']], Response::HTTP_CONFLICT));
     }
 
     /** @return array<string, mixed> */

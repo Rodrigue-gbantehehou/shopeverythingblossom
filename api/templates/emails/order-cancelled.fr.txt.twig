@@ -1,0 +1,8 @@
+Votre commande est annulée
+
+La boutique a annulé votre commande {{ order_number }}.
+
+{% if refund_due %}Votre paiement vous sera remboursé par la boutique. Elle vous contactera si nécessaire.{% else %}Vous n’avez rien à payer. Si votre téléphone vous demande encore d’approuver ce paiement, refusez-le.{% endif %}
+
+Une question ? Écrivez-nous et indiquez votre numéro de commande :
+{{ contact_url }}

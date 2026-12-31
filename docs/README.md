@@ -43,7 +43,7 @@ Le gestionnaire bilingue de preferences cookies, son stockage de premiere partie
 
 FedaPay Live est ajouté comme prestataire de paiement distinct de Kkiapay. Le checkout utilise une redirection et la commande n'est confirmée qu'après webhook signé et vérification API de la transaction. Les prérequis de mise en service et l'URL webhook figurent dans [`decisions/2026-12-18-fedapay-live-provider.md`](decisions/2026-12-18-fedapay-live-provider.md).
 
-FeexPay est le seul prestataire proposé pour les nouvelles commandes (mobile money et carte). Kkiapay et FedaPay ne servent plus qu'aux anciennes commandes ; voir [`decisions/2026-12-31-feexpay-prestataire-unique.md`](decisions/2026-12-31-feexpay-prestataire-unique.md).
+FeexPay est le seul prestataire proposé pour les nouvelles commandes (mobile money ; carte masquée tant que `FEEXPAY_CARD_ENABLED=false`, et non annoncée sur le site). Kkiapay et FedaPay ne servent plus qu'aux anciennes commandes ; voir [`decisions/2026-12-31-feexpay-prestataire-unique.md`](decisions/2026-12-31-feexpay-prestataire-unique.md).
 
 Les réglages commerciaux sont masqués du menu d’administration ; un compte autorisé les ouvre à `/fr/admin?section=commerce`. Voir [`decisions/2026-12-31-masquage-reglages-commerciaux.md`](decisions/2026-12-31-masquage-reglages-commerciaux.md).
 
@@ -54,6 +54,7 @@ Le client choisit le pays depuis lequel il paie ; pays, réseaux, devises et tau
 E-mails de commande payée, reçu PDF, alertes de la boutique et statut des expéditions : voir [`decisions/2026-12-31-apres-paiement.md`](decisions/2026-12-31-apres-paiement.md).
 Une commande non payée peut être payée à nouveau pendant 24 heures : voir [`decisions/2026-12-31-reessayer-paiement-24h.md`](decisions/2026-12-31-reessayer-paiement-24h.md).
 Les rôles de l'équipe se règlent rubrique par rubrique (aucun accès, voir, gérer) : voir [`decisions/2026-12-31-roles-par-rubrique.md`](decisions/2026-12-31-roles-par-rubrique.md).
+Annuler une commande et noter un remboursement fait hors du site : voir [`decisions/2026-12-31-annulation-remboursement.md`](decisions/2026-12-31-annulation-remboursement.md).
 Connexions, actions de l'équipe et paiements sont tracés pendant 12 mois : voir [`decisions/2026-12-31-journal-activite.md`](decisions/2026-12-31-journal-activite.md).
 
 Le propriétaire a étendu Sikaluxart comme référence visuelle à tout le frontend tout en maintenant la palette Blossom et les règles métier/API ; voir [`decisions/2026-12-02-design-sikaluxart-frontend.md`](decisions/2026-12-02-design-sikaluxart-frontend.md).

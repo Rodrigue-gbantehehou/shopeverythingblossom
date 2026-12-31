@@ -28,9 +28,9 @@ export type Customer = { id: string; email: string; active: boolean; emailVerifi
 
 export type OrderItem = { productId: string | null; productName: string; unitPriceMinor: number; quantity: number; lineTotalMinor: number; currency: string };
 
-export type Order = { customerName?: string | null; email?: string; shippingAddress?: { recipientName: string; phone: string; countryCode: string; city: string; region: string | null; addressLine1: string; addressLine2: string | null; postalCode: string | null } | null; id: string; orderNumber: string; customerId: string | null; status: string; currency: string; subtotalMinor: number; discountMinor: number; shippingMinor: number; totalMinor: number; createdAt: string; items?: OrderItem[]; statusHistory?: { status: string; note: string | null; createdAt: string }[]; payments?: OrderPayment[] };
+export type Order = { customerName?: string | null; email?: string; shippingAddress?: { recipientName: string; phone: string; countryCode: string; city: string; region: string | null; addressLine1: string; addressLine2: string | null; postalCode: string | null } | null; id: string; orderNumber: string; customerId: string | null; status: string; currency: string; subtotalMinor: number; discountMinor: number; shippingMinor: number; totalMinor: number; createdAt: string; items?: OrderItem[]; statusHistory?: { status: string; note: string | null; createdAt: string }[]; payments?: OrderPayment[]; canCancel?: boolean };
 
-export type OrderPayment = { id: string; provider: string; channel: string | null; channelName: Record<Locale, string> | null; reference: string | null; status: string; failureCode?: string | null; amountMinor: number; currency: string; chargedMinor: number; ngnPerThousandXof: string | null; rateDate: string | null; createdAt: string };
+export type OrderPayment = { id: string; provider: string; channel: string | null; channelName: Record<Locale, string> | null; reference: string | null; status: string; failureCode?: string | null; amountMinor: number; currency: string; chargedMinor: number; ngnPerThousandXof: string | null; rateDate: string | null; createdAt: string; refundDue?: boolean; refund?: { amountMinor: number; currency: string; refundedOn: string; method: string; reference: string | null } | null };
 
 export type Media = { path: string; size: number };
 

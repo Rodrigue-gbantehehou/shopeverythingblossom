@@ -228,10 +228,11 @@ export function CheckoutScreen({ locale, retryOrderId = null }: { locale: Locale
         transfer = status.bankTransfer ?? null;
         setBankTransfer(transfer);
         setCardPageUrl(status.redirectUrl && isPaymentPage(status.redirectUrl) ? status.redirectUrl : null);
+        const cancelledByStore = ["cancelled", "cancelled_refund_due", "refunded"].includes(status.orderStatus);
         if (status.paymentStatus === "paid") {
           setPaymentVerificationPending(false);
           setPaymentVerificationDelayed(false);
-          setPaymentNotice(`${status.orderStatus === "paid_refund_due" ? m.checkoutPaymentDuplicate : status.orderStatus === "paid_stock_review" ? m.checkoutPaymentStockReview : m.checkoutPaymentConfirmed} ${m.checkoutPaidOrderNumber.replace("{number}", status.orderNumber)}`);
+          setPaymentNotice(`${cancelledByStore ? m.checkoutPaidAfterCancellation : status.orderStatus === "paid_refund_due" ? m.checkoutPaymentDuplicate : status.orderStatus === "paid_stock_review" ? m.checkoutPaymentStockReview : m.checkoutPaymentConfirmed} ${m.checkoutPaidOrderNumber.replace("{number}", status.orderNumber)}`);
           idempotencyKey.current = null;
           sessionStorage.removeItem(ACTIVE_PAYMENT_KEY);
           window.history.replaceState({}, document.title, window.location.pathname);
@@ -239,10 +240,10 @@ export function CheckoutScreen({ locale, retryOrderId = null }: { locale: Locale
           if (activePayment.retryOrderId) { setRetryPaid(true); setQuote(null); void refresh().catch(() => undefined); } else void refreshAndLoadQuote();
           return;
         }
-        if (status.paymentStatus === "failed" || status.paymentStatus === "expired") {
+        if (cancelledByStore || status.paymentStatus === "failed" || status.paymentStatus === "expired") {
           setPaymentVerificationPending(false);
           setPaymentVerificationDelayed(false);
-          setPaymentError(status.paymentStatus === "failed" ? failureMessage(status.failureCode, m) : m.checkoutPaymentExpired);
+          setPaymentError(cancelledByStore ? m.checkoutOrderCancelled : status.paymentStatus === "failed" ? failureMessage(status.failureCode, m) : m.checkoutPaymentExpired);
           sessionStorage.removeItem(ACTIVE_PAYMENT_KEY);
           // The same order must still be on the page after a reload.
           window.history.replaceState({}, document.title, `${window.location.pathname}${activePayment.retryOrderId ? `?order=${activePayment.retryOrderId}` : ""}`);

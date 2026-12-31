@@ -41,6 +41,7 @@ final class ActivityFields
         E\OrderStatusHistory::class => [self::ALL, 'orders', ['note' => 'text'], ['id', 'order', 'status', 'createdAt']],
         E\Payment::class => [self::ALL, 'orders', ['status' => 'code', 'amountMinor' => 'money', 'provider' => 'text', 'channel' => 'text', 'failureCode' => 'text'], ['id', 'order', 'providerReference', 'currency', 'idempotencyKey', 'createdAt', 'expiresAt', 'payerPhone', 'redirectUrl', 'lastCheckedAt', 'exchangeRate', 'exchangeRateDate', 'bankDetails', 'checkoutCartId']],
         E\Shipment::class => [self::ALL, 'orders', ['methodCode' => 'text', 'carrier' => 'text', 'trackingNumber' => 'text', 'status' => 'code', 'costMinor' => 'money', 'shippedAt' => 'date', 'deliveredAt' => 'date'], ['id', 'order', 'currency']],
+        E\OrderRefund::class => [self::ALL, 'orders', ['amountMinor' => 'money', 'refundedOn' => 'date', 'method' => 'code', 'reference' => 'text'], ['id', 'payment', 'currency', 'createdAt']],
         E\Role::class => [self::TEAM, 'team', ['name' => 'text', 'active' => 'bool', 'permissions' => 'access'], ['id', 'code', 'users']],
         E\Permission::class => [self::TEAM, 'team', ['module' => 'text', 'action' => 'text', 'active' => 'bool'], ['id', 'label', 'roles']],
         // The password itself and every code sent by e-mail stay out: only the fact that they changed is kept.

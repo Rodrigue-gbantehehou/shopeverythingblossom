@@ -2,8 +2,10 @@
 
 import { formatPrice } from "@/lib/catalog";
 import type { Locale } from "@/lib/i18n";
+import { storeEvent } from "@/lib/order-events";
 import { orderStatusNames } from "./dashboard";
 import { AdminDetailCard, AdminDetailPage, AdminDetailPending, useAdminRecord } from "./detail-page";
+import { CancelOrder, refundMethodName, RefundPayment } from "./order-actions";
 import { ShipmentManager } from "./sales";
 import type { Copy, Order, OrderPayment } from "./shared";
 
@@ -30,6 +32,8 @@ function historyLabel(entry: HistoryEntry, locale: Locale, m: Copy): { label: st
   }
   if (note.startsWith("Second payment received for this order")) return { label: m.orderEventSecondPayment, note: m.orderSecondPaymentNotice.replace("{reference}", /\((.+?)\)/.exec(note)?.[1] ?? "") };
   if (note.includes("This earlier attempt was paid at its own price")) return { label, note: m.orderEventOldPrice };
+  const event = storeEvent(note, m);
+  if (event) return event;
   const mismatch = /^FeexPay reports a payment of (.+?) instead of (.+?)\. /.exec(note);
   if (mismatch) return { label: m.orderEventMismatch, note: m.orderEventMismatchNote.replace("{received}", mismatch[1]).replace("{expected}", mismatch[2]) };
   const duplicate = /already paid with order (\S+?)\. /.exec(note);
@@ -39,13 +43,15 @@ function historyLabel(entry: HistoryEntry, locale: Locale, m: Copy): { label: st
 }
 
 export function OrderDetailPage({ id, locale, m, backHref, canManage, onUpdated }: { id: string; locale: Locale; m: Copy; backHref: string; canManage: boolean; onUpdated: (order: Order) => void }) {
-  const { record: order, error, reload } = useAdminRecord<Order>(`/api/v1/admin/orders/${encodeURIComponent(id)}`, m);
+  const { record: order, setRecord, error, reload } = useAdminRecord<Order>(`/api/v1/admin/orders/${encodeURIComponent(id)}`, m);
 
   if (!order) return <AdminDetailPending backHref={backHref} error={error} retry={() => void reload()} m={m} />;
 
   const money = (minor: number, currency: string) => formatPrice(minor, currency, locale);
   const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
   const paymentStatus = (payment: OrderPayment) => ({ pending: m.orderPaymentPending, paid: m.orderPaymentPaid, failed: m.orderPaymentFailed, expired: m.orderPaymentExpired })[payment.status] ?? payment.status;
+  const updated = (record: Order) => { setRecord(record); onUpdated(record); };
+  const refresh = async () => { const record = await reload(); if (record) onUpdated(record); return record; };
   const address = order.shippingAddress;
   const payments = order.payments ?? [];
   // Entries of the same second keep "created" first.
@@ -68,12 +74,16 @@ export function OrderDetailPage({ id, locale, m, backHref, canManage, onUpdated 
           {payment.ngnPerThousandXof && <><dt>{payment.status === "paid" ? m.orderPaymentNaira : m.orderPaymentNairaDue}</dt><dd>{money(payment.chargedMinor, payment.currency)}</dd>
             <dt>{m.orderPaymentRate}</dt><dd>{m.orderPaymentRateValue.replace("{rate}", money(Math.round(Number(payment.ngnPerThousandXof) * 100), "NGN")).replace("{date}", payment.rateDate ? new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(payment.rateDate)) : "—")}</dd></>}
           <dt>{payment.provider === "feexpay" ? m.orderPaymentReference : m.orderPaymentProviderReference}</dt><dd>{payment.reference ?? "—"}</dd>
+          {payment.refundDue && <><dt>{m.refundLabel}</dt><dd><span className="dash-badge dash-badge-warn">{m.refundDueBadge}</span></dd></>}
+          {payment.refund && <><dt>{m.refundLabel}</dt><dd>{m.refundDone.replace("{amount}", money(payment.refund.amountMinor, payment.refund.currency)).replace("{date}", new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(payment.refund.refundedOn))).replace("{method}", refundMethodName(payment.refund.method, m))}{payment.refund.reference && <> · {payment.refund.reference}</>}</dd></>}
         </dl>)}
       </AdminDetailCard>
       <AdminDetailCard title={m.orderHistoryTitle}><ol className="admin-detail-history">{history.map((entry, index) => { const { label, note } = historyLabel(entry, locale, m); return <li key={`${entry.createdAt}-${index}`}>{label}{note && <p>{note}</p>}<time dateTime={entry.createdAt}>{date(entry.createdAt)}</time></li>; })}</ol></AdminDetailCard>
     </>}>
-    {payments.filter((payment) => payment.status === "paid" && payment.failureCode === "refund_due").map((payment) => <p role="note" className="form-status" key={payment.id}>{m.orderSecondPaymentNotice.replace("{reference}", payment.reference ?? "")}</p>)}
+    {payments.filter((payment) => payment.refundDue && payment.failureCode === "refund_due" && !["cancelled_refund_due", "paid_refund_due"].includes(order.status)).map((payment) => <p role="note" className="form-status" key={payment.id}>{m.orderSecondPaymentNotice.replace("{reference}", payment.reference ?? "")}</p>)}
     {order.status === "paid_refund_due" && <p role="note" className="form-status">{m.orderRefundNotice}</p>}
+    {order.status === "cancelled_refund_due" && <p role="note" className="form-status">{m.orderCancelledRefundNotice}</p>}
+    {payments.filter((payment) => payment.refundDue).map((payment) => <RefundPayment key={payment.id} order={order} payment={payment} locale={locale} canManage={canManage} m={m} onUpdated={updated} reload={refresh} />)}
     <AdminDetailCard title={m.orderItems}>
       {order.items?.length ? <ul className="admin-detail-lines">{order.items.map((item, index) => <li key={`${item.productId ?? "line"}-${index}`}><span>{item.productName}<small>{m.quantity}: {item.quantity} · {m.orderUnitPrice}: {money(item.unitPriceMinor, item.currency)}</small></span><b>{money(item.lineTotalMinor, item.currency)}</b></li>)}</ul> : <p>{m.noOrderItems}</p>}
       <dl className="admin-detail-totals">
@@ -83,6 +93,7 @@ export function OrderDetailPage({ id, locale, m, backHref, canManage, onUpdated 
         <dt className="is-total">{m.orderTotal}</dt><dd className="is-total">{money(order.totalMinor, order.currency)}</dd>
       </dl>
     </AdminDetailCard>
-    <ShipmentManager order={order} locale={locale} m={m} canManage={canManage} canCreate={shippableStatuses.includes(order.status)} onChanged={() => void reload().then((updated) => { if (updated) onUpdated(updated); })} />
+    <ShipmentManager order={order} locale={locale} m={m} canManage={canManage} canCreate={shippableStatuses.includes(order.status)} onChanged={() => void refresh()} />
+    {canManage && <CancelOrder order={order} m={m} onUpdated={updated} reload={refresh} />}
   </AdminDetailPage>;
 }

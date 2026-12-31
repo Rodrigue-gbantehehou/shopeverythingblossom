@@ -21,7 +21,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[Route('/api/v1/admin/dashboard', name: 'api_v1_admin_dashboard_')]
 final class AdminDashboardController
 {
-    /** Order statuses that mean the payment was confirmed. */
+    /** Sales: paid orders, without those cancelled or refunded. */
     private const PAID_STATUSES = ['processing', 'paid_stock_review', 'shipped', 'delivered'];
     private const LOW_STOCK_THRESHOLD = 5;
     private const SHOP_TIMEZONE = 'Africa/Porto-Novo';
@@ -37,9 +37,11 @@ final class AdminDashboardController
             ->groupBy('o.status')->orderBy('o.status', 'ASC')->getQuery()->getArrayResult();
         $salesByCurrency = $orderRepo->createQueryBuilder('o')
             ->select('o.currency AS currency, SUM(o.totalMinor) AS totalMinor, COUNT(o.id) AS orderCount')
+            ->where('o.status IN (:paid)')->setParameter('paid', self::PAID_STATUSES)
             ->groupBy('o.currency')->orderBy('o.currency', 'ASC')->getQuery()->getArrayResult();
         $bestSellers = $em->getRepository(OrderItem::class)->createQueryBuilder('i')
             ->select('i.productId AS productId, i.productName AS productName, SUM(i.quantity) AS quantitySold')
+            ->join('i.order', 'o')->where('o.status IN (:paid)')->setParameter('paid', self::PAID_STATUSES)
             ->groupBy('i.productId, i.productName')->orderBy('quantitySold', 'DESC')->addOrderBy('i.productName', 'ASC')
             ->setMaxResults(5)->getQuery()->getArrayResult();
         $customers = (int) $em->getRepository(User::class)->createQueryBuilder('u')

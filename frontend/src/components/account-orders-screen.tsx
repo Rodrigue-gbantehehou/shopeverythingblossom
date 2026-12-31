@@ -27,6 +27,8 @@ function orderStatus(order: AccountOrder, messages: ReturnType<typeof getMessage
   if (order.status === "processing" || order.status === "paid_stock_review") return messages.statusPaid;
   if (order.status === "paid_refund_due") return messages.statusPaidTwice;
   if (order.status === "cancelled") return messages.statusCancelled;
+  if (order.status === "cancelled_refund_due") return messages.statusCancelledRefundDue;
+  if (order.status === "refunded") return messages.statusRefunded;
   return localizedStatus(order.status, messages);
 }
 
@@ -115,7 +117,7 @@ function OrderCard({ order, locale, messages, href }: { order: AccountOrder; loc
       <div><dt>{messages.orderShippingLabel}</dt><dd>{order.amounts.shippingMinor > 0 ? money(order.amounts.shippingMinor, order.currency, locale) : messages.checkoutShippingManualNote}</dd></div>
       <div className={styles.total}><dt>{messages.orderTotalLabel}</dt><dd>{money(order.amounts.totalMinor, order.currency, locale)}</dd></div>
     </dl>
-    {!order.payment && <section className={styles.shipmentSection}><h3>{messages.orderShipmentsLabel}</h3><ShipmentUpdates shipments={order.shipments} locale={locale} messages={messages} /></section>}
+    {!order.payment && (order.shipments.length > 0 || !["cancelled", "cancelled_refund_due", "refunded"].includes(order.status)) && <section className={styles.shipmentSection}><h3>{messages.orderShipmentsLabel}</h3><ShipmentUpdates shipments={order.shipments} locale={locale} messages={messages} /></section>}
   </>;
   return <article className={styles.orderCard}>{href ? <Link className={styles.orderLink} href={href} aria-label={`${messages.orderDetailsLabel} ${order.orderNumber}`}>{content}</Link> : content}
     {order.payment?.state === "verifying" && <p className={styles.retry} role="status">{messages.retryVerifyingNote}</p>}

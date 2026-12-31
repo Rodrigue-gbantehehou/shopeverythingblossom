@@ -817,7 +817,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--cacao); outline
 .dash-stock { margin-top: .5rem; padding: .25rem .9rem; background: #FBF6F4; }
 .dash-stock button { grid-template-columns: minmax(0, 1fr) auto; padding: .6rem 0; font-size: .88rem; }
 .dash-badge { display: inline-block; padding: .25rem .55rem; border-radius: 999px; background: #F1ECEA; color: var(--admin-ink, #4E0519); font-size: .72rem; font-weight: 650; white-space: nowrap; }
-.dash-badge-warn, .dash-status-pending, .dash-status-paid_stock_review { background: #FFF1D6; color: #7A4B00; }
+.dash-badge-warn, .dash-status-pending, .dash-status-paid_stock_review, .dash-status-paid_refund_due, .dash-status-cancelled_refund_due { background: #FFF1D6; color: #7A4B00; }
 .dash-badge-bad, .dash-status-payment_failed, .dash-status-payment_expired, .dash-status-cancelled { background: #FBE3E6; color: #8A1C2B; }
 .dash-status-processing { background: #E4EEFB; color: #1F4B80; }
 .dash-status-shipped, .dash-status-delivered { background: #E3F2E8; color: #276140; }
@@ -861,3 +861,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--cacao); outline
 .cart-toast button { flex: none; border: 1px solid var(--cacao, #4E0519); padding: .45rem .7rem; background: var(--cacao, #4E0519); color: #fff; font: inherit; font-size: .72rem; font-weight: 650; cursor: pointer; }
 @keyframes cart-toast-in { from { opacity: 0; transform: translate(-50%, .75rem); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .cart-toast { animation: none; } }
+
+.admin-shell .order-action-form { border: 0; padding: 0; }
+.order-action-form p { margin: 0; }
+.admin-shell .order-action-form .field-label input, .admin-shell .order-action-form .field-label select { min-height: 2.75rem; }
+.order-action-buttons { display: flex; flex-wrap: wrap; gap: .6rem; }
+.admin-shell .order-action-buttons .button-secondary { border: 1px solid currentColor; }

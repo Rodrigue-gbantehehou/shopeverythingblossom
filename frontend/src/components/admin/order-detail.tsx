@@ -1,7 +1,7 @@
 "use client";
 
+import { formatPrice } from "@/lib/catalog";
 import type { Locale } from "@/lib/i18n";
-import { availablePaymentMethods } from "@/lib/payment-methods";
 import { orderStatusNames } from "./dashboard";
 import { AdminDetailCard, AdminDetailPage, AdminDetailPending, useAdminRecord } from "./detail-page";
 import { ShipmentManager } from "./sales";
@@ -20,6 +20,8 @@ function historyLabel(entry: HistoryEntry, locale: Locale, m: Copy): { label: st
   if (note.startsWith("Awaiting verified payment") || note.startsWith("En attente de la vérification")) return { label: m.orderEventCreated, note: null };
   if (note.startsWith("Replaced by a new attempt")) return { label: m.orderEventReplaced, note: null };
   if (note.startsWith("Payment request was not accepted")) return { label: m.orderEventRefused, note: null };
+  const mismatch = /^FeexPay reports a payment of (.+?) instead of (.+?)\. /.exec(note);
+  if (mismatch) return { label: m.orderEventMismatch, note: m.orderEventMismatchNote.replace("{received}", mismatch[1]).replace("{expected}", mismatch[2]) };
   const duplicate = /already paid with order (\S+?)\. /.exec(note);
   if (duplicate) return { label: m.orderEventDuplicate.replace("{order}", duplicate[1]), note: null };
   if (/^Payment (verified by provider webhook|attempt (failed|expired))\.$/.test(note) || note === "Shipment status updated by the store.") return { label, note: null };
@@ -31,7 +33,7 @@ export function OrderDetailPage({ id, locale, m, backHref, canManage, onUpdated 
 
   if (!order) return <AdminDetailPending backHref={backHref} error={error} retry={() => void reload()} m={m} />;
 
-  const money = (minor: number, currency: string) => { const format = new Intl.NumberFormat(locale, { style: "currency", currency }); return format.format(minor / (10 ** (format.resolvedOptions().maximumFractionDigits ?? 2))); };
+  const money = (minor: number, currency: string) => formatPrice(minor, currency, locale);
   const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
   const paymentStatus = (payment: OrderPayment) => ({ pending: m.orderPaymentPending, paid: m.orderPaymentPaid, failed: m.orderPaymentFailed, expired: m.orderPaymentExpired })[payment.status] ?? payment.status;
   const address = order.shippingAddress;
@@ -52,7 +54,9 @@ export function OrderDetailPage({ id, locale, m, backHref, canManage, onUpdated 
         {payments.map((payment) => <dl className="admin-detail-attempt" key={payment.id}>
           <dt>{m.orderStatus}</dt><dd><span className={`dash-badge dash-status-${paymentBadge[payment.status] ?? ""}`}>{paymentStatus(payment)}</span></dd>
           <dt>{m.createdAt}</dt><dd>{date(payment.createdAt)}</dd>
-          {payment.channel && <><dt>{m.orderPaymentNetwork}</dt><dd>{availablePaymentMethods([payment.channel])[0]?.name ?? payment.channel}</dd></>}
+          {payment.channel && <><dt>{m.orderPaymentNetwork}</dt><dd>{payment.channelName?.[locale] ?? payment.channel}</dd></>}
+          {payment.ngnPerThousandXof && <><dt>{payment.status === "paid" ? m.orderPaymentNaira : m.orderPaymentNairaDue}</dt><dd>{money(payment.chargedMinor, payment.currency)}</dd>
+            <dt>{m.orderPaymentRate}</dt><dd>{m.orderPaymentRateValue.replace("{rate}", money(Math.round(Number(payment.ngnPerThousandXof) * 100), "NGN")).replace("{date}", payment.rateDate ? new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(payment.rateDate)) : "—")}</dd></>}
           <dt>{payment.provider === "feexpay" ? m.orderPaymentReference : m.orderPaymentProviderReference}</dt><dd>{payment.reference ?? "—"}</dd>
         </dl>)}
       </AdminDetailCard>

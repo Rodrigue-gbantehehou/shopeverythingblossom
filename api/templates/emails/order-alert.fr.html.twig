@@ -6,7 +6,7 @@
   {% if duplicate %}<p style="margin:0 0 16px;padding:12px 16px;background:#FFF8F7;border-left:4px solid #82032B;font-size:15px;line-height:1.6"><strong>Le client a payé deux fois. Remboursez cette commande et ne l’expédiez pas.</strong></p>{% elseif order_status == 'paid_stock_review' %}<p style="margin:0 0 16px;padding:12px 16px;background:#FFF8F7;border-left:4px solid #82032B;font-size:15px;line-height:1.6"><strong>Ce paiement est arrivé après expiration : vérifiez le stock avant de préparer la commande.</strong></p>{% endif %}
   <p style="margin:0 0 16px;font-size:15px;line-height:1.6">Commande {{ order_number }} du {{ order_date }}.</p>
   <p style="margin:0 0 16px;font-size:15px;line-height:1.6">Client : <strong>{{ customer_name }}</strong><br>Téléphone : <a href="tel:{{ customer_phone|replace({' ': ''}) }}" style="color:#82032B">{{ customer_phone }}</a><br>E-mail : {{ customer_email }}<br>Adresse : {{ address }}</p>
-  {% include 'emails/_order-items.html.twig' with {discount_label: 'Réduction', total_label: 'Total payé'} %}
+  {% include 'emails/_order-items.html.twig' with {discount_label: 'Réduction', total_label: converted_amount ? 'Total' : 'Total payé', converted_label: 'Payé en nairas', rate_label: 'Taux utilisé :', fees_label: 'dont frais de paiement :'} %}
   {% if network %}<p style="margin:0 0 16px;font-size:15px;line-height:1.6">Payé avec {{ network }}.</p>{% endif %}
   <p style="margin:0"><a href="{{ order_url }}" style="display:inline-block;padding:12px 20px;background:#35292B;color:#FFFFFF;font-size:15px;text-decoration:none">Voir la commande</a></p>
 {% endblock %}

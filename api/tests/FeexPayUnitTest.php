@@ -2,6 +2,7 @@
 
 namespace App\Tests;
 
+use App\Payment\FeexPayCatalog;
 use App\Payment\FeexPayProviderDefinition;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -36,10 +37,57 @@ final class FeexPayUnitTest extends TestCase
         yield ['', null];
     }
 
+    #[DataProvider('countryPhones')]
+    public function testPhoneOfEachCountry(string $country, string $input, ?string $expected): void
+    {
+        self::assertSame($expected, FeexPayCatalog::normalizePhone($country, $input));
+    }
+
+    public static function countryPhones(): iterable
+    {
+        yield ['TG', '90 00 00 00', '22890000000'];
+        yield ['TG', '+228 90 00 00 00', '22890000000'];
+        yield ['TG', '0190000000', null];
+        yield ['CI', '07 00 00 00 00', '2250700000000'];
+        yield ['CI', '00225 0700000000', '2250700000000'];
+        yield ['CI', '7000000000', null];
+        yield ['SN', '77 174 00 00', '221771740000'];
+        yield ['SN', '+229 77 174 00 00', null];
+        yield ['BF', '70-00-00-00', '22670000000'];
+        yield ['CG', '06 600 00 00', '242066000000'];
+        yield ['CG', '666000000', null];
+        yield ['NG', '08030000000', null];
+    }
+
     #[DataProvider('urls')]
     public function testOnlyFeexPayPagesAreTrusted(string $url, bool $trusted): void
     {
         self::assertSame($trusted, FeexPayProviderDefinition::isTrustedPaymentUrl($url));
+    }
+
+    public function testTheBankPageIsTrustedForPayWithBankOnly(): void
+    {
+        $url = 'https://checkout.korapay.com/pay-with-bank/KPY-1';
+        self::assertTrue(FeexPayProviderDefinition::isTrustedPaymentUrl($url, ['checkout.korapay.com']));
+        self::assertFalse(FeexPayProviderDefinition::isTrustedPaymentUrl($url));
+        foreach (['https://korapay.com/x', 'https://evil.checkout.korapay.com/x', 'https://checkout.korapay.com.evil.example/x', 'http://checkout.korapay.com/x', 'https://a@checkout.korapay.com/x'] as $other) {
+            self::assertFalse(FeexPayProviderDefinition::isTrustedPaymentUrl($other, ['checkout.korapay.com']), $other);
+        }
+    }
+
+    /** @param int $rate hundredths of a naira for 1,000 F CFA */
+    #[DataProvider('conversions')]
+    public function testNairaAreRoundedUpToAWholeNaira(int $xof, int $rate, int $kobo): void
+    {
+        self::assertSame($kobo, \App\Service\NairaRateService::convert($xof, $rate));
+    }
+
+    public static function conversions(): iterable
+    {
+        yield 'exact' => [1000, 222_300, 222_300];
+        yield 'rounded up' => [1000, 222_315, 222_400];
+        yield 'one franc' => [1, 222_315, 300];
+        yield 'large' => [2_000_000, 222_315, 444_630_000];
     }
 
     public static function urls(): iterable

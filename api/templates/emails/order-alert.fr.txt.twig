@@ -15,8 +15,11 @@ Adresse : {{ address }}
 
 {% for item in items %}- {{ item.name }} x {{ item.quantity }} : {{ item.total }}
 {% endfor %}{% if discount %}Réduction : -{{ discount }}
-{% endif %}Total payé : {{ total }}
-{% if network %}Payé avec {{ network }}
+{% endif %}{{ converted_amount ? 'Total' : 'Total payé' }} : {{ total }}
+{% if converted_amount %}Payé en nairas : {{ converted_amount }}
+Taux utilisé : {{ converted_rate }}
+{% if converted_fees %}dont frais de paiement : {{ converted_fees }}
+{% endif %}{% endif %}{% if network %}Payé avec {{ network }}
 {% endif %}
 
 Voir la commande : {{ order_url }}

@@ -51,7 +51,7 @@ abstract class CheckoutTestCase extends WebTestCase
     protected function tearDown(): void
     {
         parent::tearDown();
-        foreach (['FEEXPAY_CARD_ENABLED' => 'true', 'FEEXPAY_ENV' => 'sandbox'] as $name => $value) $_SERVER[$name] = $_ENV[$name] = $value;
+        foreach (['FEEXPAY_CARD_ENABLED' => 'true', 'FEEXPAY_ENV' => 'sandbox', 'FEEXPAY_COUNTRIES' => 'BJ', 'FEEXPAY_DISABLED_NETWORKS' => ''] as $name => $value) $_SERVER[$name] = $_ENV[$name] = $value;
     }
 
     protected function boot(array $env = []): void
@@ -105,6 +105,15 @@ abstract class CheckoutTestCase extends WebTestCase
         $body = $this->post($this->payload($phone, $channel));
         self::assertGreaterThanOrEqual(400, $this->client->getResponse()->getStatusCode());
         return $body['errors'][0]['code'];
+    }
+
+    /** Country as offered on the payment page, or null when it is hidden. */
+    protected function payCountry(string $code): ?array
+    {
+        $this->client->request('GET', '/api/v1/cart/checkout-quote?lang=fr');
+        $countries = json_decode((string) $this->client->getResponse()->getContent(), true)['data']['checkout']['payCountries'];
+
+        return array_column($countries, null, 'code')[$code] ?? null;
     }
 
     protected function availability(): array

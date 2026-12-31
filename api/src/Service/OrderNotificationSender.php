@@ -6,6 +6,7 @@ use App\Entity\CustomerOrder;
 use App\Entity\OrderItem;
 use App\Entity\OrderNotification;
 use App\Entity\Payment;
+use App\Payment\FeexPayCatalog;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -15,7 +16,6 @@ final class OrderNotificationSender
 {
     /** Minutes before the next try, by number of tries already made. After the last one, the e-mail is given up. */
     private const RETRY_MINUTES = [5, 15, 60, 240, 720, 1440];
-    private const NETWORKS = ['mtn' => 'MTN MoMo', 'moov' => 'Moov Money', 'celtiis_bj' => 'Celtiis Cash', 'card' => 'Visa / Mastercard'];
 
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
@@ -146,6 +146,9 @@ final class OrderNotificationSender
             if (in_array($entry->getStatus(), ['processing', 'paid_stock_review', 'paid_refund_due'], true)) $paidAt = $entry->getCreatedAt();
         }
 
+        $discount = array_sum($order->getItems()->map(static fn (OrderItem $item): int => $item->getLineTotalMinor())->toArray()) + $order->getShippingMinor() - $order->getTotalMinor();
+        $converted = $payment !== null && $payment->getExchangeRate() !== null;
+
         return [
             'order_number' => $order->getOrderNumber(),
             'order_date' => $date($order->getCreatedAt()),
@@ -153,18 +156,22 @@ final class OrderNotificationSender
             'reference' => $payment?->getProviderReference(),
             'order_status' => $order->getStatus(),
             'items' => array_map(fn (OrderItem $item): array => ['name' => $item->getProductName().(($label = trim((string) $item->getVariantLabel())) === '' ? '' : ' — '.$label), 'quantity' => $item->getQuantity(), 'unit' => $this->money($item->getUnitPriceMinor(), $item->getCurrency(), $locale), 'total' => $this->money($item->getLineTotalMinor(), $item->getCurrency(), $locale)], $order->getItems()->toArray()),
-            'discount' => $order->getDiscountMinor() > 0 ? $this->money($order->getDiscountMinor(), $order->getCurrency(), $locale) : null,
+            // Promotions are already in the price of each line: only a reduction of the whole cart is shown apart.
+            'discount' => $discount > 0 ? $this->money($discount, $order->getCurrency(), $locale) : null,
             'shipping' => $order->getShippingMinor() > 0 ? $this->money($order->getShippingMinor(), $order->getCurrency(), $locale) : null,
             'total' => $this->money($order->getTotalMinor(), $order->getCurrency(), $locale),
-            'network' => self::NETWORKS[$payment?->getChannel() ?? ''] ?? null,
+            'network' => $payment?->getChannel() === null ? null : FeexPayCatalog::label($payment->getChannel(), $locale),
+            'converted_amount' => $converted ? $this->money($payment->getChargedMinor(), $payment->getCurrency(), $locale) : null,
+            'converted_rate' => $converted ? $this->money(1000, 'XOF', $locale).' = '.$this->money($payment->getExchangeRate(), $payment->getCurrency(), $locale) : null,
+            'converted_fees' => $converted && $payment->getChargedMinor() > $payment->getAmountMinor() ? $this->money($payment->getChargedMinor() - $payment->getAmountMinor(), $payment->getCurrency(), $locale) : null,
         ];
     }
 
     private function money(int $minor, string $currency, string $locale): string
     {
-        $isFranc = $currency === 'XOF';
+        $isFranc = in_array($currency, ['XOF', 'XAF'], true);
 
-        return number_format($isFranc ? $minor : $minor / 100, $isFranc ? 0 : 2, $locale === 'fr' ? ',' : '.', $locale === 'fr' ? "\u{00A0}" : ',')."\u{00A0}".($isFranc ? 'F CFA' : $currency);
+        return number_format($isFranc ? $minor : $minor / 100, $isFranc || ($currency === 'NGN' && $minor % 100 === 0) ? 0 : 2, $locale === 'fr' ? ',' : '.', $locale === 'fr' ? "\u{00A0}" : ',')."\u{00A0}".($isFranc ? 'F CFA' : $currency);
     }
 
     private function url(string $locale, string $path): string

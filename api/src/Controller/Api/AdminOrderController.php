@@ -55,7 +55,7 @@ final class AdminOrderController
     /** Payment attempts, oldest first. Payer phone, keys and raw provider data are left out. @return list<array<string,mixed>> */
     private function payments(CustomerOrder $order,EntityManagerInterface $em): array
     {
-        return array_map(static fn(Payment $p)=>['id'=>$p->getId(),'provider'=>$p->getProvider(),'channel'=>$p->getChannel(),'reference'=>$p->getProviderReference(),'status'=>$p->getStatus(),'amountMinor'=>$p->getAmountMinor(),'currency'=>$p->getCurrency(),'createdAt'=>$p->getCreatedAt()->format(DATE_ATOM)],$em->getRepository(Payment::class)->findBy(['order'=>$order],['createdAt'=>'ASC']));
+        return array_map(static fn(Payment $p)=>['id'=>$p->getId(),'provider'=>$p->getProvider(),'channel'=>$p->getChannel(),'channelName'=>$p->getChannel()===null?null:['en'=>\App\Payment\FeexPayCatalog::label($p->getChannel(),'en'),'fr'=>\App\Payment\FeexPayCatalog::label($p->getChannel(),'fr')],'reference'=>$p->getProviderReference(),'status'=>$p->getStatus(),'amountMinor'=>$p->getAmountMinor(),'currency'=>$p->getCurrency(),'chargedMinor'=>$p->getChargedMinor(),'ngnPerThousandXof'=>$p->getExchangeRate()===null?null:\App\Service\NairaRateService::format($p->getExchangeRate()),'rateDate'=>$p->getExchangeRateDate()?->format(DATE_ATOM),'createdAt'=>$p->getCreatedAt()->format(DATE_ATOM)],$em->getRepository(Payment::class)->findBy(['order'=>$order],['createdAt'=>'ASC']));
     }
 
     private function private(JsonResponse $response): JsonResponse { $response->headers->set('Cache-Control','private, no-store');return $response; }

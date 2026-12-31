@@ -8,12 +8,16 @@ use App\Entity\PaymentWebhookReceipt;
 use App\Entity\OrderStatusHistory;
 use App\Exception\PaymentWebhookException;
 use App\Payment\Dto\VerifiedPaymentNotification;
+use App\Payment\FeexPayCatalog;
+use App\Payment\FeexPayProviderDefinition;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 
 /** Applies only provider-verified webhook notifications and makes event replay idempotent. */
 final class PaymentWebhookProcessor
 {
+    private const MISMATCH = 'amount_mismatch';
+
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly PaymentReservationService $reservations,
@@ -30,7 +34,7 @@ final class PaymentWebhookProcessor
             || $notification->transactionReference === '' || mb_strlen($notification->transactionReference) > 190
             || !preg_match('/^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$/', $notification->orderId)
             || $notification->amountMinor < 0
-            || !preg_match('/^[A-Z]{3}$/', strtoupper($notification->currency))) {
+            || ($notification->currency === null ? $notification->status === 'succeeded' : !preg_match('/^[A-Z]{3}$/', strtoupper($notification->currency)))) {
             throw new PaymentWebhookException('The verified payment notification is invalid.');
         }
 
@@ -68,10 +72,14 @@ final class PaymentWebhookProcessor
                 throw new PaymentWebhookException('The verified payment does not match one pending payment.');
             }
             $payment = $payments[0];
-            if ($payment->getAmountMinor() !== $notification->amountMinor
-                || strtoupper($payment->getCurrency()) !== strtoupper($notification->currency)
-                || $payment->getAmountMinor() !== $order->getTotalMinor()
-                || strtoupper($payment->getCurrency()) !== strtoupper($order->getCurrency())) {
+            if (!$this->isPriceOfOrder($payment, $order)) {
+                throw new PaymentWebhookException('The stored payment does not match the order total.');
+            }
+            if (!$this->isExpectedAmount($payment, $notification)) {
+                if ($notification->status === 'succeeded') {
+                    $this->recordMismatch($payment, $notification);
+                    $connection->commit();
+                }
                 throw new PaymentWebhookException('The verified payment amount or currency does not match the order.');
             }
             if ($notification->status === 'pending') {
@@ -87,6 +95,9 @@ final class PaymentWebhookProcessor
             }
 
             if ($notification->status === 'succeeded') {
+                if ($notification->amountMinor !== $payment->getChargedMinor() && $payment->getCurrency() === NairaRateService::CURRENCY && $notification->amountMinor > $payment->getAmountMinor()) {
+                    $payment->setBankDetails(['chargedMinor' => $notification->amountMinor] + $payment->getBankDetails());
+                }
                 $payment->setStatus('paid')->setFailureCode(null);
                 $late = in_array($previousStatus, ['expired', 'failed'], true);
                 $otherOrder = $this->orderAlreadyPaidForTheSameCart($payment, $late);
@@ -121,6 +132,40 @@ final class PaymentWebhookProcessor
             if ($connection->isTransactionActive()) $connection->rollBack();
             throw $exception;
         }
+    }
+
+    /** The amount must come from the total of this order: unchanged in both CFA francs, or at the rate frozen on the attempt in naira. */
+    private function isPriceOfOrder(Payment $payment, CustomerOrder $order): bool
+    {
+        if (strtoupper($payment->getCurrency()) === strtoupper($order->getCurrency()) || ($payment->getCurrency() === 'XAF' && $order->getCurrency() === 'XOF')) return $payment->getAmountMinor() === $order->getTotalMinor();
+
+        return $payment->getCurrency() === NairaRateService::CURRENCY && $order->getCurrency() === 'XOF' && $payment->getExchangeRate() !== null
+            && $payment->getAmountMinor() === NairaRateService::convert($order->getTotalMinor(), $payment->getExchangeRate());
+    }
+
+    private function isExpectedAmount(Payment $payment, VerifiedPaymentNotification $notification): bool
+    {
+        // Only a payment that is not successful may come without a currency.
+        if ($notification->currency !== null && strtoupper($notification->currency) !== strtoupper($payment->getCurrency())) return false;
+        // Without a currency the amount is still in whole units, so naira are brought to kobo here.
+        $amount = $notification->amountMinor * ($notification->currency === null ? FeexPayCatalog::minorUnits($payment->getCurrency()) : 1);
+        if (in_array($amount, [$payment->getAmountMinor(), $payment->getChargedMinor()], true)) return true;
+
+        // The bank page adds the fees itself, and FeexPay does not announce them beforehand.
+        return $payment->getChannel() === FeexPayProviderDefinition::PAY_WITH_BANK && FeexPayProviderDefinition::isAmountWithFees($payment->getAmountMinor(), $notification->amountMinor);
+    }
+
+    /** Money was received but not the expected amount: the order is not validated, and the store can see why. */
+    private function recordMismatch(Payment $payment, VerifiedPaymentNotification $notification): void
+    {
+        if ($payment->getFailureCode() === self::MISMATCH) return;
+        $payment->setFailureCode(self::MISMATCH);
+        $amount = static fn (int $minor, ?string $currency): string => ($currency === 'NGN' ? intdiv($minor, 100) : $minor).' '.$currency;
+        $payment->getOrder()->addStatusHistory(new OrderStatusHistory($payment->getOrder()->getStatus(), sprintf(
+            'FeexPay reports a payment of %s instead of %s. Check it with FeexPay before shipping.',
+            $amount($notification->amountMinor, $notification->currency), $amount($payment->getChargedMinor(), $payment->getCurrency()),
+        )));
+        $this->entityManager->flush();
     }
 
     /**

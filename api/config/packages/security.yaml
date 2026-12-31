@@ -51,6 +51,7 @@ security:
         - { path: ^/api/v1/checkout/payment-intent$, roles: PUBLIC_ACCESS }
         - { path: '^/api/v1/checkout/payment-status/', roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/checkout/availability$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/v1/checkout/nigeria-banks$, roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/cart(?:/|$), roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/account, roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api/v1/newsletter/subscriptions$, roles: PUBLIC_ACCESS }

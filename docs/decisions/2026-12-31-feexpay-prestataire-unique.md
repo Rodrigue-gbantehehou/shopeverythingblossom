@@ -21,7 +21,7 @@
 - Constaté en réel (MTN, 2026-12-31) : après une annulation sur le téléphone, FeexPay est resté `PENDING` environ 4 min 30, puis a renvoyé `FAILED` avec `COULD_NOT_PERFORM_TRANSACTION`. Dès 15 secondes, la page propose donc « J’ai annulé, réessayer ou changer de numéro », puis, après 2 minutes, « Vérifier à nouveau » et « Réessayer ou changer de numéro ».
 - Réessayer relit d'abord FeexPay. Si la réponse est encore « en attente », la tentative est seulement marquée `abandoned` : la commande et son stock ne changent pas. Elle passe à `expired` quand une nouvelle tentative la remplace et reprend son stock ; elle reste surveillée 3 heures. D'ici là, le panier est conservé mais non modifiable. Avant toute nouvelle demande, l'API relit les tentatives récentes du même panier.
 - Si deux tentatives du même panier sont payées, la seconde confirmée passe en `paid_refund_due` : à rembourser depuis FeexPay, à ne pas expédier. Aucun remboursement n'est automatique.
-- Les moyens de paiement affichés viennent de l'API ; leur nom, logo et groupe sont dans `frontend/src/lib/payment-methods.ts`.
+- Les moyens de paiement affichés viennent de l'API ; leur nom et leur parcours viennent de `FeexPayCatalog`, leur logo de `frontend/src/lib/payment-methods.ts` (complété par [`2026-12-31-paiement-par-pays.md`](2026-12-31-paiement-par-pays.md)).
 - La sandbox est refusée avec `APP_ENV=prod`, car ses numéros de test valideraient des commandes sans argent. Une clé `test_key_` est refusée en live, et une clé réelle en sandbox.
 
 ## Mise en service

@@ -6,8 +6,10 @@ import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { formatPrice, resolveProductImage } from "@/lib/catalog";
 import { useCart, type Cart } from "@/lib/cart";
 import { getMessages, type Locale } from "@/lib/i18n";
-import { availablePaymentMethods } from "@/lib/payment-methods";
+import { cardMethod, countryMethods, isPaymentPage, phoneInputPattern, type PayCountry, type PaymentFlow } from "@/lib/payment-methods";
 import { ApiRequestError, useSession } from "@/lib/session";
+import { BankTransferPanel, type BankTransfer } from "./bank-transfer-panel";
+import { CountrySelect } from "./country-select";
 import { PaymentMethodSelect } from "./payment-method-select";
 import styles from "./checkout-screen.module.css";
 
@@ -18,6 +20,7 @@ type CheckoutQuote = {
     itemsValid: boolean;
     shipping: { configured: boolean; pricing: string; amountMinor: number | null; currency: string | null; selectedCode: string | null; methods: { code: string; nameEn: string; nameFr: string; pricing: "flat_rate" | "free"; amountMinor: number | null; currency: string | null; deliveryEstimateEn?: string | null; deliveryEstimateFr?: string | null }[] };
     paymentMethods?: { code: string; publicKey: string; sandbox: boolean; currencies: string[]; channels: string[] }[];
+    payCountries?: PayCountry[];
     payableTotals: { currency: string; amountMinor: number }[] | null;
     blockers: string[];
   };
@@ -39,21 +42,13 @@ type AddressDraft = Omit<Address, "id" | "defaultShipping">;
 type Profile = { email: string };
 type PaymentIntent = { orderId: string; paymentId: string; statusToken: string; provider: string; mode: string; redirectUrl?: string | null };
 type ActivePayment = { orderId: string; paymentId: string; statusToken: string; startedAt?: number };
-type PaymentState = { orderNumber: string; orderStatus: string; paymentStatus: string; failureCode?: string | null; redirectUrl?: string | null };
+type PaymentState = { orderNumber: string; orderStatus: string; paymentStatus: string; failureCode?: string | null; flow?: PaymentFlow | null; redirectUrl?: string | null; bankTransfer?: BankTransfer | null };
 
 const ACTIVE_PAYMENT_KEY = "blossom-payment-active";
 /** Operators can take several minutes to report a cancelled request: after this delay the customer gets a choice. */
 const VERIFICATION_DELAY_MS = 120_000;
 /** The customer can say much earlier that the request was cancelled on the phone. */
 const CANCEL_OFFER_DELAY_MS = 15_000;
-
-/** Card details are only ever typed on a page hosted by FeexPay. The API checks this too. */
-function isFeexPayPage(value: string) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.port && (url.hostname === "feexpay.me" || url.hostname.endsWith(".feexpay.me"));
-  } catch { return false; }
-}
 
 function failureMessage(code: string | null | undefined, m: ReturnType<typeof getMessages>) {
   return ({
@@ -65,13 +60,16 @@ function failureMessage(code: string | null | undefined, m: ReturnType<typeof ge
     provider_unavailable: m.checkoutFailureProvider,
     card_expired: m.checkoutFailureCardExpired,
     authentication_failed: m.checkoutFailureAuthentication,
+    code_invalid: m.checkoutFailureCode,
   } as Record<string, string>)[code ?? ""] ?? m.checkoutPaymentFailed;
 }
 
-function intentErrorMessage(reason: unknown, m: ReturnType<typeof getMessages>) {
+function intentErrorMessage(reason: unknown, m: ReturnType<typeof getMessages>, phoneInvalid: string) {
   const code = reason instanceof ApiRequestError ? reason.code : undefined;
   return ({
-    mobile_money_phone_invalid: m.checkoutPayerPhoneInvalid,
+    bank_invalid: m.checkoutBankInvalid,
+    mobile_money_phone_invalid: phoneInvalid,
+    payment_code_invalid: m.checkoutUssdInvalid,
     card_phone_invalid: m.checkoutCardPhoneInvalid,
     payment_method_unavailable: m.checkoutMethodUnavailable,
     payment_provider_unavailable: m.checkoutMethodUnavailable,
@@ -105,6 +103,13 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
   const [address, setAddress] = useState<AddressDraft>(emptyAddress);
   const [channel, setChannel] = useState("");
   const [payerPhone, setPayerPhone] = useState("");
+  const [chosenPayCountry, setChosenPayCountry] = useState<string | null>(null);
+  const [paymentCode, setPaymentCode] = useState("");
+  const [banks, setBanks] = useState<{ code: string; name: string }[] | null>(null);
+  const [banksFailed, setBanksFailed] = useState(false);
+  const [bankCode, setBankCode] = useState("");
+  const [bankTransfer, setBankTransfer] = useState<BankTransfer | null>(null);
+  const [pendingFlow, setPendingFlow] = useState<PaymentFlow | null>(null);
   const [cardPageUrl, setCardPageUrl] = useState<string | null>(null);
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [paymentError, setPaymentError] = useState("");
@@ -135,7 +140,20 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
     await loadQuote();
   }, [loadQuote, refresh]);
 
-  const methods = useMemo(() => availablePaymentMethods(quote?.checkout.paymentMethods?.find((method) => method.code === "feexpay")?.channels ?? []), [quote]);
+  const currentAddress = addresses.find((item) => item.id === selectedAddress);
+  const manualAddress = !isAuthenticated || useNewAddress || addresses.length === 0;
+  const payCountries = useMemo(() => quote?.checkout.payCountries ?? [], [quote]);
+  // The delivery country is only a first guess: someone in Nigeria can pay for a delivery in Benin.
+  const deliveryCountry = manualAddress ? address.countryCode : currentAddress?.countryCode;
+  const payCountry = payCountries.find((item) => item.code === chosenPayCountry) ?? payCountries.find((item) => item.code === deliveryCountry) ?? payCountries[0] ?? null;
+  const feexPay = quote?.checkout.paymentMethods?.find((method) => method.code === "feexpay");
+  const methods = useMemo(() => [
+    ...(payCountry ? countryMethods(payCountry) : []),
+    ...(feexPay?.channels.includes("card") ? [cardMethod] : []),
+  ], [feexPay, payCountry]);
+  const network = payCountry?.networks.find((item) => item.code === channel);
+  const flow = channel === "card" ? "card" : network?.flow;
+  const phoneInvalid = m.checkoutPayerPhoneInvalid.replace("{country}", payCountry?.name ?? "").replace("{example}", payCountry?.phoneExample ?? "");
 
   // The cart GET establishes the guest cookie used by the quote endpoint.
   useEffect(() => { if (!isLoading) void loadQuote(); }, [isLoading, loadQuote]);
@@ -143,6 +161,13 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (methods.length > 0 && !methods.some((method) => method.code === channel)) setChannel(methods[0].code);
   }, [channel, methods]);
+
+  const loadBanks = useCallback(async () => {
+    setBanksFailed(false);
+    try { setBanks(await request<{ code: string; name: string }[]>("/api/v1/checkout/nigeria-banks")); } catch { setBanksFailed(true); }
+  }, [request]);
+
+  useEffect(() => { if (flow === "bank_page" && banks === null) void loadBanks(); }, [banks, flow, loadBanks]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -163,6 +188,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
     if (!activePayment) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let transfer: BankTransfer | null = null;
     const startedAt = activePayment.startedAt ?? Date.now();
     setCancelOffered(false);
     setVerificationError("");
@@ -174,7 +200,10 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
           { headers: { "X-Order-Access-Token": activePayment.statusToken } },
         );
         if (!active) return;
-        setCardPageUrl(status.redirectUrl && isFeexPayPage(status.redirectUrl) ? status.redirectUrl : null);
+        setPendingFlow(status.flow ?? null);
+        transfer = status.bankTransfer ?? null;
+        setBankTransfer(transfer);
+        setCardPageUrl(status.redirectUrl && isPaymentPage(status.redirectUrl) ? status.redirectUrl : null);
         if (status.paymentStatus === "paid") {
           setPaymentVerificationPending(false);
           setPaymentVerificationDelayed(false);
@@ -208,11 +237,12 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
         }
       }
       if (!active) return;
-      const delayed = Date.now() - startedAt >= VERIFICATION_DELAY_MS;
+      // A bank transfer has its own time limit, shown with the account.
+      const delayed = transfer === null && Date.now() - startedAt >= VERIFICATION_DELAY_MS;
       setPaymentVerificationDelayed(delayed);
       setCancelOffered(Date.now() - startedAt >= CANCEL_OFFER_DELAY_MS);
       if (timer) clearTimeout(timer);
-      timer = setTimeout(checkStatus, delayed ? 10000 : 3000);
+      timer = setTimeout(checkStatus, delayed ? 10000 : transfer ? 5000 : 3000);
     };
     checkNow.current = checkStatus;
     void checkStatus();
@@ -247,8 +277,6 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
   const singleCurrency = quoteCart?.totalsByCurrency.length === 1;
   const hasUnavailableItem = quoteCart?.items.some((item) => !item.available) ?? false;
   const checkoutReady = quote?.checkout.available === true && Boolean(quoteCart?.items.length) && singleCurrency && !hasUnavailableItem;
-  const currentAddress = addresses.find((item) => item.id === selectedAddress);
-  const manualAddress = !isAuthenticated || useNewAddress || addresses.length === 0;
 
   function updateAddress(field: keyof AddressDraft, value: string) {
     setAddress((current) => ({ ...current, [field]: value }));
@@ -284,7 +312,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
     if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID();
     const payload = {
       provider: "feexpay",
-      feexPay: channel === "card" ? { channel } : { channel, phone: payerPhone },
+      feexPay: flow === "bank_page" ? { channel, bankCode } : flow === "card" || flow === "bank_transfer" ? { channel } : { channel, phone: payerPhone, ...(flow === "code" ? { code: paymentCode } : {}) },
       ...(currentAddress && !useNewAddress ? { addressId: currentAddress.id } : {
         email,
         address: {
@@ -307,10 +335,11 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
       });
       const access = { orderId: intent.orderId, paymentId: intent.paymentId, statusToken: intent.statusToken, startedAt: Date.now() };
       sessionStorage.setItem(ACTIVE_PAYMENT_KEY, JSON.stringify(access));
-      if (intent.redirectUrl && isFeexPayPage(intent.redirectUrl)) {
+      if (intent.redirectUrl && isPaymentPage(intent.redirectUrl)) {
         window.location.assign(intent.redirectUrl);
         return;
       }
+      setPaymentCode("");
       setPaymentVerificationPending(true);
       setActivePayment(access);
     } catch (reason) {
@@ -320,7 +349,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
         idempotencyKey.current = null;
         setPaymentNotice(m.checkoutPreviousConfirmed);
         void refreshAndLoadQuote();
-      } else setPaymentError(intentErrorMessage(reason, m));
+      } else setPaymentError(intentErrorMessage(reason, m, phoneInvalid));
     } finally { setPaymentBusy(false); }
   }
 
@@ -343,6 +372,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
       setPaymentVerificationPending(false);
       setPaymentVerificationDelayed(false);
       setCardPageUrl(null);
+      setBankTransfer(null);
       setActivePayment(null);
       setPaymentError(m.checkoutRetryReady);
       await refreshAndLoadQuote();
@@ -352,7 +382,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
   function handleCheckoutSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = checkoutFormRef.current;
-    const firstInvalidField = form?.querySelector<HTMLInputElement>("input:invalid");
+    const firstInvalidField = form?.querySelector<HTMLInputElement | HTMLSelectElement>("input:invalid, select:invalid");
     if (firstInvalidField) {
       firstInvalidField.scrollIntoView({ behavior: "smooth", block: "center" });
       firstInvalidField.focus({ preventScroll: true });
@@ -403,7 +433,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
                 <label className={styles.field}><span>{m.addressLine2}</span><input autoComplete="address-line2" maxLength={180} value={address.addressLine2 ?? ""} onChange={(event) => updateAddress("addressLine2", event.target.value)} /></label>
                 <label className={styles.field}><span>{m.city}</span><input autoComplete="address-level2" required maxLength={120} value={address.city} onChange={(event) => updateAddress("city", event.target.value)} /></label>
                 <label className={styles.field}><span>{m.region}</span><input autoComplete="address-level1" maxLength={120} value={address.region ?? ""} onChange={(event) => updateAddress("region", event.target.value)} /></label>
-                <label className={styles.field}><span>{m.countryCode}</span><input autoComplete="country" required maxLength={2} minLength={2} pattern="[A-Za-z]{2}" placeholder="BJ" value={address.countryCode} onChange={(event) => updateAddress("countryCode", event.target.value.toUpperCase())} /></label>
+                <label className={styles.field}><span>{m.countryCode}</span><CountrySelect locale={locale} placeholder={m.chooseCountry} value={address.countryCode} onChange={(value) => updateAddress("countryCode", value)} /></label>
                 <label className={styles.field}><span>{m.postalCode}</span><input autoComplete="postal-code" maxLength={20} value={address.postalCode ?? ""} onChange={(event) => updateAddress("postalCode", event.target.value)} /></label>
               </div>}
               {currentAddress && !useNewAddress && <p className={styles.selectedAddressNotice}>{m.checkoutSelectedAddressNote}</p>}
@@ -413,16 +443,32 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
             <section className={styles.section} aria-labelledby="checkout-payment-title">
               <header className={styles.sectionHeading}><span>03</span><div><h2 id="checkout-payment-title">{m.checkoutPaymentMethod}</h2><p>{m.checkoutPaymentNote}</p></div></header>
               {methods.length > 0 ? <>
+                {payCountries.length > 1 && payCountry && <div className={styles.payCountry}>
+                  <label className={styles.field}><span>{m.checkoutPayCountry}</span><select value={payCountry.code} disabled={Boolean(activePayment)} onChange={(event) => { setChosenPayCountry(event.target.value); setPayerPhone(""); setPaymentCode(""); }}>
+                    {payCountries.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
+                  </select></label>
+                  {chosenPayCountry === null && payCountry.code === deliveryCountry && <p className={styles.fieldHint}>{m.checkoutPayCountryHint.replace("{country}", payCountry.name)}</p>}
+                </div>}
                 <div className={styles.paymentFields}>
-                  <PaymentMethodSelect label={m.checkoutPaymentMethodField} groupLabels={{ mobile_money: m.checkoutGroupMobileMoney, card: m.checkoutGroupCard }} methods={methods} value={channel} disabled={Boolean(activePayment)} onChange={setChannel} />
-                  {channel !== "card" && <label className={styles.field}><span>{m.checkoutPayerPhone}</span><input type="tel" inputMode="tel" autoComplete="tel-national" required maxLength={24} pattern="\s*(?:(?:\+|00)?229[\s.]*)?0[\s.]*1(?:[\s.]*[0-9]){8}\s*" placeholder="01 XX XX XX XX" title={m.checkoutPayerPhoneInvalid} value={payerPhone} onChange={(event) => setPayerPhone(event.target.value)} /></label>}
+                  <PaymentMethodSelect label={m.checkoutPaymentMethodField} groupLabels={{ mobile_money: m.checkoutGroupMobileMoney, card: m.checkoutGroupCard, bank: m.checkoutGroupBank }} methods={methods} value={channel} disabled={Boolean(activePayment)} onChange={setChannel} />
+                  {payCountry && (flow === "phone" || flow === "redirect" || flow === "code") && <label className={styles.field}><span>{flow === "redirect" ? m.phone : m.checkoutPayerPhone}</span><input type="tel" inputMode="tel" autoComplete="off" required maxLength={24} pattern={phoneInputPattern(payCountry)} placeholder={payCountry.phoneExample ?? undefined} title={phoneInvalid} value={payerPhone} onChange={(event) => setPayerPhone(event.target.value)} /></label>}
+                  {flow === "redirect" && network && <p className={styles.cardNote}>{m.checkoutRedirectNote.replace("{name}", network.name)}</p>}
+                  {flow === "code" && network?.ussd && <>
+                    <p className={styles.ussd}>{m.checkoutUssdStep.split("{ussd}")[0]}<strong>{network.ussd}</strong>{m.checkoutUssdStep.split("{ussd}")[1]}</p>
+                    <label className={styles.field}><span>{m.checkoutUssdCode}</span><input type="text" inputMode="numeric" autoComplete="one-time-code" required maxLength={8} pattern="[0-9]{4,8}" title={m.checkoutUssdInvalid} value={paymentCode} onChange={(event) => setPaymentCode(event.target.value)} /><small className={styles.fieldHint}>{m.checkoutUssdHint}</small></label>
+                  </>}
+                  {flow === "bank_transfer" && <p className={styles.cardNote}>{m.checkoutBankTransferNote}</p>}
+                  {flow === "bank_page" && (banksFailed
+                    ? <p className={styles.cardNote} role="alert">{m.checkoutBankListFailed} <button type="button" className={styles.textButton} onClick={() => void loadBanks()}>{m.retry}</button></p>
+                    : <label className={styles.field}><span>{m.checkoutBank}</span><select required disabled={banks === null} value={bankCode} onChange={(event) => setBankCode(event.target.value)}><option value="">{banks === null ? m.loading : m.checkoutBankChoose}</option>{banks?.map((bank) => <option key={bank.code} value={bank.code}>{bank.name}</option>)}</select></label>)}
                   {channel === "card" && <p className={styles.cardNote}>{m.checkoutCardNote}</p>}
                 </div>
+                {payCountry?.rate && <p className={styles.fieldHint}>{m.checkoutNairaRate.replace("{rate}", formatPrice(Math.round(Number(payCountry.rate.ngnPerThousandXof) * 100), payCountry.currency, locale)).replace("{date}", new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(new Date(payCountry.rate.date)))} <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates By Exchange Rate API</a></p>}
                 <p className={styles.fieldHint}>{quote?.checkout.paymentMethods?.[0]?.sandbox ? m.checkoutSandboxMode : m.checkoutPaymentSecureNote}</p>
               </> : <p className={styles.fieldHint}>
                 {blockers.some((code) => code === "payment_provider_credentials_missing" || code === "payment_currency_unsupported")
                   ? blockerLabel(blockers.find((code) => code === "payment_provider_credentials_missing" || code === "payment_currency_unsupported")!)
-                  : m.checkoutProviderPending}
+                  : feexPay ? (cartIsEmpty ? m.checkoutPaymentSecureNote : m.checkoutAmountOutOfRange) : m.checkoutProviderPending}
               </p>}
             </section>
           </div>
@@ -445,12 +491,13 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
                 {quoteCart.coupon && quoteCart.totalsByCurrency.map((total) => (total.couponDiscountMinor ?? 0) > 0 && <div key={`discount-${total.currency}`}><dt>{m.couponDiscount} · {quoteCart.coupon?.code}</dt><dd>−{formatPrice(total.couponDiscountMinor ?? 0, total.currency, locale)}</dd></div>)}
                 <div><dt>{m.shipping}</dt><dd>{m.checkoutShippingManualNote}</dd></div>
                 {quoteCart.totalsByCurrency.map((total) => <div className={styles.total} key={`cart-subtotal-${total.currency}`}><dt>{m.orderTotalLabel} · {total.currency}</dt><dd>{formatPrice(total.totalMinor, total.currency, locale)}</dd></div>)}
+                {payCountry && payCountry.currency !== "XOF" && channel !== "card" && <div className={styles.total}><dt>{payCountry.currency === "NGN" ? m.checkoutNairaTotal : m.checkoutXafTotal}</dt><dd>{formatPrice(payCountry.amountMinor, payCountry.currency, locale)}</dd></div>}
               </dl>
               <p className={styles.totalNote}>{quote.checkout.payableTotals === null ? m.checkoutTotalPending : m.checkoutQuotePayableDisclaimer}</p>
             </>}
             {paymentError && <p className={styles.error} role="alert">{paymentError}</p>}
             {paymentNotice && <p className={styles.status} role="status">{paymentNotice}</p>}
-            {paymentVerificationPending && !paymentVerificationDelayed && <p className={styles.status} role="status">{m.checkoutPaymentVerificationPending}</p>}
+            {paymentVerificationPending && !paymentVerificationDelayed && !bankTransfer && <p className={styles.status} role="status">{m.checkoutPaymentVerificationPending}</p>}
             {paymentVerificationDelayed && <p className={styles.status} role="status">{m.checkoutPaymentVerificationDelayed}</p>}
             {!checkoutReady && !(cartIsEmpty && visibleBlockers.length === 0) && !activePayment && !paymentVerificationPending && !paymentNotice && <div className={styles.availability} role={quoteError ? "alert" : "status"}>
               <strong>{m.checkoutUnavailable}</strong>
@@ -459,22 +506,25 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
               {quoteError && <button type="button" onClick={() => void loadQuote()}>{m.retry}</button>}
             </div>}
 
-            <button className={styles.continueButton} type="submit" disabled={!checkoutReady || paymentBusy || Boolean(activePayment) || !channel}>{paymentBusy ? m.checkoutPaymentStarting : paymentError ? m.checkoutPaymentRetry : m.checkoutContinueToPayment}</button>
+            <button className={styles.continueButton} type="submit" disabled={!checkoutReady || paymentBusy || Boolean(activePayment) || !channel || (flow === "bank_page" && banksFailed)}>{paymentBusy ? m.checkoutPaymentStarting : paymentError ? m.checkoutPaymentRetry : m.checkoutContinueToPayment}</button>
             <Link className={styles.backLink} href={`/${locale}/cart`}>{m.cartTitle}</Link>
           </aside>
         </form>
       </div>
-      {paymentVerificationPending && <div className={styles.verificationOverlay} role="status" aria-live="polite" aria-busy={!paymentVerificationDelayed || verificationBusy}>
+      {paymentVerificationPending && bankTransfer && <div className={styles.verificationOverlay}>
+        <BankTransferPanel transfer={bankTransfer} locale={locale} m={m} busy={verificationBusy} error={verificationError} onVerify={() => void verifyAgain()} onOther={() => void retryAnotherWay()} />
+      </div>}
+      {paymentVerificationPending && !bankTransfer && <div className={styles.verificationOverlay} role="status" aria-live="polite" aria-busy={!paymentVerificationDelayed || verificationBusy}>
         <div className={styles.verificationCard}>
           {(!paymentVerificationDelayed || verificationBusy) && <span className={styles.verificationSpinner} aria-hidden="true" />}
           <h2>{paymentVerificationDelayed ? m.checkoutPaymentDelayedTitle : m.checkoutPaymentVerificationTitle}</h2>
-          <p>{paymentVerificationDelayed ? m.checkoutPaymentVerificationDelayed : cardPageUrl ? m.checkoutCardPending : m.checkoutPaymentVerificationPending}</p>
-          {cardPageUrl && <a className={styles.verificationLink} href={cardPageUrl}>{m.checkoutCardResume}</a>}
+          <p>{paymentVerificationDelayed ? m.checkoutPaymentVerificationDelayed : cardPageUrl ? (pendingFlow ? m.checkoutBankPending : m.checkoutCardPending) : pendingFlow === "code" ? m.checkoutCodePending : m.checkoutPaymentVerificationPending}</p>
+          {cardPageUrl && <a className={styles.verificationLink} href={cardPageUrl}>{pendingFlow ? m.checkoutBankResume : m.checkoutCardResume}</a>}
           {paymentVerificationDelayed && <div className={styles.verificationActions}>
             <button type="button" className={styles.verificationLink} disabled={verificationBusy} onClick={() => void verifyAgain()}>{m.checkoutVerifyAgain}</button>
             <button type="button" className={styles.verificationSecondary} disabled={verificationBusy} onClick={() => void retryAnotherWay()}>{m.checkoutRetryOther}</button>
           </div>}
-          {cancelOffered && !paymentVerificationDelayed && !cardPageUrl && <div className={styles.verificationActions}>
+          {cancelOffered && !paymentVerificationDelayed && pendingFlow === "phone" && !cardPageUrl && <div className={styles.verificationActions}>
             <p>{m.checkoutCancelQuestion}</p>
             <button type="button" className={styles.verificationSecondary} disabled={verificationBusy} onClick={() => void retryAnotherWay()}>{m.checkoutCancelRetry}</button>
           </div>}

@@ -5,7 +5,7 @@
   <h1 style="margin:0 0 16px;color:#35292B;font-size:26px;line-height:1.2">{{ duplicate ? 'Second payment received' : 'Payment received' }}</h1>
   <p style="margin:0 0 16px;font-size:15px;line-height:1.6">{% if duplicate %}We received a second payment for items you had already paid for. It concerns order {{ order_number }}. The store will contact you to refund it.{% else %}Thank you. We have received the payment for your order {{ order_number }}, placed on {{ order_date }}.{% endif %}</p>
   {% if order_status == 'paid_stock_review' %}<p style="margin:0 0 16px;font-size:15px;line-height:1.6">The store is checking that your items are available and will contact you if needed.</p>{% endif %}
-  {% include 'emails/_order-items.html.twig' with {discount_label: 'Discount', total_label: 'Total paid'} %}
+  {% include 'emails/_order-items.html.twig' with {discount_label: 'Discount', total_label: converted_amount ? 'Total' : 'Total paid', converted_label: 'Paid in naira', rate_label: 'Rate used:', fees_label: 'including payment fees:'} %}
   {% if has_receipt %}<p style="margin:0 0 16px;font-size:15px;line-height:1.6">Your payment receipt is attached to this email as a PDF.</p>{% endif %}
   {% if network %}<p style="margin:0 0 16px;font-size:15px;line-height:1.6">Paid with {{ network }}.</p>{% endif %}
   {% if not duplicate %}<p style="margin:0 0 16px;font-size:15px;line-height:1.6"><strong>Delivery</strong><br>The store will contact you to agree on delivery and its price. No delivery fee is included in this payment.</p>{% endif %}

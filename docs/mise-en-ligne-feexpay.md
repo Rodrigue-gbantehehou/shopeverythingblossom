@@ -36,9 +36,11 @@ FEEXPAY_API_KEY=
 FEEXPAY_SHOP_ID=
 FEEXPAY_WEBHOOK_SECRET=
 FEEXPAY_CARD_ENABLED=false
+FEEXPAY_COUNTRIES=BJ
+FEEXPAY_DISABLED_NETWORKS=
 ```
 
-Utiliser une nouvelle clé API. Tant qu'une de ces valeurs manque, le paiement reste fermé.
+Utiliser une nouvelle clé API. Tant qu'une des quatre premières valeurs FeexPay manque, le paiement reste fermé. `FEEXPAY_COUNTRIES` vaut `BJ` par défaut ; ajouter un pays seulement après la confirmation de FeexPay ([règles par pays](decisions/2026-12-31-paiement-par-pays.md)).
 
 ## 4. Base et cache
 
@@ -48,7 +50,7 @@ php bin/console doctrine:migrations:migrate --env=prod
 php bin/console cache:clear --env=prod
 ```
 
-Deux migrations sont attendues : `Version20261231090000` et `Version20261231100000`. Elles ajoutent des colonnes facultatives à `payment`, sans modifier les commandes existantes. Si d'autres migrations sont en attente, lire d'abord le guide principal.
+Quatre migrations sont attendues : `Version20261231090000`, `Version20261231100000`, `Version20261231110000` et `Version20261231130000`. Elles ajoutent une table et des colonnes facultatives, sans modifier les commandes existantes. Si d'autres migrations sont en attente, lire d'abord le guide principal.
 
 ## 5. Site
 
@@ -70,6 +72,8 @@ Toutes les 5 minutes, dans « Tâches Cron » :
 ```text
 php <PROJET>/api/bin/console app:payments:expire-pending --env=prod
 ```
+
+Elle lit aussi le taux du naira une fois par jour : sans elle, le Nigeria reste fermé.
 
 ## 7. Réglages
 

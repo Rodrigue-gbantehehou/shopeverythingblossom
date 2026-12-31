@@ -142,6 +142,8 @@ export function formatPrice(amountMinor: number, currency: string, locale: Local
     const formatter = new Intl.NumberFormat(locale === "fr" ? "fr-FR" : "en-US", {
       style: "currency",
       currency,
+      // Amounts in naira are always whole.
+      ...(currency === "NGN" ? { trailingZeroDisplay: "stripIfInteger" as const } : {}),
     });
     const fractionDigits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
     return formatter.format(amountMinor / 10 ** fractionDigits);

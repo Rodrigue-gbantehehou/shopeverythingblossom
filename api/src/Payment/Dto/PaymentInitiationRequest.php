@@ -18,6 +18,10 @@ final readonly class PaymentInitiationRequest
         public ?string $city = null,
         public ?string $postalCode = null,
         public ?string $countryCode = null,
+        public ?string $bankCode = null,
+        /** One-time code typed by the customer. Never stored or logged. */
+        #[\SensitiveParameter]
+        public ?string $code = null,
     ) {
     }
 }

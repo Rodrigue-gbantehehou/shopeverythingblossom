@@ -49,6 +49,8 @@ Les réglages commerciaux sont masqués du menu d’administration ; un compte a
 
 Chaque commande a sa page « Voir » dans l’administration. Voir [`decisions/2026-12-31-page-detail-commande.md`](decisions/2026-12-31-page-detail-commande.md).
 
+Le client choisit le pays depuis lequel il paie ; pays, réseaux, devises et taux naira : voir [`decisions/2026-12-31-paiement-par-pays.md`](decisions/2026-12-31-paiement-par-pays.md).
+
 E-mails de commande payée, reçu PDF, alertes de la boutique et statut des expéditions : voir [`decisions/2026-12-31-apres-paiement.md`](decisions/2026-12-31-apres-paiement.md).
 
 Le propriétaire a étendu Sikaluxart comme référence visuelle à tout le frontend tout en maintenant la palette Blossom et les règles métier/API ; voir [`decisions/2026-12-02-design-sikaluxart-frontend.md`](decisions/2026-12-02-design-sikaluxart-frontend.md).

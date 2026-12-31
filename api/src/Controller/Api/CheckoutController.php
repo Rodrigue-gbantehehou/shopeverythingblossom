@@ -11,6 +11,7 @@ use App\Service\ApiResponseFactory;
 use App\Service\CartService;
 use App\Service\CommerceSettingsService;
 use App\Service\FeexPayPaymentService;
+use App\Service\NigeriaBankDirectory;
 use App\Service\PaymentOrderService;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use OpenApi\Attributes as OA;
@@ -41,6 +42,22 @@ final class CheckoutController
             'blockers' => $commerce['blockers'],
         ]);
         $response->headers->set('Cache-Control', 'no-store');
+        return $response;
+    }
+
+    #[Route('/api/v1/checkout/nigeria-banks', name: 'api_v1_checkout_nigeria_banks', methods: ['GET'])]
+    #[OA\Get(path: '/api/v1/checkout/nigeria-banks', operationId: 'getCheckoutNigeriaBanks', summary: 'List the Nigerian banks accepted by "Pay with Bank"', tags: ['Checkout'], responses: [new OA\Response(response: 200, description: 'Bank codes and names'), new OA\Response(response: 409, description: 'Payments from Nigeria are not offered'), new OA\Response(response: 503, description: 'The bank list cannot be read')])]
+    public function nigeriaBanks(CommerceSettingsService $settings, NigeriaBankDirectory $banks, ApiResponseFactory $responses): JsonResponse
+    {
+        if (!$settings->isOfferedAtCheckout('feexpay') || !in_array(\App\Payment\FeexPayProviderDefinition::PAY_WITH_BANK, $settings->feexPayChannels(), true)) {
+            return $responses->failure([['status' => '409', 'code' => 'payment_method_unavailable', 'message' => 'This payment method is not available.']], Response::HTTP_CONFLICT);
+        }
+        $list = $banks->all();
+        $response = $list === []
+            ? $responses->failure([['status' => '503', 'code' => 'bank_list_unavailable', 'message' => 'The bank list is not available right now.']], Response::HTTP_SERVICE_UNAVAILABLE)
+            : $responses->success($list);
+        $response->headers->set('Cache-Control', 'no-store');
+
         return $response;
     }
 
@@ -134,7 +151,12 @@ final class CheckoutController
 
     private function paymentState(Payment $payment, ApiResponseFactory $responses): JsonResponse
     {
-        $response = $responses->success(['orderNumber' => $payment->getOrder()->getOrderNumber(), 'orderStatus' => $payment->getOrder()->getStatus(), 'paymentStatus' => $payment->getStatus(), 'failureCode' => $payment->getFailureCode(), 'channel' => $payment->getChannel(), 'redirectUrl' => $payment->getStatus() === 'pending' ? $payment->getRedirectUrl() : null]);
+        $pending = $payment->getStatus() === 'pending';
+        $bank = $payment->getBankDetails();
+        $response = $responses->success(['orderNumber' => $payment->getOrder()->getOrderNumber(), 'orderStatus' => $payment->getOrder()->getStatus(), 'paymentStatus' => $payment->getStatus(), 'failureCode' => $payment->getFailureCode(), 'flow' => \App\Payment\FeexPayCatalog::network($payment->getChannel())['flow'] ?? null, 'redirectUrl' => $pending ? $payment->getRedirectUrl() : null, 'bankTransfer' => $pending && isset($bank['accountNumber']) ? [
+            'bankName' => $bank['bankName'], 'accountNumber' => $bank['accountNumber'], 'accountName' => $bank['accountName'],
+            'amountMinor' => $payment->getChargedMinor(), 'currency' => $payment->getCurrency(), 'deadline' => $bank['deadline'],
+        ] : null]);
         $response->headers->set('Cache-Control', 'private, no-store');
         return $response;
     }

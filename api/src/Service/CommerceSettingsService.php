@@ -4,6 +4,8 @@ namespace App\Service;
 
 use App\Entity\SiteSetting;
 use Doctrine\ORM\EntityManagerInterface;
+use App\Payment\FeexPayCatalog;
+use App\Payment\FeexPayProviderDefinition;
 use App\Payment\PaymentProviderRegistry;
 
 /** Typed boundary for editable commerce settings and write-only merchant credentials. */
@@ -14,6 +16,7 @@ final class CommerceSettingsService
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly PaymentProviderRegistry $providers,
+        private readonly NairaRateService $nairaRate,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:COMMERCE_SETTINGS_ENCRYPTION_KEY)%')]
         private readonly string $encryptionKey,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:KKIAPAY_PUBLIC_KEY)%')]
@@ -36,6 +39,10 @@ final class CommerceSettingsService
         private readonly string $feexPayWebhookSecret,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(bool:FEEXPAY_CARD_ENABLED)%')]
         private readonly bool $feexPayCardEnabled,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:FEEXPAY_COUNTRIES)%')]
+        private readonly string $feexPayCountries,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:FEEXPAY_DISABLED_NETWORKS)%')]
+        private readonly string $feexPayDisabledNetworks,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:CHECKOUT_PAYMENT_PROVIDERS)%')]
         private readonly string $checkoutProviders,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%kernel.environment%')]
@@ -49,10 +56,62 @@ final class CommerceSettingsService
         return in_array($provider, array_map('trim', explode(',', $this->checkoutProviders)), true);
     }
 
-    /** Cards need an approved "Cards KYB" file at FeexPay, hence the separate switch. @return list<string> */
+    /**
+     * Networks open for new payments. A country is open when FEEXPAY_COUNTRIES names it, and Nigeria also needs a recent
+     * naira rate. FEEXPAY_DISABLED_NETWORKS closes single networks. Cards need an approved "Cards KYB" file at FeexPay.
+     *
+     * @return list<string>
+     */
     public function feexPayChannels(): array
     {
-        return $this->feexPayCardEnabled ? \App\Payment\FeexPayProviderDefinition::CHANNELS : \App\Payment\FeexPayProviderDefinition::NETWORKS;
+        $countries = self::codes($this->feexPayCountries);
+        $disabled = self::codes($this->feexPayDisabledNetworks);
+        $channels = [];
+        foreach (FeexPayCatalog::countries() as $country) {
+            if (!in_array(strtolower($country), $countries, true) || (FeexPayCatalog::country($country)['currency'] === NairaRateService::CURRENCY && $this->nairaRate->current() === null)) continue;
+            array_push($channels, ...array_values(array_diff(array_keys(FeexPayCatalog::country($country)['networks']), $disabled)));
+        }
+
+        return $this->feexPayCardEnabled ? [...$channels, FeexPayProviderDefinition::CARD] : $channels;
+    }
+
+    /**
+     * Countries a customer can pay this total from, with the amount in their currency.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function payCountries(?int $totalXof, string $locale): array
+    {
+        if (($totalXof ?? 0) < 1 || !in_array('feexpay', array_column($this->publicPaymentOptions(), 'code'), true)) return [];
+        $open = $this->feexPayChannels();
+        $rate = $this->nairaRate->current();
+        $countries = [];
+        foreach (FeexPayCatalog::countries() as $code) {
+            $country = FeexPayCatalog::country($code);
+            $isNaira = $country['currency'] === NairaRateService::CURRENCY;
+            $amount = $isNaira && $rate !== null ? NairaRateService::convert((int) $totalXof, $rate['rate']) : (int) $totalXof;
+            $networks = [];
+            foreach (array_keys($country['networks']) as $channel) {
+                if (!in_array($channel, $open, true) || !FeexPayCatalog::acceptsAmount($channel, $amount)) continue;
+                $network = FeexPayCatalog::network($channel);
+                $networks[] = ['code' => $channel, 'name' => FeexPayCatalog::name($channel, $locale), 'flow' => $network['flow'], 'ussd' => $network['ussd'] === null ? null : str_replace('{amount}', (string) $amount, $network['ussd'])];
+            }
+            if ($networks === []) continue;
+            $countries[] = [
+                'code' => $code, 'name' => $country['name'][$locale === 'fr' ? 'fr' : 'en'], 'currency' => $country['currency'], 'amountMinor' => $amount,
+                'dialCode' => $country['dial'], 'phonePattern' => $country['phone'], 'phoneExample' => $country['example'],
+                'rate' => $isNaira ? ['ngnPerThousandXof' => NairaRateService::format($rate['rate']), 'date' => $rate['date']->format(DATE_ATOM)] : null,
+                'networks' => $networks,
+            ];
+        }
+
+        return $countries;
+    }
+
+    /** @return list<string> */
+    private static function codes(string $list): array
+    {
+        return array_values(array_filter(array_map(static fn (string $code): string => strtolower(trim($code)), explode(',', $list))));
     }
 
     /** @return array<string, mixed> */

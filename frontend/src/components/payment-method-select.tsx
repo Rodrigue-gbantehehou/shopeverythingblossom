@@ -30,7 +30,7 @@ export function PaymentMethodSelect({ label, groupLabels, methods, value, disabl
   const list = useRef<HTMLDivElement>(null);
   const typed = useRef({ text: "", at: 0 });
   const selected = methods.find((method) => method.code === value) ?? methods[0];
-  const groups = (["mobile_money", "card"] as const).map((type) => ({ type, items: methods.filter((method) => method.type === type) })).filter((group) => group.items.length > 0);
+  const groups = (["mobile_money", "card", "bank"] as const).map((type) => ({ type, items: methods.filter((method) => method.type === type) })).filter((group) => group.items.length > 0);
   const ordered = groups.flatMap((group) => group.items);
 
   useEffect(() => {

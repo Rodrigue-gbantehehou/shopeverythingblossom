@@ -16,8 +16,8 @@
 .sectionHeading h2 { margin: 0; color: var(--cacao); font-family: var(--font-editorial), Georgia, serif; font-size: clamp(1.35rem, 2vw, 1.75rem); font-weight: 500; }
 .sectionHeading p { margin: .35rem 0 0; color: var(--c-ink-3); font-size: .76rem; line-height: 1.55; }
 .field { display: grid; gap: .45rem; color: var(--cacao); font-size: .72rem; font-weight: 650; }
-.field input { width: 100%; min-height: 2.9rem; scroll-margin-block: 7.5rem 2rem; border: 1px solid rgb(78 5 25 / 24%); border-radius: 0; padding: .7rem .8rem; background: #fff; color: var(--c-ink); font: inherit; font-size: .82rem; font-weight: 400; }
-.field input:focus-visible { outline: 2px solid var(--cacao); outline-offset: 2px; }
+.field input, .field select { width: 100%; min-height: 2.9rem; scroll-margin-block: 7.5rem 2rem; border: 1px solid rgb(78 5 25 / 24%); border-radius: 0; padding: .7rem .8rem; background: #fff; color: var(--c-ink); font: inherit; font-size: .82rem; font-weight: 400; }
+.field input:focus-visible, .field select:focus-visible { outline: 2px solid var(--cacao); outline-offset: 2px; }
 .field input[readonly] { background: var(--c-bg-alt); }
 .fieldHint, .status { margin: .5rem 0 0; color: var(--c-ink-3); font-size: .74rem; line-height: 1.6; }
 .addressOptions { display: grid; gap: .65rem; margin: 0 0 1rem; border: 0; padding: 0; }
@@ -32,6 +32,10 @@
 .addressFields .field:nth-child(3), .addressFields .field:nth-child(4) { grid-column: 1 / -1; }
 .selectedAddressNotice { margin: .9rem 0 0; color: var(--c-ink-3); font-size: .72rem; line-height: 1.55; }
 .paymentFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: .9rem; }
+.fieldHint a { color: inherit; text-decoration: underline; }
+.payCountry { margin: 0 0 1.1rem; }
+.ussd { align-self: end; margin: 0; color: var(--c-ink-2); font-size: .82rem; line-height: 1.6; }
+.ussd strong { color: var(--cacao); font-size: 1rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cardNote { align-self: end; margin: 0; padding-block: .8rem; color: var(--c-ink-2); font-size: .78rem; line-height: 1.5; }
 .summary { position: sticky; top: 6rem; padding: 1.25rem; border: 1px solid rgb(78 5 25 / 17%); background: var(--ivory-cream); }
 .summary h2 { margin: 0 0 1rem; color: var(--cacao); font-family: var(--font-editorial), Georgia, serif; font-size: 1.55rem; font-weight: 400; }
@@ -69,6 +73,16 @@
 .verificationCard h2 { margin: 0; font-family: var(--font-editorial), Georgia, serif; font-size: clamp(1.45rem, 6vw, 1.9rem); font-weight: 500; }
 .verificationLink { border: 1px solid var(--cacao); padding: .75rem 1.1rem; background: var(--cacao); color: var(--ivory-cream); font-size: .76rem; font-weight: 650; text-decoration: none; }
 .verificationLink:focus-visible { outline: 2px solid var(--cacao); outline-offset: 3px; }
+.transferCard { max-height: 100%; overflow-y: auto; padding: clamp(1.1rem, 5vw, 2rem); gap: .75rem; }
+.transferTime { color: var(--cacao) !important; font-variant-numeric: tabular-nums; }
+.transferDetails { display: grid; width: 100%; margin: 0; border-top: 1px solid rgb(78 5 25 / 16%); text-align: left; }
+.transferDetails > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: .8rem; padding: .55rem 0; border-bottom: 1px solid rgb(78 5 25 / 16%); }
+.transferDetails dt { grid-column: 1; color: var(--c-ink-3); font-size: .72rem; }
+.transferDetails dd { grid-column: 1; margin: 0; overflow-wrap: anywhere; color: var(--cacao); font-size: 1.05rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.transferDetails button { grid-column: 2; grid-row: 1 / span 2; min-width: 5rem; min-height: 2.75rem; border: 1px solid var(--cacao); padding: .4rem .8rem; background: transparent; color: var(--cacao); font: inherit; font-size: .78rem; font-weight: 650; cursor: pointer; }
+.transferDetails button:focus-visible { outline: 2px solid var(--cacao); outline-offset: 2px; }
+.verificationCard .transferWarning { max-width: none; padding: .7rem .8rem; background: #fff; color: var(--cacao); font-weight: 600; text-align: left; }
+.verificationActions small { color: var(--c-ink-2); font-size: .74rem; }
 .verificationActions { display: grid; width: 100%; gap: .6rem; }
 .verificationActions button { min-height: 2.9rem; font: inherit; font-size: .78rem; font-weight: 650; cursor: pointer; }
 .verificationActions button:disabled { opacity: .6; cursor: wait; }

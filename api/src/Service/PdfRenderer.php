@@ -12,6 +12,7 @@ use Twig\Environment;
 /** Turns a template that extends pdf/base.html.twig into a PDF, in memory. Nothing is written to a public folder. */
 final readonly class PdfRenderer
 {
+    private const MEMORY = 256 * 1024 * 1024;
     private const STORE_NAME = 'Blossom Treasure Cosmetics';
 
     public function __construct(
@@ -39,6 +40,9 @@ final readonly class PdfRenderer
             // A transparent PNG needs GD; without it the store name replaces the logo.
             'logo' => extension_loaded('gd') ? $this->templateDir.'/assets/logo.png' : null,
         ]);
+
+        // Reading the fonts takes close to 100 MB. Running out of memory cannot be caught, and the e-mail would never leave.
+        if (($limit = ini_parse_quantity((string) ini_get('memory_limit'))) > 0 && $limit < self::MEMORY) @ini_set('memory_limit', (string) self::MEMORY);
 
         $options = (new Options())
             ->setIsRemoteEnabled(false)->setIsPhpEnabled(false)->setIsJavascriptEnabled(false)

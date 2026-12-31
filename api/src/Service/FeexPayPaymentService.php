@@ -4,6 +4,7 @@ namespace App\Service;
 
 use App\Entity\Payment;
 use App\Payment\Dto\PaymentInitiationRequest;
+use App\Payment\FeexPayCatalog;
 use App\Payment\FeexPayProviderDefinition;
 use App\Payment\FeexPayRequestException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -34,15 +35,15 @@ final class FeexPayPaymentService
     ) {
     }
 
-    /** Brings the stored payment up to date and returns its current state. */
-    public function refresh(string $paymentId): ?Payment
+    /** Brings the stored payment up to date and returns its current state. The one-time code only lives during this call. */
+    public function refresh(string $paymentId, #[\SensitiveParameter] ?string $code = null): ?Payment
     {
         $payment = $this->reload($paymentId);
         if (!$payment instanceof Payment || $payment->getProvider() !== FeexPayProviderDefinition::CODE) return $payment;
         $overdue = $payment->getExpiresAt() !== null && $payment->getExpiresAt() <= new \DateTimeImmutable();
 
         if ($payment->getProviderReference() === null) {
-            if ($payment->getStatus() === 'pending' && !$overdue) $this->submit($payment);
+            if ($payment->getStatus() === 'pending' && !$overdue) $this->submit($payment, $code);
         } elseif (in_array($payment->getStatus(), ['pending', 'expired'], true)) {
             $this->readStatus($payment);
         }
@@ -103,8 +104,10 @@ final class FeexPayPaymentService
         return count($ids);
     }
 
-    private function submit(Payment $payment): void
+    private function submit(Payment $payment, #[\SensitiveParameter] ?string $code): void
     {
+        // The code is not stored, so this request cannot be repeated: a lost answer is settled by the webhook or by the expiry.
+        if ($code === null && (FeexPayCatalog::network($payment->getChannel())['flow'] ?? null) === FeexPayCatalog::CODE) return;
         if (!$this->claim($payment, self::REPLAY_INTERVAL_SECONDS)) return;
         $order = $payment->getOrder();
         $address = $order->getAddresses()->first() ?: null;
@@ -115,6 +118,8 @@ final class FeexPayPaymentService
                 $order->getEmail(), $this->returnUrl($order->getLocale()), $payment->getId(),
                 payerPhone: $payment->getPayerPhone(), channel: $payment->getChannel(), payerName: $address?->getRecipientName(),
                 city: $address?->getCity(), postalCode: $address?->getPostalCode(), countryCode: $address?->getCountryCode(),
+                code: $code,
+                bankCode: isset($payment->getBankDetails()['bankCode']) ? (string) $payment->getBankDetails()['bankCode'] : null,
             ), $this->commerce->credentialsForProvider(FeexPayProviderDefinition::CODE));
         } catch (FeexPayRequestException $exception) {
             $age = time() - $payment->getCreatedAt()->getTimestamp();
@@ -131,8 +136,8 @@ final class FeexPayPaymentService
 
         // A webhook may already have stored the reference while the request was in progress.
         $this->entityManager->getConnection()->executeStatement(
-            'UPDATE payment SET provider_reference = ?, redirect_url = ?, expires_at = COALESCE(?, expires_at) WHERE id = ? AND provider_reference IS NULL',
-            [$result->providerReference, $result->redirectUrl, $result->expiresAt?->format('Y-m-d H:i:s'), $payment->getId()],
+            'UPDATE payment SET provider_reference = ?, redirect_url = ?, expires_at = COALESCE(?, expires_at), bank_details = COALESCE(?, bank_details) WHERE id = ? AND provider_reference IS NULL',
+            [$result->providerReference, $result->redirectUrl, $result->expiresAt?->format('Y-m-d H:i:s'), $result->mode === 'bank_transfer' ? json_encode($result->clientPayload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : null, $payment->getId()],
         );
     }
 

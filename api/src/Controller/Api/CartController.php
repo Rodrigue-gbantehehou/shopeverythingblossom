@@ -33,7 +33,7 @@ final class CartController
     #[OA\Get(path: '/api/v1/cart', operationId: 'getCart', summary: 'Get the current cart and checkout readiness', tags: ['Cart'], security: [['Bearer'=>[]],['GuestCartCookie'=>[]]], parameters: [new OA\Parameter(name:'lang',in:'query',schema:new OA\Schema(type:'string',enum:['en','fr']))], responses:[new OA\Response(response:200,description:'Cart and checkout status')])]
     public function show(Request $request, CartService $carts, CommerceSettingsService $commerce, ApiResponseFactory $responses): JsonResponse
     {
-        try { $session=$carts->getOrCreate($this->currentUser(),$carts->guestTokenFrom($request)); $cart=$carts->serializeForApi($session['cart'],$this->locale($request)); $response=$responses->success(['cart'=>$cart,'checkout'=>$this->checkout($cart,$commerce)]); return $this->applyCookie($response,$session['cart'],$session['cookieToken'],$session['clearGuestCookie'],$request); }
+        try { $session=$carts->getOrCreate($this->currentUser(),$carts->guestTokenFrom($request)); $cart=$carts->serializeForApi($session['cart'],$this->locale($request)); $response=$responses->success(['cart'=>$cart,'checkout'=>$this->checkout($cart,$commerce,$this->locale($request))]); return $this->applyCookie($response,$session['cart'],$session['cookieToken'],$session['clearGuestCookie'],$request); }
         catch(CartOperationException $e){return $this->cartError($responses,$e);}
     }
 
@@ -42,7 +42,7 @@ final class CartController
     public function checkoutQuote(Request $request,CartService $carts,CommerceSettingsService $commerce,ApiResponseFactory $responses):JsonResponse
     {
         $entity=$carts->findCurrent($this->currentUser(),$carts->guestTokenFrom($request)); $cart=$entity===null?null:$carts->serializeForApi($entity,$this->locale($request));
-        $response=$responses->success(['cart'=>$cart,'checkout'=>$this->checkout($cart,$commerce)]); $response->headers->set('Cache-Control','private, no-store'); return $response;
+        $response=$responses->success(['cart'=>$cart,'checkout'=>$this->checkout($cart,$commerce,$this->locale($request))]); $response->headers->set('Cache-Control','private, no-store'); return $response;
     }
 
     #[Route('/items',name:'add_item',methods:['POST'])]
@@ -83,13 +83,13 @@ final class CartController
     }
 
     /** @param array<string,mixed>|null $cart @return array<string,mixed> */
-    private function checkout(?array $cart,CommerceSettingsService $commerce):array
+    private function checkout(?array $cart,CommerceSettingsService $commerce,string $locale):array
     {
         $items=$cart['items']??[];$valid=$items!==[]&&array_filter($items,static fn(array $i):bool=>!$i['available'])===[];$blockers=[];
         if($cart===null)$blockers[]='cart_not_found';elseif($items===[])$blockers[]='cart_empty';if($items!==[]&&!$valid)$blockers[]='cart_item_unavailable';
         $blockers=array_merge($blockers,$commerce->checkoutBlockers());$methods=$commerce->publicPaymentOptions();if($methods!==[]&&count(array_filter($methods,static fn(array $m):bool=>in_array('XOF',$m['currencies'],true)))===0)$blockers[]='payment_currency_unsupported';
         $total=$cart['totalsByCurrency'][0]['totalMinor']??null;
-        return ['available'=>$blockers===[],'itemsValid'=>$valid,'shipping'=>$commerce->shippingQuote(),'paymentMethods'=>array_map(static fn(array $m):array=>['code'=>$m['code'],'publicKey'=>$m['publicKey'],'sandbox'=>$m['sandbox'],'currencies'=>$m['currencies'],'channels'=>$m['channels']],$methods),'payableTotals'=>$cart===null?null:[['currency'=>'XOF','amountMinor'=>$total]],'blockers'=>array_values(array_unique($blockers))];
+        return ['available'=>$blockers===[],'itemsValid'=>$valid,'shipping'=>$commerce->shippingQuote(),'paymentMethods'=>array_map(static fn(array $m):array=>['code'=>$m['code'],'publicKey'=>$m['publicKey'],'sandbox'=>$m['sandbox'],'currencies'=>$m['currencies'],'channels'=>$m['channels']],$methods),'payCountries'=>$commerce->payCountries($total,$locale),'payableTotals'=>$cart===null?null:[['currency'=>'XOF','amountMinor'=>$total]],'blockers'=>array_values(array_unique($blockers))];
     }
     private function currentUser():?User{$u=$this->security->getUser();return $u instanceof User?$u:null;}
     private function locale(Request $r):string{return (string)$r->attributes->get('_api_locale','en');}

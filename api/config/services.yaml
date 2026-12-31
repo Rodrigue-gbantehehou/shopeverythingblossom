@@ -19,6 +19,9 @@ parameters:
     env(FEEXPAY_SHOP_ID): ''
     env(FEEXPAY_WEBHOOK_SECRET): ''
     env(FEEXPAY_CARD_ENABLED): 'false'
+    # Countries customers can pay from (BJ,NG,TG,CI,SN,BF,CG) and single networks to close.
+    env(FEEXPAY_COUNTRIES): 'BJ'
+    env(FEEXPAY_DISABLED_NETWORKS): ''
     # Comma-separated providers accepted for new orders.
     env(CHECKOUT_PAYMENT_PROVIDERS): 'feexpay'
 

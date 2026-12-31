@@ -57,6 +57,17 @@ class Payment
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $lastCheckedAt = null;
 
+    /** Hundredths of a naira for 1,000 F CFA, frozen when the attempt is created. Null when paid in the order currency. */
+    #[ORM\Column(nullable: true)]
+    private ?int $exchangeRate = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $exchangeRateDate = null;
+
+    /** Nigeria only: chosen bank, or temporary account to credit. @var array<string, int|string>|null */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $bankDetails = null;
+
     /** Not a relation: the cart may be deleted while the payment is kept. */
     #[ORM\Column(type: 'guid', nullable: true)]
     private ?string $checkoutCartId = null;
@@ -83,9 +94,18 @@ class Payment
     public function setIdempotencyKey(?string $key): self { $this->idempotencyKey = $key; return $this; }
     public function getIdempotencyKey(): ?string { return $this->idempotencyKey; }
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
-    public function setPayer(string $phone, string $channel): self { $this->payerPhone = $phone; $this->channel = $channel; return $this; }
+    public function setPayer(?string $phone, string $channel): self { $this->payerPhone = $phone; $this->channel = $channel; return $this; }
     public function getPayerPhone(): ?string { return $this->payerPhone; }
     public function getChannel(): ?string { return $this->channel; }
+    public function setExchangeRate(?int $rate, ?\DateTimeImmutable $date): self { $this->exchangeRate = $rate; $this->exchangeRateDate = $date; return $this; }
+    public function getExchangeRate(): ?int { return $this->exchangeRate; }
+    public function getExchangeRateDate(): ?\DateTimeImmutable { return $this->exchangeRateDate; }
+    /** @param array<string, int|string>|null $details */
+    public function setBankDetails(?array $details): self { $this->bankDetails = $details; return $this; }
+    /** @return array<string, int|string> */
+    public function getBankDetails(): array { return $this->bankDetails ?? []; }
+    /** What the customer pays: FeexPay may add its fees to the requested amount. */
+    public function getChargedMinor(): int { return (int) ($this->bankDetails['chargedMinor'] ?? $this->amountMinor); }
     public function setCheckoutCartId(?string $cartId): self { $this->checkoutCartId = $cartId; return $this; }
     public function getCheckoutCartId(): ?string { return $this->checkoutCartId; }
     public function getRedirectUrl(): ?string { return $this->redirectUrl; }

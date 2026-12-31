@@ -14,18 +14,19 @@ use Symfony\Component\String\UnicodeString;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientException;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
-/** FeexPay mobile money (Benin) and hosted card page through the server-side REST API v2. The API key never reaches the browser. */
+/** FeexPay networks of FeexPayCatalog and hosted card page through the server-side REST API v2. The API key never reaches the browser. */
 #[AutoconfigureTag('app.payment_provider')]
 final class FeexPayProviderDefinition extends ProviderDefinition implements PaymentGatewayInterface
 {
     public const CODE = 'feexpay';
-    public const NETWORKS = ['mtn', 'moov', 'celtiis_bj'];
     public const CARD = 'card';
-    public const CHANNELS = [...self::NETWORKS, self::CARD];
+    public const PAY_WITH_BANK = 'pay_with_bank_ng';
     public const MIN_AMOUNT = 100;
     public const MAX_AMOUNT = 2_000_000;
     private const SANDBOX_URL = 'https://sandbox-api.feexpay.me';
     private const LIVE_URL = 'https://api-v2.feexpay.me';
+    /** A transfer sent just before the deadline can be confirmed a little later: the stock is kept that long. */
+    private const TRANSFER_GRACE = '+10 minutes';
     private const SIGNATURE_TOLERANCE_SECONDS = 300;
     private const UUID_PATTERN = '/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i';
 
@@ -52,10 +53,7 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
     /** Returns 229 followed by the 10-digit Benin number, or null when the number is not valid. */
     public static function normalizePhone(string $phone): ?string
     {
-        $digits = preg_replace('/[\s.()\-]/', '', trim($phone)) ?? '';
-        $national = preg_replace('/^(?:\+|00)?229(?=01\d{8}$)/', '', $digits) ?? '';
-
-        return preg_match('/^01\d{8}$/', $national) === 1 ? '229'.$national : null;
+        return FeexPayCatalog::normalizePhone('BJ', $phone);
     }
 
     /** Card payments accept foreign customers, so other countries must give the international prefix. */
@@ -67,31 +65,156 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
         return preg_match('/^(?:\+|00)([1-9]\d{7,14})$/', preg_replace('/[\s.()\-]/', '', trim($phone)) ?? '', $match) === 1 ? $match[1] : null;
     }
 
-    /** Customers are only ever redirected to a page hosted by FeexPay itself. */
-    public static function isTrustedPaymentUrl(string $url): bool
+    /** FeexPay may add its fees to the requested amount. Anything beyond a plausible fee is refused. */
+    public static function isAmountWithFees(int $requested, int $charged): bool
+    {
+        return $charged >= $requested && $charged <= $requested + intdiv($requested, 10) + 10_000;
+    }
+
+    /**
+     * Customers are only ever redirected to a page hosted by FeexPay itself, or on an exact host documented for their network.
+     *
+     * @param list<string> $hosts
+     */
+    public static function isTrustedPaymentUrl(string $url, array $hosts = []): bool
     {
         $parts = parse_url($url);
         $host = is_array($parts) ? strtolower((string) ($parts['host'] ?? '')) : '';
 
         return filter_var($url, FILTER_VALIDATE_URL) !== false && strlen($url) <= 500 && is_array($parts)
             && ($parts['scheme'] ?? '') === 'https' && !isset($parts['user']) && !isset($parts['port'])
-            && ($host === 'feexpay.me' || str_ends_with($host, '.feexpay.me'));
+            && ($host === 'feexpay.me' || str_ends_with($host, '.feexpay.me') || in_array($host, $hosts, true));
     }
 
     /** The body only depends on stored data, so a replay with the same key is byte-for-byte identical. */
     public function initiate(PaymentInitiationRequest $request, array $credentials): PaymentInitiationResult
     {
+        if ($request->channel !== self::CARD) return $this->initiateNetwork($request, $credentials);
         if ($request->currency !== 'XOF' || $request->amountMinor < self::MIN_AMOUNT || $request->amountMinor > self::MAX_AMOUNT
-            || !in_array($request->channel, self::CHANNELS, true)
-            || preg_match($request->channel === self::CARD ? '/^[1-9]\d{7,14}$/' : '/^22901\d{8}$/', (string) $request->payerPhone) !== 1
-            || preg_match(self::UUID_PATTERN, $request->idempotencyKey) !== 1) {
-            throw new \InvalidArgumentException('FeexPay requires an XOF amount within limits, a valid phone, a channel and a UUID key.');
+            || preg_match('/^[1-9]\d{7,14}$/', (string) $request->payerPhone) !== 1 || preg_match(self::UUID_PATTERN, $request->idempotencyKey) !== 1) {
+            throw new \InvalidArgumentException('FeexPay requires an XOF amount within limits, a valid phone and a UUID key.');
         }
-        $isCard = $request->channel === self::CARD;
-        $payload = $this->requestBody($request, $credentials, $isCard);
+        [$statusCode, $body] = $this->send($request, $credentials, 'init', $this->cardBody($request, $credentials));
+        $reference = $this->acceptedReference($request, $statusCode, $body);
+        $url = $body['payment_url'] ?? null;
+        if (!is_string($url) || !self::isTrustedPaymentUrl($url)) throw $this->unusableAnswer($request, $url);
 
+        return new PaymentInitiationResult('redirect', redirectUrl: $url, providerReference: $reference, expiresAt: $this->expiration($body['expires_at'] ?? null));
+    }
+
+    /** @param array<string, string> $credentials */
+    private function initiateNetwork(PaymentInitiationRequest $request, array $credentials): PaymentInitiationResult
+    {
+        $network = FeexPayCatalog::network($request->channel);
+        if ($network === null || $request->currency !== $network['currency'] || !FeexPayCatalog::acceptsAmount($network['code'], $request->amountMinor)
+            || preg_match(self::UUID_PATTERN, $request->idempotencyKey) !== 1) {
+            throw new \InvalidArgumentException('FeexPay requires a known network, its currency, an amount within its limits and a UUID key.');
+        }
+        if ($network['currency'] === 'NGN') return $this->initiateNigeria($request, $credentials);
+        if (FeexPayCatalog::normalizePhone($network['country'], (string) $request->payerPhone) !== $request->payerPhone || ($network['flow'] === FeexPayCatalog::CODE && ($request->code ?? '') === '')) {
+            throw new \InvalidArgumentException('FeexPay requires a phone number of the country, and a code for this network.');
+        }
+
+        [$firstName, $lastName] = $this->splitName((string) $request->payerName);
+        $payload = [
+            'shop' => $credentials['shopId'] ?? '',
+            'amount' => $request->amountMinor,
+            'phoneNumber' => (string) $request->payerPhone,
+            'first_name' => $firstName,
+            'last_name' => $lastName,
+            'callback_info' => $request->orderId,
+        ];
+        if (!$network['plain']) $payload['description'] = $this->description($request);
+        foreach ($network['urls'] as $field) $payload[$field] = $request->returnUrl;
+        if ($network['flow'] === FeexPayCatalog::CODE) $payload['otp'] = (string) $request->code;
+        [$statusCode, $body] = $this->send($request, $credentials, $network['code'], $payload);
+        $reference = $this->acceptedReference($request, $statusCode, $body);
+
+        $url = $body['payment_url'] ?? null;
+        if ($network['flow'] !== FeexPayCatalog::REDIRECT && ($url === null || $url === '')) return new PaymentInitiationResult('mobile_money', providerReference: $reference);
+        if (!is_string($url) || !self::isTrustedPaymentUrl($url, $network['hosts'])) throw $this->unusableAnswer($request, $url);
+
+        return new PaymentInitiationResult('redirect', redirectUrl: $url, providerReference: $reference);
+    }
+
+    /** @param array<string, mixed> $body */
+    private function acceptedReference(PaymentInitiationRequest $request, int $statusCode, array $body): string
+    {
+        $reference = $body['reference'] ?? null;
+        if ($statusCode < 200 || $statusCode >= 300 || !is_string($reference) || !$this->isReference($reference)) throw $this->refusal($request, $statusCode, $body);
+
+        return $reference;
+    }
+
+    /** @param array<string, string> $credentials */
+    private function initiateNigeria(PaymentInitiationRequest $request, array $credentials): PaymentInitiationResult
+    {
+        $channel = (string) $request->channel;
+        $isTransfer = $channel !== self::PAY_WITH_BANK;
+        if (!$isTransfer && ($request->bankCode ?? '') === '') throw new \InvalidArgumentException('FeexPay requires a bank.');
+        [$firstName, $lastName] = $this->splitName((string) $request->payerName);
+        [$statusCode, $body] = $this->send($request, $credentials, $channel, [
+            'shop' => $credentials['shopId'] ?? '',
+            'amount' => intdiv($request->amountMinor, 100),
+            'description' => $this->description($request),
+            'first_name' => $firstName,
+            'last_name' => $lastName,
+            'email' => $request->customerEmail,
+            'callback_info' => $request->orderId,
+        ] + ($isTransfer ? [] : ['bank_code' => (string) $request->bankCode, 'redirect_url' => $request->returnUrl]));
+        $reference = $this->acceptedReference($request, $statusCode, $body);
+        if (!$isTransfer) {
+            $url = $body['payment_url'] ?? null;
+            if (is_string($url) && self::isTrustedPaymentUrl($url, FeexPayCatalog::network($channel)['hosts'] ?? [])) return new PaymentInitiationResult('redirect', redirectUrl: $url, providerReference: $reference);
+            throw $this->unusableAnswer($request, $url);
+        }
+
+        $account = is_array($body['bank_account'] ?? null) ? $body['bank_account'] : [];
+        $text = static fn (string $key): string => is_scalar($account[$key] ?? null) ? mb_substr(trim((string) $account[$key]), 0, 120) : '';
+        $expected = $body['amount_expected'] ?? null;
+        $charged = is_numeric($expected) && (float) $expected === (float) (int) $expected ? (int) $expected * 100 : 0;
+        $deadline = $this->expiration($account['expires_at'] ?? null);
+        // The customer has not seen the account yet, so a request that cannot be shown in full is closed without any loss.
+        if (preg_match('/^\d{6,20}$/', $text('account_number')) !== 1 || $text('bank_name') === '' || $text('account_name') === ''
+            || $deadline === null || !self::isAmountWithFees($request->amountMinor, $charged)) {
+            throw $this->unusableAnswer($request, null);
+        }
+
+        return new PaymentInitiationResult('bank_transfer', clientPayload: [
+            'bankName' => $text('bank_name'), 'accountNumber' => $text('account_number'), 'accountName' => $text('account_name'),
+            'chargedMinor' => $charged, 'deadline' => $deadline->format(DATE_ATOM),
+        ], providerReference: $reference, expiresAt: $deadline->modify(self::TRANSFER_GRACE));
+    }
+
+    /**
+     * Banks offered by "Pay with Bank".
+     *
+     * @param array<string, string> $credentials
+     *
+     * @return list<array{code: string, name: string}>
+     */
+    public function nigeriaBanks(array $credentials): array
+    {
+        $response = $this->httpClient->request('GET', $this->baseUrl($credentials).'/api/transactions/public/requesttopay/'.self::PAY_WITH_BANK.'/banks', [
+            'headers' => $this->headers($credentials), 'timeout' => 6, 'max_duration' => 8, 'max_redirects' => 0,
+        ]);
+        $body = json_decode($response->getContent(), true);
+        $banks = [];
+        foreach (is_array($body['banks'] ?? null) ? array_slice($body['banks'], 0, 300) : [] as $bank) {
+            $code = is_array($bank) && is_scalar($bank['code'] ?? null) ? (string) $bank['code'] : '';
+            $name = is_array($bank) && is_string($bank['name'] ?? null) ? mb_substr(trim($bank['name']), 0, 100) : '';
+            if (preg_match('/^[A-Za-z0-9_-]{2,20}$/', $code) === 1 && $name !== '') $banks[] = ['code' => $code, 'name' => $name];
+        }
+        usort($banks, static fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']));
+
+        return $banks;
+    }
+
+    /** @param array<string, string> $credentials @param array<string, int|string> $payload @return array{int, array<string, mixed>} */
+    private function send(PaymentInitiationRequest $request, array $credentials, string $route, array $payload): array
+    {
         try {
-            $response = $this->httpClient->request('POST', $this->baseUrl($credentials).'/api/transactions/public/requesttopay/'.($isCard ? 'init' : $request->channel), [
+            $response = $this->httpClient->request('POST', $this->baseUrl($credentials).'/api/transactions/public/requesttopay/'.$route, [
                 'headers' => $this->headers($credentials) + ['Idempotency-Key' => $request->idempotencyKey],
                 'json' => $payload,
                 'timeout' => 15,
@@ -104,29 +227,33 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
             throw new FeexPayRequestException('FeexPay did not answer: '.$exception::class, definitive: false);
         }
 
-        $body = is_array($body) ? $body : [];
-        $reference = $body['reference'] ?? null;
-        if ($statusCode >= 200 && $statusCode < 300 && is_string($reference) && $this->isReference($reference)) {
-            if (!$isCard) return new PaymentInitiationResult('mobile_money', providerReference: $reference);
-            $url = $body['payment_url'] ?? null;
-            if (is_string($url) && self::isTrustedPaymentUrl($url)) {
-                return new PaymentInitiationResult('redirect', redirectUrl: $url, providerReference: $reference, expiresAt: $this->expiration($body['expires_at'] ?? null));
-            }
-            $this->logger->error('FeexPay returned an unexpected card payment URL.', ['order_id' => $request->orderId]);
-            throw new FeexPayRequestException('FeexPay returned an unexpected card payment URL.', definitive: true, failureCode: 'provider_unavailable');
-        }
+        return [$statusCode, is_array($body) ? $body : []];
+    }
+
+    private function unusableAnswer(PaymentInitiationRequest $request, mixed $url): FeexPayRequestException
+    {
+        // Only the host is logged: the rest of the address gives access to the payment.
+        $this->logger->error('FeexPay accepted the request but its answer cannot be shown.', ['order_id' => $request->orderId, 'channel' => $request->channel, 'host' => is_string($url) ? parse_url($url, PHP_URL_HOST) : null]);
+
+        return new FeexPayRequestException('FeexPay returned an unusable answer.', definitive: true, failureCode: 'provider_unavailable');
+    }
+
+    /** @param array<string, mixed> $body */
+    private function refusal(PaymentInitiationRequest $request, int $statusCode, array $body): FeexPayRequestException
+    {
 
         $code = is_string($body['code'] ?? null) ? $body['code'] : '';
         $this->logger->warning('FeexPay refused a payment request.', ['http_status' => $statusCode, 'code' => $code, 'order_id' => $request->orderId]);
         $networkDown = str_contains($code, 'NETWORK_UNAVAILABLE');
         // 422 means that this key already belongs to a transaction, so its outcome is still unknown.
         $definitive = $networkDown || ($statusCode >= 400 && $statusCode < 500 && !in_array($statusCode, [408, 409, 422, 429], true));
-        throw new FeexPayRequestException(
+        return new FeexPayRequestException(
             sprintf('FeexPay answered HTTP %d.', $statusCode),
             definitive: $definitive,
             serverError: $statusCode >= 500,
             failureCode: match (true) {
                 $networkDown => 'network_unavailable',
+                str_contains($code, 'OTP') => 'code_invalid',
                 str_contains($code, 'PHONE_NUMBER'), str_contains($code, 'TEST_NUMBER') => 'invalid_number',
                 in_array($statusCode, [401, 403, 404], true), $statusCode >= 500 => 'provider_unavailable',
                 default => 'unknown',
@@ -192,10 +319,10 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
         $remoteOrder = $transaction['callback_info'] ?? null;
         if (($transaction['reference'] ?? null) !== $reference
             || !is_numeric($amount) || (float) $amount !== (float) (int) $amount
-            || ($currency !== 'XOF' && !($currency === null && $status !== 'succeeded'))
+            || (!in_array($currency, ['XOF', 'XAF', 'NGN'], true) && !($currency === null && $status !== 'succeeded'))
             // An absent callback_info is tolerated: the order then comes from our own record or from the signed webhook.
             || ($remoteOrder !== null && $remoteOrder !== '' && (!is_string($remoteOrder) || strcasecmp($remoteOrder, $orderId) !== 0))) {
-            throw new PaymentWebhookException('The FeexPay transaction does not match a valid XOF order.');
+            throw new PaymentWebhookException('The FeexPay transaction does not match a valid order.');
         }
 
         return new VerifiedPaymentNotification(
@@ -204,8 +331,9 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
             eventId: $reference.':'.$status,
             transactionReference: $reference,
             orderId: strtolower($orderId),
-            amountMinor: (int) $amount,
-            currency: 'XOF',
+            // Naira are stored in kobo, like every currency with two decimals. The F CFA has none.
+            amountMinor: (int) $amount * FeexPayCatalog::minorUnits($currency),
+            currency: $currency,
             status: $status,
             failureCode: $status === 'failed' ? $this->failureCode((string) ($transaction['reason'] ?? '')) : null,
         );
@@ -240,6 +368,7 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
         $reason = strtoupper((new UnicodeString($reason))->ascii()->toString());
 
         return match (true) {
+            preg_match('/OTP/', $reason) === 1 => 'code_invalid',
             preg_match('/LOW_BALANCE|INSUFFI/', $reason) === 1 => 'insufficient_balance',
             preg_match('/PAYER_NOT_FOUND|PHONE_NUMBER|NOT[ _]REGISTERED/', $reason) === 1 => 'invalid_number',
             preg_match('/CARTE? EXPIR|EXPIRED[ _]CARD/', $reason) === 1 => 'card_expired',
@@ -275,24 +404,19 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
         return preg_match('/^[A-Za-z0-9_-]{6,150}$/', $reference) === 1;
     }
 
-    /** @param array<string, string> $credentials @return array<string, int|string> */
-    private function requestBody(PaymentInitiationRequest $request, array $credentials, bool $isCard): array
+    /** @param array<string, string> $credentials @return array<string, string> */
+    private function cardBody(PaymentInitiationRequest $request, array $credentials): array
     {
         [$firstName, $lastName] = $this->splitName((string) $request->payerName);
-        $body = [
-            'shop' => $credentials['shopId'] ?? '',
-            'amount' => $isCard ? (string) $request->amountMinor : $request->amountMinor,
-            'phoneNumber' => (string) $request->payerPhone,
-            'first_name' => $firstName,
-            'last_name' => $lastName,
-            'description' => mb_substr('Commande '.$this->plain($request->orderNumber), 0, 40),
-            'callback_info' => $request->orderId,
-        ];
-        if (!$isCard) return $body;
-
         $country = strtoupper((string) $request->countryCode);
+
         // FeexPay requires these fields; most Beninese addresses have no postal code, so its documented value is used.
         return [
+            'shop' => $credentials['shopId'] ?? '',
+            'amount' => (string) $request->amountMinor,
+            'phoneNumber' => (string) $request->payerPhone,
+            'description' => $this->description($request),
+            'callback_info' => $request->orderId,
             'currency' => 'XOF',
             'first_name' => $firstName !== '' ? $firstName : 'Client',
             'last_name' => $lastName !== '' ? $lastName : ($firstName !== '' ? $firstName : 'Client'),
@@ -302,7 +426,12 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
             'country' => $country,
             'return_url' => $request->returnUrl,
             'cancel_url' => $request->returnUrl,
-        ] + $body;
+        ];
+    }
+
+    private function description(PaymentInitiationRequest $request): string
+    {
+        return mb_substr('Commande '.$this->plain($request->orderNumber), 0, 40);
     }
 
     private function expiration(mixed $value): ?\DateTimeImmutable

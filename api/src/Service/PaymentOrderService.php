@@ -18,6 +18,7 @@ use App\Payment\Dto\PaymentInitiationRequest;
 use App\Payment\PaymentGatewayInterface;
 use App\Payment\PaymentProviderRegistry;
 use App\Payment\FedaPayProviderDefinition;
+use App\Payment\FeexPayCatalog;
 use App\Payment\FeexPayProviderDefinition;
 use App\Repository\AddressRepository;
 use Doctrine\DBAL\LockMode;
@@ -37,6 +38,8 @@ final class PaymentOrderService
         private readonly string $frontendUrl,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(APP_SECRET)%')]
         private readonly string $statusTokenSecret,
+        private readonly NairaRateService $nairaRate,
+        private readonly NigeriaBankDirectory $nigeriaBanks,
     ) {
     }
 
@@ -55,8 +58,12 @@ final class PaymentOrderService
             if ($latePayment) throw new PaymentCheckoutException('previous_payment_confirmed', 'The previous payment of this cart was confirmed.', 409);
         }
         $this->reservations->expireDue();
+        $code = preg_replace('/\s/', '', (string) $input->feexPay?->code);
+        if (preg_match('/^\d{4,8}$/D', $code) !== 1) $code = null;
+        // Read before the transaction: no row stays locked while FeexPay answers.
+        $bank = $input->feexPay?->channel === FeexPayProviderDefinition::PAY_WITH_BANK ? $this->nigeriaBanks->find((string) $input->feexPay->bankCode) : null;
 
-        $result = $this->entityManager->wrapInTransaction(function (EntityManagerInterface $entityManager) use ($cart, $input, $user, $locale, $idempotencyKey): array {
+        $result = $this->entityManager->wrapInTransaction(function (EntityManagerInterface $entityManager) use ($cart, $input, $user, $locale, $idempotencyKey, $bank, $code): array {
             $lockedCart = $entityManager->find(ShoppingCart::class, $cart->getId(), LockMode::PESSIMISTIC_WRITE);
             if (!$lockedCart instanceof ShoppingCart || $lockedCart->getExpiresAt() <= new \DateTimeImmutable()) {
                 throw new PaymentCheckoutException('cart_not_found', 'The cart has expired or is unavailable.', 404);
@@ -109,16 +116,26 @@ final class PaymentOrderService
                 throw new PaymentCheckoutException('payment_method_unavailable', 'This payment method is not available.', 409);
             }
             $isCard = $channel === FeexPayProviderDefinition::CARD;
+            $network = FeexPayCatalog::network($channel);
+            $isNigeria = $network !== null && $network['currency'] === NairaRateService::CURRENCY;
+            if ($channel === FeexPayProviderDefinition::PAY_WITH_BANK && $bank === null) {
+                throw new PaymentCheckoutException('bank_invalid', 'Choose a bank from the list.', 422);
+            }
             $payerPhone = match (true) {
+                $isNigeria => null,
                 $isCard => FeexPayProviderDefinition::normalizeCardPhone($address['phone']),
-                $isFeexPay => FeexPayProviderDefinition::normalizePhone((string) $input->feexPay?->phone),
+                $network !== null => FeexPayCatalog::normalizePhone($network['country'], (string) $input->feexPay?->phone),
                 default => null,
             };
             if ($isCard && $payerPhone === null) {
                 throw new PaymentCheckoutException('card_phone_invalid', 'Enter the contact phone with its country code, for example +229.', 422);
             }
-            if ($isFeexPay && $payerPhone === null) {
-                throw new PaymentCheckoutException('mobile_money_phone_invalid', 'Enter a 10-digit Benin mobile money number starting with 01.', 422);
+            if ($isFeexPay && !$isNigeria && $payerPhone === null) {
+                throw new PaymentCheckoutException('mobile_money_phone_invalid', sprintf('Enter a valid number of %s, for example %s.', FeexPayCatalog::country($network['country'])['name']['en'], FeexPayCatalog::country($network['country'])['example']), 422);
+            }
+
+            if ($network !== null && $network['flow'] === FeexPayCatalog::CODE && $code === null) {
+                throw new PaymentCheckoutException('payment_code_invalid', 'Enter the code received after dialling the number shown.', 422);
             }
 
             $productsById = [];
@@ -181,7 +198,13 @@ final class PaymentOrderService
             $shippingMinor = 0;
             $total = $cartTotal;
             if ($total < 1) throw new PaymentCheckoutException('payment_amount_invalid', 'The payment total must be positive.', 409);
-            if ($isFeexPay && ($total < FeexPayProviderDefinition::MIN_AMOUNT || $total > FeexPayProviderDefinition::MAX_AMOUNT)) {
+            $rate = $isNigeria ? $this->nairaRate->current() : null;
+            if ($isNigeria && $rate === null) throw new PaymentCheckoutException('payment_method_unavailable', 'This payment method is not available.', 409);
+            $charge = $rate === null ? $total : NairaRateService::convert($total, $rate['rate']);
+            if ($network !== null && !FeexPayCatalog::acceptsAmount((string) $channel, $charge)) {
+                throw new PaymentCheckoutException('payment_amount_out_of_range', 'This amount is outside the limits of the payment method.', 409);
+            }
+            if ($isCard && ($total < FeexPayProviderDefinition::MIN_AMOUNT || $total > FeexPayProviderDefinition::MAX_AMOUNT)) {
                 throw new PaymentCheckoutException('payment_amount_out_of_range', 'Online payments must be between 100 and 2,000,000 XOF.', 409);
             }
 
@@ -195,9 +218,10 @@ final class PaymentOrderService
             foreach ($orderItems as $orderItem) $order->addItem($orderItem);
             $order->addAddress(new OrderAddress('shipping', $address['recipientName'], $address['phone'], $address['countryCode'], $address['city'], $address['addressLine1'], $address['region'], $address['addressLine2'], $address['postalCode']));
 
-            $payment = new Payment($order, $input->provider, $total, $currency);
-            $payment->setIdempotencyKey($idempotencyKey)->setExpiresAt(new \DateTimeImmutable($isFeexPay ? '+15 minutes' : '+30 minutes'));
-            if ($isFeexPay) $payment->setPayer((string) $payerPhone, (string) $channel);
+            $payment = new Payment($order, $input->provider, $charge, $network['currency'] ?? $currency);
+            $payment->setExchangeRate($rate['rate'] ?? null, $rate['date'] ?? null)->setBankDetails($bank === null ? null : ['bankCode' => $bank['code'], 'bankName' => $bank['name']]);
+            $payment->setIdempotencyKey($idempotencyKey)->setExpiresAt(new \DateTimeImmutable($isFeexPay && !in_array($network['flow'] ?? null, [FeexPayCatalog::REDIRECT, FeexPayCatalog::BANK_PAGE], true) ? '+15 minutes' : '+30 minutes'));
+            if ($isFeexPay) $payment->setPayer($payerPhone, (string) $channel);
             $payment->setCheckoutCartId($lockedCart->getId());
             $lockedCart->setActiveCheckoutOrderId($order->getId());
             $entityManager->persist($order);
@@ -209,7 +233,7 @@ final class PaymentOrderService
 
         if ($input->provider === FeexPayProviderDefinition::CODE) {
             // Called after the commit on purpose: the order must exist before the customer can be charged.
-            $payment = $this->feexPay->refresh($result['paymentId']);
+            $payment = $this->feexPay->refresh($result['paymentId'], $code);
             $result['paymentStatus'] = $payment?->getStatus() ?? 'pending';
             $result['expiresAt'] = $payment?->getExpiresAt()?->format(DATE_ATOM);
             if ($payment?->getStatus() === 'pending' && $payment->getRedirectUrl() !== null) {

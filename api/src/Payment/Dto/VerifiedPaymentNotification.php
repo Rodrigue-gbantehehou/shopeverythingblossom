@@ -9,7 +9,8 @@ final readonly class VerifiedPaymentNotification
         public string $transactionReference,
         public string $orderId,
         public int $amountMinor,
-        public string $currency,
+        /** Null when the provider does not give it, which is never accepted for a success. */
+        public ?string $currency,
         public string $status,
         public ?string $failureCode = null,
     ) {

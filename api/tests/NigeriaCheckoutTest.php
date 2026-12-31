@@ -305,6 +305,16 @@ final class NigeriaCheckoutTest extends CheckoutTestCase
         self::assertStringStartsWith('%PDF-', $emails[0]->getAttachments()[0]->getBody());
     }
 
+    public function testOpayUsesTheDocumentedCodeWhateverTheBankRouteSays(): void
+    {
+        FakeFeexPay::$opayCode = '305';
+        static::getContainer()->get('cache.app')->clear();
+
+        $this->payWithBank('100004');
+        self::assertSame('100004', $this->lastPost()['body']['bank_code']);
+        static::getContainer()->get('cache.app')->clear();
+    }
+
     private function payWithBank(string $code): array
     {
         return $this->pay(null, 'pay_with_bank_ng', ['feexPay' => ['channel' => 'pay_with_bank_ng', 'bankCode' => $code]]);

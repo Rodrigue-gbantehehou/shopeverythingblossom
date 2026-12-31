@@ -28,6 +28,8 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
     /** A transfer sent just before the deadline can be confirmed a little later: the stock is kept that long. */
     private const TRANSFER_GRACE = '+10 minutes';
     private const SIGNATURE_TOLERANCE_SECONDS = 300;
+    /** The bank route gives 305 for Opay, which is refused. The FeexPay and Korapay documentation both give 100004. */
+    private const BANK_CODES = ['305' => '100004'];
     private const UUID_PATTERN = '/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i';
 
     public function __construct(
@@ -206,7 +208,7 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
         foreach (is_array($body['banks'] ?? null) ? array_slice($body['banks'], 0, 300) : [] as $bank) {
             $code = is_array($bank) && is_scalar($bank['code'] ?? null) ? (string) $bank['code'] : '';
             $name = is_array($bank) && is_string($bank['name'] ?? null) ? mb_substr(trim($bank['name']), 0, 100) : '';
-            if (preg_match('/^[A-Za-z0-9_-]{2,20}$/', $code) === 1 && $name !== '') $banks[] = ['code' => $code, 'name' => $name];
+            if (preg_match('/^[A-Za-z0-9_-]{2,20}$/', $code) === 1 && $name !== '') $banks[] = ['code' => self::BANK_CODES[$code] ?? $code, 'name' => $name];
         }
         usort($banks, static fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']));
 

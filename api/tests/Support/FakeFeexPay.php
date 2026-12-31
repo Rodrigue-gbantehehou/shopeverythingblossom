@@ -27,6 +27,7 @@ final class FakeFeexPay
         'orange_sn' => 'https://sugu.orange-sonatel.com/mp/', 'wave_sn' => 'https://pay.wave.com/c/', 'wave_bf' => 'https://pay.wave.com/c/',
     ];
     public static bool $banksDown = false;
+    public static string $opayCode = '100004';
     /** Answer of the public rate source: naira for 1 F CFA, or null when it is down. */
     public static ?float $rate = null;
     public static ?int $rateTime = null;
@@ -38,6 +39,7 @@ final class FakeFeexPay
         self::$posts = self::$rateRequests = self::$requests = self::$transactions = self::$keys = [];
         self::$nextPost = self::$paymentUrl = self::$amountExpected = self::$rate = self::$rateTime = null;
         self::$banksDown = false;
+        self::$opayCode = '100004';
     }
 
     public function __invoke(string $method, string $url, array $options): MockResponse
@@ -58,7 +60,7 @@ final class FakeFeexPay
         if (($headers['authorization'] ?? '') !== 'Bearer test_key_fake') return self::json(401, ['code' => 'UNAUTHORIZED']);
 
         if ($method === 'GET' && str_ends_with($url, '/pay_with_bank_ng/banks')) {
-            return self::$banksDown ? self::json(503, []) : self::json(200, ['banks' => [['code' => '100033', 'name' => 'PalmPay'], ['code' => '100004', 'name' => 'Opay']]]);
+            return self::$banksDown ? self::json(503, []) : self::json(200, ['banks' => [['code' => '100033', 'name' => 'PalmPay'], ['code' => self::$opayCode, 'name' => 'Opay']]]);
         }
         if ($method === 'GET') {
             $transaction = self::$transactions[basename($url)] ?? null;

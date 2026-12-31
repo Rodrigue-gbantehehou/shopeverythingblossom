@@ -23,7 +23,7 @@ final readonly class NigeriaBankDirectory
     {
         $credentials = $this->commerce->credentialsForProvider(FeexPayProviderDefinition::CODE);
 
-        return $this->cache->get('feexpay.nigeria_banks.'.($credentials['sandbox'] ?? 'none'), function (ItemInterface $item) use ($credentials): array {
+        return $this->cache->get('feexpay.nigeria_banks.v2.'.($credentials['sandbox'] ?? 'none'), function (ItemInterface $item) use ($credentials): array {
             try {
                 $banks = $this->gateway->nigeriaBanks($credentials);
                 $item->expiresAfter($banks === [] ? 30 : 600);

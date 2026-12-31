@@ -41,7 +41,7 @@ export function CartScreen({ locale }: { locale: Locale }) {
     if (couponBusy) return;
     setCouponBusy(true); setCouponError("");
     try { await applyCoupon(couponCode.trim()); setCouponCode(""); }
-    catch (reason) { setCouponError(reason instanceof ApiRequestError && reason.code === "coupon_no_eligible_items" ? messages.storePromoCouponOnlyFullPrice : reason instanceof ApiRequestError && reason.code === "coupon_exhausted" ? messages.couponExhausted : reason instanceof ApiRequestError && reason.code === "coupon_unavailable" ? messages.couponInvalid : reason instanceof ApiRequestError && (reason.code === "coupon_configuration_invalid" || reason.code === "coupon_currency_mismatch") ? messages.couponUnavailable : reason instanceof ApiRequestError && reason.code === "cart_empty" ? messages.couponCartEmpty : messages.requestFailed); }
+    catch (reason) { setCouponError(reason instanceof ApiRequestError && reason.code === "coupon_no_eligible_items" ? messages.storePromoCouponOnlyFullPrice : reason instanceof ApiRequestError && reason.code === "coupon_exhausted" ? messages.couponExhausted : reason instanceof ApiRequestError && reason.code === "rate_limit_exceeded" ? messages.couponTooManyTries : reason instanceof ApiRequestError && reason.code === "coupon_unavailable" ? messages.couponInvalid : reason instanceof ApiRequestError && (reason.code === "coupon_configuration_invalid" || reason.code === "coupon_currency_mismatch") ? messages.couponUnavailable : reason instanceof ApiRequestError && reason.code === "cart_empty" ? messages.couponCartEmpty : messages.requestFailed); }
     finally { setCouponBusy(false); }
   }
 

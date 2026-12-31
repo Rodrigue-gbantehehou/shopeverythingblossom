@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { useSession } from "@/lib/session";
+import { ApiRequestError, useSession } from "@/lib/session";
 import { getMessages, type Locale } from "@/lib/i18n";
 import styles from "./product-review-form.module.css";
 
@@ -14,13 +14,13 @@ export function ProductReviewForm({ productId, locale }: { productId: string; lo
   const [content, setContent] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
 
   async function submitReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSubmitting) return;
     setIsSubmitting(true);
-    setError(false);
+    setError("");
     setSubmitted(false);
     try {
       await request(`/api/v1/products/${encodeURIComponent(productId)}/reviews?lang=${locale}`, {
@@ -30,8 +30,8 @@ export function ProductReviewForm({ productId, locale }: { productId: string; lo
       setTitle("");
       setContent("");
       setSubmitted(true);
-    } catch {
-      setError(true);
+    } catch (reason) {
+      setError(reason instanceof ApiRequestError && reason.code === "rate_limit_exceeded" ? messages.reviewTooMany : messages.reviewSubmitError);
     } finally {
       setIsSubmitting(false);
     }
@@ -62,7 +62,7 @@ export function ProductReviewForm({ productId, locale }: { productId: string; lo
           <span>{messages.reviewContentLabel}</span>
           <textarea required maxLength={5000} rows={5} value={content} onChange={(event) => setContent(event.target.value)} />
         </label>
-        {error && <p className={styles.error} role="alert">{messages.reviewSubmitError}</p>}
+        {error && <p className={styles.error} role="alert">{error}</p>}
         {submitted && <p className={styles.success} role="status">{messages.reviewSubmittedPending}</p>}
         <button type="submit" disabled={isSubmitting || content.trim().length === 0}>
           {isSubmitting ? messages.loading : messages.reviewSubmit}

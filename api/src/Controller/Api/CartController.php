@@ -19,6 +19,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
 
 #[Route('/api/v1/cart', name: 'api_v1_cart_')]
@@ -69,10 +70,14 @@ final class CartController
     }
 
     #[Route('/coupon',name:'apply_coupon',methods:['POST'])]
-    #[OA\Post(path:'/api/v1/cart/coupon',operationId:'applyCartCoupon',summary:'Apply a coupon to eligible cart lines',tags:['Cart'],security:[['Bearer'=>[]],['GuestCartCookie'=>[]]],requestBody:new OA\RequestBody(required:true,content:new OA\JsonContent(ref:'#/components/schemas/ApplyCartCouponInput')),responses:[new OA\Response(response:200,description:'Updated cart'),new OA\Response(response:422,description:'Coupon unavailable')])]
-    public function applyCoupon(Request $request,#[MapRequestPayload(acceptFormat:'json',validationFailedStatusCode:422)] ApplyCartCouponInput $input,CartService $carts,ApiResponseFactory $responses):JsonResponse
+    #[OA\Post(path:'/api/v1/cart/coupon',operationId:'applyCartCoupon',summary:'Apply a coupon to eligible cart lines',tags:['Cart'],security:[['Bearer'=>[]],['GuestCartCookie'=>[]]],requestBody:new OA\RequestBody(required:true,content:new OA\JsonContent(ref:'#/components/schemas/ApplyCartCouponInput')),responses:[new OA\Response(response:200,description:'Updated cart'),new OA\Response(response:422,description:'Coupon unavailable'),new OA\Response(response:429,description:'Too many refused codes')])]
+    public function applyCoupon(Request $request,#[MapRequestPayload(acceptFormat:'json',validationFailedStatusCode:422)] ApplyCartCouponInput $input,CartService $carts,ApiResponseFactory $responses,#[Autowire(service: 'limiter.coupon_refused')] RateLimiterFactory $refusedCoupons):JsonResponse
     {
-        $session=$carts->getOrCreate($this->currentUser(),$carts->guestTokenFrom($request));try{$carts->applyCoupon($session['cart'],$input->code);$response=$responses->success(['cart'=>$carts->serializeForApi($session['cart'],$this->locale($request))]);}catch(CartOperationException $e){$response=$this->cartError($responses,$e);}return $this->applyCookie($response,$session['cart'],$session['cookieToken'],$session['clearGuestCookie'],$request);
+        $user=$this->currentUser();
+        $limiter=$refusedCoupons->create($user!==null?'user:'.$user->getId():'ip:'.($request->getClientIp()??'unknown'));
+        $limit=$limiter->consume(0);
+        if($limit->getRemainingTokens()<1){$response=$responses->failure([['status'=>'429','code'=>'rate_limit_exceeded','message'=>'Too many refused codes. Please try again later.']],Response::HTTP_TOO_MANY_REQUESTS);$response->headers->set('Retry-After',(string)max(1,$limit->getRetryAfter()->getTimestamp()-time()));$response->headers->set('Cache-Control','private, no-store');return $response;}
+        $session=$carts->getOrCreate($this->currentUser(),$carts->guestTokenFrom($request));try{$carts->applyCoupon($session['cart'],$input->code);$response=$responses->success(['cart'=>$carts->serializeForApi($session['cart'],$this->locale($request))]);}catch(CartOperationException $e){if($e->errorCode==='coupon_unavailable')$limiter->consume(1);$response=$this->cartError($responses,$e);}return $this->applyCookie($response,$session['cart'],$session['cookieToken'],$session['clearGuestCookie'],$request);
     }
 
     #[Route('/coupon',name:'remove_coupon',methods:['DELETE'])]

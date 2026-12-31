@@ -10,10 +10,12 @@ use App\Service\ApiResponseFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
 
 #[Route('/api/v1/products/{productId}/reviews', name: 'api_v1_product_reviews_')]
@@ -35,7 +37,7 @@ final class ProductReviewController
         security: [['Bearer' => []]],
         parameters: [new OA\Parameter(name: 'productId', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')), new OA\Parameter(name: 'lang', in: 'query', schema: new OA\Schema(type: 'string', enum: ['en', 'fr'], default: 'en'))],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SubmitProductReviewInput')),
-        responses: [new OA\Response(response: 201, description: 'Review submitted for moderation'), new OA\Response(response: 401, description: 'Authentication required'), new OA\Response(response: 404, description: 'Active product not found'), new OA\Response(response: 422, description: 'Invalid review content or language')],
+        responses: [new OA\Response(response: 201, description: 'Review submitted for moderation'), new OA\Response(response: 401, description: 'Authentication required'), new OA\Response(response: 404, description: 'Active product not found'), new OA\Response(response: 422, description: 'Invalid review content or language'), new OA\Response(response: 429, description: 'Too many reviews')],
     )]
     public function submit(
         string $productId,
@@ -43,6 +45,7 @@ final class ProductReviewController
         Request $request,
         EntityManagerInterface $em,
         ApiResponseFactory $responses,
+        #[Autowire(service: 'limiter.product_review_user')] RateLimiterFactory $limiter,
     ): JsonResponse {
         $user = $this->security->getUser();
         if (!$user instanceof User) {
@@ -57,6 +60,14 @@ final class ProductReviewController
         $product = $em->getRepository(Product::class)->find(strtolower($productId));
         if (!$product instanceof Product || !$product->isActive()) {
             return $this->private($responses->failure([['status' => '404', 'code' => 'not_found', 'message' => 'Product not found.']], Response::HTTP_NOT_FOUND));
+        }
+
+        $limit = $limiter->create($user->getId())->consume(1);
+        if (!$limit->isAccepted()) {
+            $response = $this->private($responses->failure([['status' => '429', 'code' => 'rate_limit_exceeded', 'message' => 'Too many reviews. Please try again later.']], Response::HTTP_TOO_MANY_REQUESTS));
+            $response->headers->set('Retry-After', (string) max(1, $limit->getRetryAfter()->getTimestamp() - time()));
+
+            return $response;
         }
 
         $title = $input->title === null ? null : trim($input->title);

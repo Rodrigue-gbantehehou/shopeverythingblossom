@@ -5,6 +5,7 @@ namespace App\Controller\Api;
 use App\Activity\ActivityFields;
 use App\Activity\ActivityRecorder;
 use App\Entity\CampaignBanner;
+use App\Entity\Category;
 use App\Entity\ProductImage;
 use App\Service\ApiResponseFactory;
 use Doctrine\ORM\EntityManagerInterface;
@@ -59,7 +60,7 @@ final class AdminMediaController
     public function delete(string $name, EntityManagerInterface $em, ApiResponseFactory $responses): JsonResponse
     {
         if(!preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/',$name))return $this->error($responses,404,'not_found');
-        if($em->getRepository(CampaignBanner::class)->findOneBy(['imagePath'=>'/media/'.$name])||$em->getRepository(CampaignBanner::class)->findOneBy(['mobileImagePath'=>'/media/'.$name])||$em->getRepository(ProductImage::class)->findOneBy(['path'=>'/media/'.$name]))return $this->error($responses,409,'media_in_use');
+        if($em->getRepository(CampaignBanner::class)->findOneBy(['imagePath'=>'/media/'.$name])||$em->getRepository(CampaignBanner::class)->findOneBy(['mobileImagePath'=>'/media/'.$name])||$em->getRepository(ProductImage::class)->findOneBy(['path'=>'/media/'.$name])||$em->getRepository(Category::class)->findOneBy(['imagePath'=>'/media/'.$name]))return $this->error($responses,409,'media_in_use');
         $path=$this->directory().'/'.$name;if(!is_file($path))return $this->error($responses,404,'not_found');
         $em->wrapInTransaction(function()use($path,$name):void{$this->activity->record('content','deleted','media',null,$name,[ActivityFields::change('path','text','/media/'.$name,null)]);if(!unlink($path))throw new \RuntimeException('The image could not be deleted.');});
         return $this->private(new JsonResponse(null,204));

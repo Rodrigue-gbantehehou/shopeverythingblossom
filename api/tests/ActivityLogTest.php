@@ -5,6 +5,7 @@ namespace App\Tests;
 use App\Activity\ActivityChainKeeper;
 use App\Activity\ActivityFields;
 use App\Activity\DeviceName;
+use App\Entity\Category;
 use App\Entity\ContactMessage;
 use App\Entity\CustomerOrder;
 use App\Entity\Permission;
@@ -527,6 +528,24 @@ final class ActivityLogTest extends CheckoutTestCase
     private static function mediaFolder(): string { return dirname(__DIR__).'/public/media'; }
 
     private static function png(): string { return (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='); }
+
+    /** Deleting the photo of a category would leave a hole in the shop. */
+    public function testAPhotoUsedByACategoryIsKept(): void
+    {
+        $name = $this->mediaFile();
+        $category = (new Category('fictional-'.bin2hex(random_bytes(4))))->setImagePath('/media/'.$name);
+        $this->save($category);
+        $this->admin('DELETE', '/media/'.$name);
+        self::assertResponseStatusCodeSame(409);
+        self::assertFileExists(self::mediaFolder().'/'.$name);
+
+        $em = $this->em();
+        $em->remove($em->find(Category::class, $category->getId()));
+        $em->flush();
+        $this->admin('DELETE', '/media/'.$name);
+        self::assertResponseStatusCodeSame(204);
+        self::assertFileDoesNotExist(self::mediaFolder().'/'.$name);
+    }
 
     private function mediaFile(): string
     {

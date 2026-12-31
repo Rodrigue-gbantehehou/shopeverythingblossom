@@ -164,7 +164,7 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
             'last_name' => $lastName,
             'email' => $request->customerEmail,
             'callback_info' => $request->orderId,
-        ] + ($isTransfer ? [] : ['bank_code' => (string) $request->bankCode, 'redirect_url' => $request->returnUrl]));
+        ] + ($isTransfer ? [] : ['bank_code' => (string) $request->bankCode] + (self::isPublicUrl($request->returnUrl) ? ['redirect_url' => $request->returnUrl] : [])));
         $reference = $this->acceptedReference($request, $statusCode, $body);
         if (!$isTransfer) {
             $url = $body['payment_url'] ?? null;
@@ -244,9 +244,9 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
     /** @param array<string, mixed> $body */
     private function refusal(PaymentInitiationRequest $request, int $statusCode, array $body): FeexPayRequestException
     {
-
         $code = is_string($body['code'] ?? null) ? $body['code'] : '';
-        $this->logger->warning('FeexPay refused a payment request.', ['http_status' => $statusCode, 'code' => $code, 'order_id' => $request->orderId]);
+        $detail = self::refusalDetail($statusCode, $body);
+        $this->logger->error('FeexPay refused a {channel} request for order {order_id}: {detail}', ['channel' => $request->channel, 'order_id' => $request->orderId, 'detail' => $detail]);
         // The documented answers that mean "this network is closed for the shop". A shop, key or server error is not one of them.
         $message = is_string($body['message'] ?? null) ? $body['message'] : '';
         $networkDown = str_contains($code, 'NETWORK_UNAVAILABLE') || ($statusCode === 403 && str_contains($code, 'ACCESS_DENIED'))
@@ -262,9 +262,31 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
                 str_contains($code, 'OTP') => 'code_invalid',
                 str_contains($code, 'PHONE_NUMBER'), str_contains($code, 'TEST_NUMBER') => 'invalid_number',
                 in_array($statusCode, [401, 403, 404], true), $statusCode >= 500 => 'provider_unavailable',
-                default => 'unknown',
+                default => 'not_started',
             },
+            detail: $detail,
         );
+    }
+
+    /** @param array<string, mixed> $body */
+    private static function refusalDetail(int $statusCode, array $body): string
+    {
+        $parts = [];
+        array_walk_recursive($body, static function (mixed $value, int|string $key) use (&$parts): void {
+            if (count($parts) < 6 && is_scalar($value) && in_array((string) $key, ['code', 'error', 'message', 'msg', 'field', 'path', 'property', 'reason', '0', '1', '2'], true)) $parts[] = (string) $value;
+        });
+        // FeexPay may repeat what was sent: addresses, links, keys and phone or account numbers are removed.
+        $text = preg_replace(['~https?://\S+~i', '/\S+@\S+/', '/\b(?:fp|fxp|test_key|live_key)_\w+/i', '/\+?\d[\d .-]{5,}\d/'], ['[url]', '[email]', '[key]', '[number]'], implode(' - ', array_unique($parts))) ?? '';
+
+        return mb_substr(trim('HTTP '.$statusCode.' '.trim(preg_replace('/\s+/', ' ', $text) ?? '')), 0, 180);
+    }
+
+    /** Banks refuse a return address that only exists on a developer's computer. */
+    private static function isPublicUrl(string $url): bool
+    {
+        $host = (string) parse_url($url, PHP_URL_HOST);
+
+        return parse_url($url, PHP_URL_SCHEME) === 'https' && str_contains($host, '.') && filter_var($host, FILTER_VALIDATE_IP) === false && preg_match('/\.(?:local|localhost|test|internal)$/', $host) !== 1;
     }
 
     public function verifyWebhook(Request $request, array $credentials): VerifiedPaymentNotification

@@ -29,7 +29,7 @@ final class PayCountriesTest extends CheckoutTestCase
         $intent = $this->pay('90000055', 'togocom_tg');
         self::assertSame(['failed', 'network_unavailable'], [$intent['paymentStatus'], $this->payment($intent)->getFailureCode()]);
         self::assertSame(['payment_failed', 10], [$this->order($intent)->getStatus(), $this->stock()]);
-        self::assertSame('FeexPay answered that this network is not available for the shop.', $this->em()->getConnection()->fetchOne("SELECT note FROM order_status_history WHERE status = 'payment_failed'"));
+        self::assertStringStartsWith('FeexPay answered that this network is not available for the shop. HTTP ', $this->em()->getConnection()->fetchOne("SELECT note FROM order_status_history WHERE status = 'payment_failed'"));
 
         self::assertSame(['moov_tg'], array_column($this->payCountry('TG')['networks'], 'code'));
         self::assertSame('payment_method_unavailable', $this->refused('90000055', 'togocom_tg'));

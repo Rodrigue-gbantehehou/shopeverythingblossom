@@ -220,7 +220,8 @@ final class NigeriaCheckoutTest extends CheckoutTestCase
         self::assertStringStartsWith('https://checkout.korapay.com/', $intent['redirectUrl']);
         $body = $this->lastPost()['body'];
         self::assertSame(['100004', self::NAIRA], [$body['bank_code'], $body['amount']]);
-        self::assertStringEndsWith('/fr/checkout', $body['redirect_url']);
+        // The shop runs on localhost here, an address that the bank refuses: FeexPay then uses its own page.
+        self::assertArrayNotHasKey('redirect_url', $body);
 
         // Coming back from the bank proves nothing.
         self::assertSame('pending', $this->poll($intent, '?status=SUCCESSFUL')['paymentStatus']);
@@ -230,6 +231,26 @@ final class NigeriaCheckoutTest extends CheckoutTestCase
         FakeFeexPay::settle($reference, 'SUCCESSFUL');
         self::assertSame('paid', $this->poll($intent)['paymentStatus']);
         self::assertSame(900_000, $this->payment($intent)->getChargedMinor());
+    }
+
+    public function testThePublicShopAddressIsSentToTheBank(): void
+    {
+        $this->boot(['APP_FRONTEND_URL' => 'https://shop.example.com']);
+        self::assertSame('redirect', $this->payWithBank('100004')['mode']);
+        self::assertSame('https://shop.example.com/fr/checkout', $this->lastPost()['body']['redirect_url']);
+    }
+
+    /** HTTP 400 seen on 2026-12-31 for three valid banks. Its text was not kept, so this one is made up. */
+    public function testARefusedRequestKeepsTheReasonTheCartAndTheMethod(): void
+    {
+        FakeFeexPay::$nextPost = [400, ['code' => 'BAD_REQUEST', 'message' => 'redirect_url http://localhost:3000/fr/checkout is invalid for awa@example.test 2348012345678']];
+        $intent = $this->payWithBank('100004');
+        self::assertSame(['failed', 'not_started'], [$intent['paymentStatus'], $this->payment($intent)->getFailureCode()]);
+        $notes = array_map(static fn ($entry): string => (string) $entry->getNote(), $this->order($intent)->getStatusHistory()->toArray());
+        self::assertStringContainsString('HTTP 400 BAD_REQUEST - redirect_url [url] is invalid for [email] [number]', implode("\n", $notes));
+        self::assertSame(10, $this->stock());
+        self::assertSame(['bank_transfer_ng', 'pay_with_bank_ng'], array_column($this->payCountry('NG')['networks'], 'code'));
+        self::assertSame('redirect', $this->payWithBank('100004')['mode'], 'The cart is kept and the customer can try again.');
     }
 
     public function testAnUnknownBankOrPageIsRefused(): void

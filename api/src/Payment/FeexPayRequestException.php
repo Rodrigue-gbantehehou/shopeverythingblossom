@@ -15,6 +15,8 @@ final class FeexPayRequestException extends \RuntimeException
         public readonly bool $definitive,
         public readonly bool $serverError = false,
         public readonly string $failureCode = 'unknown',
+        /** FeexPay's own reason, without personal data, for the log and the order page of the admin. */
+        public readonly ?string $detail = null,
     ) {
         parent::__construct($message);
     }

@@ -122,13 +122,13 @@ final class PaymentReservationService
     }
 
     /** Closes an attempt that the provider never accepted, so the customer can retry at once. */
-    public function failUnsent(Payment $payment, string $failureCode): bool
+    public function failUnsent(Payment $payment, string $failureCode, ?string $detail = null): bool
     {
-        return $this->entityManager->wrapInTransaction(function (EntityManagerInterface $em) use ($payment, $failureCode): bool {
+        return $this->entityManager->wrapInTransaction(function (EntityManagerInterface $em) use ($payment, $failureCode, $detail): bool {
             $locked = $em->find(Payment::class, $payment->getId(), LockMode::PESSIMISTIC_WRITE);
             if (!$locked instanceof Payment || $locked->getStatus() !== 'pending' || $locked->getProviderReference() !== null) return false;
             $locked->setStatus('failed')->setFailureCode($failureCode);
-            $locked->getOrder()->setStatus('payment_failed')->addStatusHistory(new \App\Entity\OrderStatusHistory('payment_failed', $failureCode === \App\Payment\FeexPayProviderDefinition::NETWORK_CLOSED ? 'FeexPay answered that this network is not available for the shop.' : 'Payment request was not accepted by the provider.'));
+            $locked->getOrder()->setStatus('payment_failed')->addStatusHistory(new \App\Entity\OrderStatusHistory('payment_failed', mb_substr(($failureCode === \App\Payment\FeexPayProviderDefinition::NETWORK_CLOSED ? 'FeexPay answered that this network is not available for the shop.' : 'Payment request was not accepted by the provider.').($detail === null ? '' : ' '.$detail), 0, 255)));
             $this->release($locked->getOrder());
             $em->flush();
             return true;

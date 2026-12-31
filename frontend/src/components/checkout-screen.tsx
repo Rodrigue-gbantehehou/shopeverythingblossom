@@ -61,6 +61,7 @@ function failureMessage(code: string | null | undefined, m: ReturnType<typeof ge
     card_expired: m.checkoutFailureCardExpired,
     authentication_failed: m.checkoutFailureAuthentication,
     code_invalid: m.checkoutFailureCode,
+    not_started: m.checkoutFailureNotStarted,
   } as Record<string, string>)[code ?? ""] ?? m.checkoutPaymentFailed;
 }
 

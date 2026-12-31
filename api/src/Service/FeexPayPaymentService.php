@@ -124,7 +124,7 @@ final class FeexPayPaymentService
         } catch (FeexPayRequestException $exception) {
             $age = time() - $payment->getCreatedAt()->getTimestamp();
             if ($exception->definitive || ($exception->serverError && $age >= self::SERVER_ERROR_GRACE_SECONDS)) {
-                $this->reservations->failUnsent($payment, $exception->failureCode);
+                $this->reservations->failUnsent($payment, $exception->failureCode, $exception->detail);
             }
             return;
         } catch (\Throwable $exception) {

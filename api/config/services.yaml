@@ -13,6 +13,14 @@ parameters:
     env(KKIAPAY_SECRET_KEY): ''
     env(KKIAPAY_WEBHOOK_SECRET): ''
     env(KKIAPAY_SANDBOX): 'true'
+    # sandbox or live; anything else, or sandbox with APP_ENV=prod, keeps FeexPay unavailable.
+    env(FEEXPAY_ENV): ''
+    env(FEEXPAY_API_KEY): ''
+    env(FEEXPAY_SHOP_ID): ''
+    env(FEEXPAY_WEBHOOK_SECRET): ''
+    env(FEEXPAY_CARD_ENABLED): 'false'
+    # Comma-separated providers accepted for new orders.
+    env(CHECKOUT_PAYMENT_PROVIDERS): 'feexpay'
 
 services:
     # default configuration for services in *this* file
@@ -27,3 +35,7 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        App\Tests\Support\FakeFeexPay: ~

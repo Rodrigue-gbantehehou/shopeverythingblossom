@@ -10,11 +10,13 @@ final readonly class PaymentInitiationResult
         public ?string $redirectUrl = null,
         public array $clientPayload = [],
         public ?string $providerReference = null,
+        public ?\DateTimeImmutable $expiresAt = null,
     ) {
-        if (!in_array($mode, ['redirect', 'client_widget'], true)
+        if (!in_array($mode, ['redirect', 'client_widget', 'mobile_money'], true)
             || ($mode === 'redirect' && filter_var($redirectUrl, FILTER_VALIDATE_URL) === false)
-            || ($mode === 'client_widget' && $clientPayload === [])) {
-            throw new \InvalidArgumentException('Payment initiation result must contain a safe redirect or client widget payload.');
+            || ($mode === 'client_widget' && $clientPayload === [])
+            || ($mode === 'mobile_money' && ($providerReference ?? '') === '')) {
+            throw new \InvalidArgumentException('Payment initiation result must contain a safe redirect, client widget payload or mobile money reference.');
         }
     }
 }

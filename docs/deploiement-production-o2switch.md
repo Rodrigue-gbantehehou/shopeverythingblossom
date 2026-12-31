@@ -52,6 +52,8 @@ Configurer les variables du modèle [`../api/.env.production.example`](../api/.e
 
 La configuration chiffrée des secrets de paiement en administration requiert aussi `COMMERCE_SETTINGS_ENCRYPTION_KEY`, générée depuis exactement 32 octets aléatoires puis encodée en base64. Garder cette clé et toutes les clés privées hors du document root, des logs, du dépôt et des sauvegardes non chiffrées. Prévoir une procédure de sauvegarde/restauration pour ces secrets : la base chiffrée ne sera pas déchiffrable sans la clé correspondante.
 
+**Depuis le 2026-12-31, FeexPay est le seul prestataire proposé** : variables, webhook et étapes dans [`decisions/2026-12-31-feexpay-prestataire-unique.md`](decisions/2026-12-31-feexpay-prestataire-unique.md). Marche à suivre : [`mise-en-ligne-feexpay.md`](mise-en-ligne-feexpay.md). Le paragraphe suivant ne concerne plus que les anciennes commandes.
+
 Le dépôt fournit actuellement l’adaptateur Kkiapay. L’éligibilité du compte, le mode sandbox/production, les clés privée et secrète, le secret de webhook et l’URL de rappel `https://api.shopeverythingblossom.com/api/v1/payment-webhooks/kkiapay` doivent être configurés par le propriétaire et vérifiés avec le prestataire. Ne pas activer Flutterwave : le choix commercial est documenté, mais son adaptateur n’est pas fourni par le modèle de variables actuel. Le checkout doit rester désactivé jusqu’à la configuration et la validation bout en bout du paiement et de la livraison. La boutique convient les modalités et frais de livraison après la commande; aucun tarif ne doit être inventé.
 
 Pour les courriels, créer/vérifier la boîte choisie et renseigner `MAILER_DSN` SMTP SSL/TLS sur `avatar.o2switch.net:465`, ainsi que `MAILER_FROM_ADDRESS`, `MAILER_FROM_NAME` et `APP_FRONTEND_URL`. Encoder en URL le nom de boîte complet et son mot de passe dans le DSN. Les courriels transactionnels ne sont pas validés en production tant qu’un envoi et les liens HTTPS n’ont pas été contrôlés. Les campagnes newsletter restent des brouillons et ne doivent pas être envoyées sans validation.
@@ -85,7 +87,7 @@ Avant une migration ou un transfert : créer une sauvegarde fraîche et vérifie
 - Les parcours FR/EN, inscription/vérification/récupération de compte, images et cookies HTTPS sont contrôlés en navigateur.
 - L’administrateur est créé et ses permissions validées; aucun utilisateur initial ou secret par défaut ne reste actif.
 - Les prix XOF et stocks de chaque produit correspondent aux données réelles; le produit reste indisponible à l'achat sans prix ou stock suffisant.
-- Kkiapay est validé en sandbox, webhook authentifié et idempotent vérifié, puis mode réel configuré par le propriétaire. Ne pas faire de paiement de production de validation sans son accord.
+- FeexPay est validé en sandbox, webhook authentifié et idempotent vérifié, puis mode réel configuré par le propriétaire. Ne pas faire de paiement de production de validation sans son accord.
 - E-mail de vérification et récupération testé avec boîte autorisée; les politiques CMS et l’offre newsletter sont approuvées avant publication/émission.
 - Sauvegardes et restauration, cron d’expiration, journaux et procédure de retour arrière sont documentés.
 

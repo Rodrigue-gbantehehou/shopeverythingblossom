@@ -10,8 +10,8 @@ import { ApiRequestError, useSession } from "@/lib/session";
 import { DashboardData, Tab, Copy } from "./shared";
 
 export const orderStatusNames: Record<Locale, Record<string, string>> = {
-  en: { pending: "Awaiting payment", processing: "Paid, to prepare", paid_stock_review: "Paid, check stock", payment_failed: "Payment failed", payment_expired: "Payment expired", shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled" },
-  fr: { pending: "En attente de paiement", processing: "Payée, à préparer", paid_stock_review: "Payée, vérifier le stock", payment_failed: "Paiement échoué", payment_expired: "Paiement expiré", shipped: "Expédiée", delivered: "Livrée", cancelled: "Annulée" },
+  en: { pending: "Awaiting payment", processing: "Paid, to prepare", paid_stock_review: "Paid, check stock", paid_refund_due: "Paid twice, refund due", payment_failed: "Payment failed", payment_expired: "Payment expired", shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled" },
+  fr: { pending: "En attente de paiement", processing: "Payée, à préparer", paid_stock_review: "Payée, vérifier le stock", paid_refund_due: "Payée en double, à rembourser", payment_failed: "Paiement échoué", payment_expired: "Paiement expiré", shipped: "Expédiée", delivered: "Livrée", cancelled: "Annulée" },
 };
 
 export function DashboardManager({ data, locale, m, onNavigate, onCreateProduct, onOpenProduct, canManageCatalog, canViewOrders }: { data: DashboardData; locale: Locale; m: Copy; onNavigate: (tab: Tab) => void; onCreateProduct: () => void; onOpenProduct: (id: string) => void; canManageCatalog: boolean; canViewOrders: boolean }) {

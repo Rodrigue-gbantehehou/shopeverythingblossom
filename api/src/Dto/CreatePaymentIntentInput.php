@@ -9,7 +9,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 final readonly class CreatePaymentIntentInput
 {
     public function __construct(
-        #[Assert\Choice(choices: ['kkiapay', 'fedapay'])]
+        #[Assert\Choice(choices: ['kkiapay', 'fedapay', 'feexpay'])]
         public string $provider,
         #[Assert\Uuid]
         public ?string $addressId = null,
@@ -18,6 +18,8 @@ final readonly class CreatePaymentIntentInput
         #[Assert\Email]
         #[Assert\Length(max: 190)]
         public ?string $email = null,
+        #[Assert\Valid]
+        public ?FeexPayInput $feexPay = null,
     ) {
     }
 }

@@ -11,6 +11,7 @@ final readonly class VerifiedPaymentNotification
         public int $amountMinor,
         public string $currency,
         public string $status,
+        public ?string $failureCode = null,
     ) {
         if (!in_array($status, ['succeeded', 'failed', 'pending'], true)) {
             throw new \InvalidArgumentException('Unsupported verified payment status.');

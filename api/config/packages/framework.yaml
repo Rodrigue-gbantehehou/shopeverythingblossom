@@ -32,6 +32,10 @@ framework:
             policy: fixed_window
             limit: 5
             interval: '1 hour'
+        mobile_money_payment_ip:
+            policy: fixed_window
+            limit: 20
+            interval: '15 minutes'
         newsletter_unsubscribe_ip:
             policy: fixed_window
             limit: 10
@@ -58,5 +62,7 @@ framework:
 when@test:
     framework:
         test: true
+        http_client:
+            mock_response_factory: App\Tests\Support\FakeFeexPay
         session:
             storage_factory_id: session.storage.factory.mock_file

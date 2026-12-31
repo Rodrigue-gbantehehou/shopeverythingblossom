@@ -22,6 +22,7 @@ type CommerceSettings = {
 };
 
 const fallbackProviders: ProviderDefinition[] = [
+  { id: "feexpay", label: "FeexPay", fields: [{ id: "apiKey", type: "password", label: { en: "Private API key", fr: "Clé API privée" }, secret: true, required: true, configuredKey: "apiKeyConfigured" }, { id: "shopId", label: { en: "Shop identifier", fr: "Identifiant de la boutique" }, secret: false, required: true }, { id: "webhookSecret", type: "password", secret: true, required: true, configuredKey: "webhookSecretConfigured" }] },
   { id: "flutterwave", label: "Flutterwave", fields: [{ id: "publicKey", secret: false }, { id: "secretKey", secret: true, required: true, configuredKey: "secretConfigured" }, { id: "webhookSecret", secret: true, required: true, configuredKey: "webhookSecretConfigured" }] },
   { id: "kkiapay", label: "Kkiapay", fields: [{ id: "publicKey", secret: false }, { id: "privateKey", secret: true, required: true, configuredKey: "privateKeyConfigured" }, { id: "secretKey", secret: true, required: true, configuredKey: "secretConfigured" }, { id: "webhookSecret", secret: true, required: true, configuredKey: "webhookSecretConfigured" }, { id: "sandbox", type: "checkbox", secret: false }] },
   { id: "fedapay", label: "FedaPay", fields: [{ id: "secretKey", type: "password", label: { en: "Live API secret key", fr: "Clé secrète API Live" }, secret: true, required: true, configuredKey: "secretConfigured" }, { id: "webhookSecret", type: "password", label: { en: "Live webhook signing secret", fr: "Secret de signature webhook Live" }, secret: true, required: true, configuredKey: "webhookSecretConfigured" }] },
@@ -31,7 +32,7 @@ const emptySettings = (): CommerceSettings => ({
   checkoutEnabled: false,
   shipping: { methods: [] },
   policies: { cancellation: { en: "", fr: "" }, refund: { en: "", fr: "" } },
-  providers: { flutterwave: emptyProvider(), kkiapay: emptyProvider(), fedapay: emptyProvider() },
+  providers: { feexpay: emptyProvider(), flutterwave: emptyProvider(), kkiapay: emptyProvider(), fedapay: emptyProvider() },
 });
 
 export function CommerceSettingsManager({ locale, canManage }: { locale: Locale; canManage: boolean }) {
@@ -112,6 +113,7 @@ export function CommerceSettingsManager({ locale, canManage }: { locale: Locale;
       <fieldset className="admin-form-group"><legend>{m.commercePaymentProviders}</legend>
         {providerDefinitions.map((definition) => <fieldset className="admin-form-group" key={definition.id}><legend>{definition.label}</legend>
           <label className="checkbox-field"><input type="checkbox" checked={Boolean(settings.providers[definition.id]?.enabled)} disabled={!canManage} onChange={(event) => updateProvider(definition.id, { enabled: event.target.checked })} /><span>{m.active}</span></label>
+          {settings.providers[definition.id]?.offeredAtCheckout === false && <p className="form-hint">{m.commerceProviderNotOffered}</p>}
           {definition.fields.map((field) => {
             const configuredKey = field.configuredKey ?? (field.id === "secretKey" ? "secretConfigured" : field.id === "webhookSecret" ? "webhookSecretConfigured" : `${field.id}Configured`);
             const configured = Boolean(settings.providers[definition.id]?.[configuredKey]);

@@ -43,6 +43,8 @@ Le gestionnaire bilingue de preferences cookies, son stockage de premiere partie
 
 FedaPay Live est ajouté comme prestataire de paiement distinct de Kkiapay. Le checkout utilise une redirection et la commande n'est confirmée qu'après webhook signé et vérification API de la transaction. Les prérequis de mise en service et l'URL webhook figurent dans [`decisions/2026-12-18-fedapay-live-provider.md`](decisions/2026-12-18-fedapay-live-provider.md).
 
+FeexPay est le seul prestataire proposé pour les nouvelles commandes (mobile money et carte). Kkiapay et FedaPay ne servent plus qu'aux anciennes commandes ; voir [`decisions/2026-12-31-feexpay-prestataire-unique.md`](decisions/2026-12-31-feexpay-prestataire-unique.md).
+
 Les réglages commerciaux sont de nouveau accessibles dans le menu d’administration pour configurer le paiement Live, sous les permissions existantes ; voir [`decisions/2026-12-18-reouverture-reglages-commerciaux.md`](decisions/2026-12-18-reouverture-reglages-commerciaux.md).
 
 Le propriétaire a étendu Sikaluxart comme référence visuelle à tout le frontend tout en maintenant la palette Blossom et les règles métier/API ; voir [`decisions/2026-12-02-design-sikaluxart-frontend.md`](decisions/2026-12-02-design-sikaluxart-frontend.md).

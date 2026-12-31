@@ -1,0 +1,18 @@
+.root { position: relative; display: grid; min-width: 0; align-content: start; gap: .45rem; }
+.label { color: var(--cacao); font-size: .72rem; font-weight: 650; }
+.control { display: flex; width: 100%; min-height: 2.9rem; align-items: center; justify-content: space-between; gap: .75rem; border: 1px solid rgb(78 5 25 / 24%); border-radius: 0; padding: .35rem .8rem; background: #fff; color: var(--c-ink); font: inherit; font-size: .82rem; text-align: left; cursor: pointer; }
+.control:focus-visible { outline: 2px solid var(--cacao); outline-offset: 2px; }
+.control:disabled { background: var(--c-bg-alt); cursor: not-allowed; }
+.value, .option { display: flex; min-width: 0; align-items: center; gap: .65rem; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.logos { display: inline-flex; flex: none; gap: .3rem; }
+.logos img { width: 1.75rem; height: 1.75rem; object-fit: contain; }
+.chevron { width: .5rem; height: .5rem; flex: none; margin-top: -.25rem; border-right: 1.5px solid var(--cacao); border-bottom: 1.5px solid var(--cacao); transform: rotate(45deg); }
+.control[aria-expanded="true"] .chevron { margin-top: .25rem; transform: rotate(225deg); }
+/* Six options and two group titles fit; beyond that the list scrolls. */
+.list { position: absolute; z-index: 20; top: calc(100% + .25rem); right: 0; left: 0; max-height: 20.5rem; overflow-y: auto; border: 1px solid rgb(78 5 25 / 24%); background: #fff; box-shadow: 0 .75rem 2rem rgb(53 41 43 / 14%); overscroll-behavior: contain; }
+.list[hidden] { display: none; }
+.group { padding: .6rem .8rem .3rem; color: var(--c-ink-3); font-size: .66rem; font-weight: 650; }
+.option { min-height: 2.75rem; padding: .35rem .8rem; color: var(--c-ink); font-size: .82rem; cursor: pointer; }
+.option[data-active="true"] { background: var(--c-bg-alt); }
+.option[aria-selected="true"] { color: var(--cacao); font-weight: 650; box-shadow: inset 3px 0 var(--rose-strong); }

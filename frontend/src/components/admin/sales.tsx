@@ -26,7 +26,7 @@ export function OrderManager({ locale, orders, selected, select, listProps }: { 
   const money = (minor: number, currency: string) => { const format = new Intl.NumberFormat(locale, { style: "currency", currency }); const digits = format.resolvedOptions().maximumFractionDigits ?? 2; return format.format(minor / (10 ** digits)); };
   const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
   const [statusTab, setStatusTab] = useState<"all" | "prepare" | "awaiting" | "shipped" | "delivered">("all");
-  const tabStatuses: Record<typeof statusTab, string[] | null> = { all: null, prepare: ["processing", "paid_stock_review"], awaiting: ["pending"], shipped: ["shipped"], delivered: ["delivered"] };
+  const tabStatuses: Record<typeof statusTab, string[] | null> = { all: null, prepare: ["processing", "paid_stock_review", "paid_refund_due"], awaiting: ["pending"], shipped: ["shipped"], delivered: ["delivered"] };
   const tabLabels: [typeof statusTab, string][] = [["all", m.ordersAllTab], ["prepare", m.ordersToPrepareTab], ["awaiting", m.ordersAwaitingTab], ["shipped", m.ordersShippedTab], ["delivered", m.ordersDeliveredTab]];
   const countFor = (key: typeof statusTab) => tabStatuses[key] === null ? orders.length : orders.filter((order) => tabStatuses[key]!.includes(order.status)).length;
   const visibleOrders = tabStatuses[statusTab] === null ? orders : orders.filter((order) => tabStatuses[statusTab]!.includes(order.status));

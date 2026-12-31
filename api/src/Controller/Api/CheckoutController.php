@@ -10,6 +10,7 @@ use App\Exception\PaymentCheckoutException;
 use App\Service\ApiResponseFactory;
 use App\Service\CartService;
 use App\Service\CommerceSettingsService;
+use App\Service\FeexPayPaymentService;
 use App\Service\PaymentOrderService;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use OpenApi\Attributes as OA;
@@ -17,6 +18,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
@@ -58,14 +60,24 @@ final class CheckoutController
         PaymentOrderService $orders,
         TokenStorageInterface $tokens,
         ApiResponseFactory $responses,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire(service: 'limiter.mobile_money_payment_ip')] RateLimiterFactory $mobileMoneyLimiter,
     ): JsonResponse {
-        $guestToken = $request->cookies->get('cart_token');
-        $cart = $carts->findCurrent($this->currentUser($tokens), is_string($guestToken) ? $guestToken : null);
+        $cart = $carts->findCurrent($this->currentUser($tokens), $carts->guestTokenFrom($request));
         if ($cart === null) return $responses->failure([['status' => '404', 'code' => 'cart_not_found', 'message' => 'The cart was not found.']], Response::HTTP_NOT_FOUND);
 
         $idempotencyKey = $request->headers->get('Idempotency-Key', '');
         if (!is_string($idempotencyKey) || !preg_match('/^[A-Za-z0-9._:-]{16,100}$/', $idempotencyKey)) {
             return $responses->failure([['status' => '422', 'code' => 'idempotency_key_required', 'message' => 'Provide a valid Idempotency-Key header.']], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        // Each request can ring a phone, so a single address cannot send them without limit.
+        if ($input->provider === 'feexpay') {
+            $limit = $mobileMoneyLimiter->create($request->getClientIp() ?? 'unknown')->consume(1);
+            if (!$limit->isAccepted()) {
+                $response = $responses->failure([['status' => '429', 'code' => 'rate_limit_exceeded', 'message' => 'Too many payment attempts. Please try again later.']], Response::HTTP_TOO_MANY_REQUESTS);
+                $response->headers->set('Retry-After', (string) max(1, $limit->getRetryAfter()->getTimestamp() - time()));
+                return $response;
+            }
         }
 
         try {
@@ -82,18 +94,47 @@ final class CheckoutController
 
     #[Route('/api/v1/checkout/payment-status/{orderId}/{paymentId}', name: 'api_v1_checkout_payment_status', requirements: ['orderId' => '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}', 'paymentId' => '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'], methods: ['GET'])]
     #[OA\Get(path: '/api/v1/checkout/payment-status/{orderId}/{paymentId}', operationId: 'getCheckoutPaymentStatus', summary: 'Read a minimal payment state using the short-lived checkout access token', tags: ['Checkout'], parameters: [new OA\Parameter(name: 'orderId', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')), new OA\Parameter(name: 'paymentId', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')), new OA\Parameter(name: 'X-Order-Access-Token', in: 'header', required: true, schema: new OA\Schema(type: 'string'))], responses: [new OA\Response(response: 200, description: 'Minimal verified payment status'), new OA\Response(response: 404, description: 'Order or payment was not found')])]
-    public function paymentStatus(string $orderId, string $paymentId, Request $request, \Doctrine\ORM\EntityManagerInterface $entityManager, ApiResponseFactory $responses): JsonResponse
+    public function paymentStatus(string $orderId, string $paymentId, Request $request, \Doctrine\ORM\EntityManagerInterface $entityManager, FeexPayPaymentService $feexPay, ApiResponseFactory $responses): JsonResponse
+    {
+        $payment = $this->authorizedPayment($orderId, $paymentId, $request, $entityManager);
+        if ($payment === null) return $this->paymentNotFound($responses);
+        if ($payment->getProvider() === 'feexpay' && in_array($payment->getStatus(), ['pending', 'expired'], true)) {
+            $payment = $feexPay->refresh($payment->getId()) ?? $payment;
+        }
+
+        return $this->paymentState($payment, $responses);
+    }
+
+    #[Route('/api/v1/checkout/payment-status/{orderId}/{paymentId}/abandon', name: 'api_v1_checkout_payment_abandon', requirements: ['orderId' => '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}', 'paymentId' => '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'], methods: ['POST'])]
+    #[OA\Post(path: '/api/v1/checkout/payment-status/{orderId}/{paymentId}/abandon', operationId: 'abandonCheckoutPayment', summary: 'Read FeexPay again, then let the customer retry if the attempt is still pending', tags: ['Checkout'], parameters: [new OA\Parameter(name: 'orderId', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')), new OA\Parameter(name: 'paymentId', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')), new OA\Parameter(name: 'X-Order-Access-Token', in: 'header', required: true, schema: new OA\Schema(type: 'string'))], responses: [new OA\Response(response: 200, description: 'Resulting payment state. Pending with failureCode "abandoned" means that a new attempt is allowed; pending alone means that FeexPay could not be read'), new OA\Response(response: 404, description: 'Unknown attempt or invalid token')])]
+    public function abandonPayment(string $orderId, string $paymentId, Request $request, \Doctrine\ORM\EntityManagerInterface $entityManager, FeexPayPaymentService $feexPay, ApiResponseFactory $responses): JsonResponse
+    {
+        $payment = $this->authorizedPayment($orderId, $paymentId, $request, $entityManager);
+        if ($payment === null || $payment->getProvider() !== 'feexpay') return $this->paymentNotFound($responses);
+
+        return $this->paymentState($feexPay->abandon($payment->getId()) ?? $payment, $responses);
+    }
+
+    private function authorizedPayment(string $orderId, string $paymentId, Request $request, \Doctrine\ORM\EntityManagerInterface $entityManager): ?Payment
     {
         $orderId = strtolower($orderId);
         $paymentId = strtolower($paymentId);
         $payment = $entityManager->getRepository(Payment::class)->findOneBy(['id' => $paymentId]);
         $token = $request->headers->get('X-Order-Access-Token');
         $expected = rtrim(strtr(base64_encode(hash_hmac('sha256', $orderId.':'.$paymentId, $this->statusTokenSecret, true)), '+/', '-_'), '=');
-        if (!$payment instanceof Payment || !$payment->getOrder() instanceof CustomerOrder || $payment->getOrder()->getId() !== $orderId
-            || !is_string($token) || !hash_equals($expected, $token)) {
-            return $responses->failure([['status' => '404', 'code' => 'payment_status_not_found', 'message' => 'The payment status could not be found.']], Response::HTTP_NOT_FOUND);
-        }
-        $response = $responses->success(['orderNumber' => $payment->getOrder()->getOrderNumber(), 'orderStatus' => $payment->getOrder()->getStatus(), 'paymentStatus' => $payment->getStatus()]);
+
+        return $payment instanceof Payment && $payment->getOrder() instanceof CustomerOrder && $payment->getOrder()->getId() === $orderId
+            && is_string($token) && hash_equals($expected, $token) ? $payment : null;
+    }
+
+    private function paymentNotFound(ApiResponseFactory $responses): JsonResponse
+    {
+        return $responses->failure([['status' => '404', 'code' => 'payment_status_not_found', 'message' => 'The payment status could not be found.']], Response::HTTP_NOT_FOUND);
+    }
+
+    private function paymentState(Payment $payment, ApiResponseFactory $responses): JsonResponse
+    {
+        $response = $responses->success(['orderNumber' => $payment->getOrder()->getOrderNumber(), 'orderStatus' => $payment->getOrder()->getStatus(), 'paymentStatus' => $payment->getStatus(), 'failureCode' => $payment->getFailureCode(), 'channel' => $payment->getChannel(), 'redirectUrl' => $payment->getStatus() === 'pending' ? $payment->getRedirectUrl() : null]);
         $response->headers->set('Cache-Control', 'private, no-store');
         return $response;
     }

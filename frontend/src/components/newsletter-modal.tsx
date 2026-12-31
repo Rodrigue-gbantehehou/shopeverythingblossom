@@ -41,7 +41,7 @@ export function NewsletterModal({ locale }: { locale: Locale }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (pathname.includes("/admin/") || pathname.endsWith("/admin") || ["/account/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/newsletter/unsubscribe"].some((route) => pathname.endsWith(route))) return;
+    if (pathname.includes("/admin/") || pathname.endsWith("/admin") || ["/checkout", "/account/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/newsletter/unsubscribe"].some((route) => pathname.endsWith(route))) return;
     if (dismissed || !newsletterPopupAllowed()) return;
     // Never stack the offer on top of the cookie banner: wait for the visitor's cookie choice first.
     let timeoutId: number | undefined;

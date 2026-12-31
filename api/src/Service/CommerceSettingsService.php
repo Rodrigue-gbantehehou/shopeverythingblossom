@@ -26,7 +26,33 @@ final class CommerceSettingsService
         private readonly string $kkiapayWebhookSecret,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(bool:KKIAPAY_SANDBOX)%')]
         private readonly bool $kkiapaySandbox,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:FEEXPAY_ENV)%')]
+        private readonly string $feexPayEnvironment,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:FEEXPAY_API_KEY)%')]
+        private readonly string $feexPayApiKey,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:FEEXPAY_SHOP_ID)%')]
+        private readonly string $feexPayShopId,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:FEEXPAY_WEBHOOK_SECRET)%')]
+        private readonly string $feexPayWebhookSecret,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(bool:FEEXPAY_CARD_ENABLED)%')]
+        private readonly bool $feexPayCardEnabled,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:CHECKOUT_PAYMENT_PROVIDERS)%')]
+        private readonly string $checkoutProviders,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%kernel.environment%')]
+        private readonly string $kernelEnvironment,
     ) {
+    }
+
+    /** Providers accepted for new orders. The others keep their webhooks and history but cannot take a payment. */
+    public function isOfferedAtCheckout(string $provider): bool
+    {
+        return in_array($provider, array_map('trim', explode(',', $this->checkoutProviders)), true);
+    }
+
+    /** Cards need an approved "Cards KYB" file at FeexPay, hence the separate switch. @return list<string> */
+    public function feexPayChannels(): array
+    {
+        return $this->feexPayCardEnabled ? \App\Payment\FeexPayProviderDefinition::CHANNELS : \App\Payment\FeexPayProviderDefinition::NETWORKS;
     }
 
     /** @return array<string, mixed> */
@@ -39,7 +65,8 @@ final class CommerceSettingsService
             $entry = is_array($stored['providers'][$provider] ?? null) ? $stored['providers'][$provider] : [];
             $fields = is_array($entry['fields'] ?? null) ? $entry['fields'] : [];
             $encrypted = is_array($credentials[$provider] ?? null) ? $credentials[$provider] : [];
-            $environmentConfigured = $provider === 'kkiapay'
+            $environmentConfigured = $provider === 'feexpay' ? $this->feexPayMode() !== null && $this->feexPayApiKey !== '' && $this->feexPayShopId !== '' && $this->feexPayWebhookSecret !== ''
+                : $provider === 'kkiapay'
                 && $this->kkiapayPublicKey !== ''
                 && $this->kkiapayPrivateKey !== ''
                 && $this->kkiapaySecretKey !== ''
@@ -47,13 +74,17 @@ final class CommerceSettingsService
             // Supplying the complete server-side credential set is an explicit opt-in to this provider.
             // Environment credentials opt in only when no explicit admin preference exists.
             // An owner who disables a provider in the admin must not have it silently re-enabled.
-            $providerSettings = ['enabled' => array_key_exists('enabled', $entry) ? (bool) $entry['enabled'] : $environmentConfigured];
+            $providerSettings = ['enabled' => array_key_exists('enabled', $entry) ? (bool) $entry['enabled'] : $environmentConfigured, 'offeredAtCheckout' => $this->isOfferedAtCheckout($provider)];
             foreach ($this->providers->get($provider)?->configurationFields() ?? [] as $field) {
                 if ($field['secret']) {
                     $configuredKey = $field['configuredKey'] ?? ($field['key'] . 'Configured');
                     $providerSettings[$configuredKey] = $this->environmentCredential($provider, $field['key']) !== '' || ($this->canDecrypt() && isset($encrypted[$field['key']]));
                 } else {
                     $default = $provider === 'kkiapay' ? match ($field['key']) { 'publicKey' => $this->kkiapayPublicKey, 'sandbox' => $this->kkiapaySandbox, default => null } : null;
+                    if ($provider === 'feexpay' && $this->environmentCredential($provider, $field['key']) !== '') {
+                        $providerSettings[$field['key']] = $this->environmentCredential($provider, $field['key']);
+                        continue;
+                    }
                     $providerSettings[$field['key']] = $fields[$field['key']] ?? ($default ?? ($field['default'] ?? ($field['type'] === 'checkbox' ? false : '')));
                 }
             }
@@ -187,16 +218,18 @@ final class CommerceSettingsService
         $settings = $this->adminSettings();
         $options = [];
         foreach (array_keys($this->providers->all()) as $provider) {
+            if (!$this->isOfferedAtCheckout($provider)) continue;
             $entry = $settings['providers'][$provider];
             $adapter = $this->providers->gateway($provider);
             $credentials = $this->credentialsForProvider($provider);
-            $requiredConfigured = $adapter !== null && array_filter($adapter->configurationFields(), static fn (array $field): bool => $field['required'] && !isset($credentials[$field['key']])) === [];
+            $requiredConfigured = $adapter !== null && array_filter($adapter->configurationFields(), static fn (array $field): bool => $field['required'] && ($credentials[$field['key']] ?? '') === '') === [];
             if ($adapter !== null && $requiredConfigured && $adapter->supportsVerifiedCheckout() && $entry['enabled']) {
                 $options[] = [
                     'code' => $provider,
                     'publicKey' => $credentials['publicKey'] ?? '',
                     'sandbox' => ($credentials['sandbox'] ?? '0') === '1',
                     'currencies' => $adapter->supportedCurrencies(),
+                    'channels' => $provider === 'feexpay' ? $this->feexPayChannels() : [],
                 ];
             }
         }
@@ -210,7 +243,7 @@ final class CommerceSettingsService
     public function credentialsForProvider(string $provider): array
     {
         $adapter = $this->providers->get($provider);
-        if ($adapter === null) return [];
+        if ($adapter === null || ($provider === 'feexpay' && $this->feexPayMode() === null)) return [];
         $all = $this->read(self::CREDENTIALS_KEY);
         $stored = is_array($all[$provider] ?? null) ? $all[$provider] : [];
         $plain = [];
@@ -232,6 +265,11 @@ final class CommerceSettingsService
             elseif (!$field['secret'] && $provider === 'kkiapay' && $field['key'] === 'publicKey' && $this->kkiapayPublicKey !== '') $plain[$field['key']] = $this->kkiapayPublicKey;
             elseif (!$field['secret'] && $provider === 'kkiapay' && $field['key'] === 'sandbox') $plain[$field['key']] = $this->kkiapaySandbox ? '1' : '0';
         }
+        if ($provider === 'feexpay') {
+            // Test keys start with test_key_. A mismatch would send a real key to the sandbox, or the reverse.
+            if (isset($plain['apiKey']) && str_starts_with($plain['apiKey'], 'test_key_') !== ($this->feexPayMode() === 'sandbox')) return [];
+            $plain['sandbox'] = $this->feexPayMode() === 'sandbox' ? '1' : '0';
+        }
         return $plain;
     }
 
@@ -243,7 +281,7 @@ final class CommerceSettingsService
         if ($settings['checkoutEnabled'] !== true) $blockers[] = 'checkout_disabled_by_owner';
         $options = $this->publicPaymentOptions();
         if ($options === []) {
-            $enabledProviders = array_filter($settings['providers'], static fn (array $provider): bool => ($provider['enabled'] ?? false) === true);
+            $enabledProviders = array_filter($settings['providers'], static fn (array $provider): bool => ($provider['enabled'] ?? false) === true && $provider['offeredAtCheckout']);
             $missingWebhookSecret = false;
             foreach ($enabledProviders as $providerCode => $_providerSettings) {
                 $gateway = $this->providers->gateway((string) $providerCode);
@@ -271,7 +309,7 @@ final class CommerceSettingsService
             'available' => $configurationBlockers === [],
             // Delivery is arranged with the customer after the order; legacy rates are never offered or charged at checkout.
             'shipping' => ['methods' => []],
-            'paymentMethods' => array_map(static fn (array $item): array => ['code' => $item['code'], 'publicKey' => $item['publicKey'], 'sandbox' => $item['sandbox'], 'currencies' => $item['currencies']], $options),
+            'paymentMethods' => array_map(static fn (array $item): array => ['code' => $item['code'], 'publicKey' => $item['publicKey'], 'sandbox' => $item['sandbox'], 'currencies' => $item['currencies'], 'channels' => $item['channels']], $options),
             'policies' => $settings['policies'],
             'blockers' => $configurationBlockers,
         ];
@@ -325,8 +363,29 @@ final class CommerceSettingsService
         return is_string($key) && strlen($key) === 32 && function_exists('openssl_encrypt');
     }
 
+    /**
+     * Sandbox is refused in production: its test numbers would mark orders as paid without any money.
+     * @return 'sandbox'|'live'|null
+     */
+    private function feexPayMode(): ?string
+    {
+        return match ($this->feexPayEnvironment) {
+            'live' => 'live',
+            'sandbox' => $this->kernelEnvironment === 'prod' ? null : 'sandbox',
+            default => null,
+        };
+    }
+
     private function environmentCredential(string $provider, string $field): string
     {
+        if ($provider === 'feexpay') {
+            return match ($field) {
+                'apiKey' => $this->feexPayApiKey,
+                'shopId' => $this->feexPayShopId,
+                'webhookSecret' => $this->feexPayWebhookSecret,
+                default => '',
+            };
+        }
         if ($provider !== 'kkiapay') return '';
         return match ($field) {
             'publicKey' => $this->kkiapayPublicKey,

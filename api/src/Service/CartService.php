@@ -16,10 +16,12 @@ use App\Repository\ShoppingCartRepository;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\Request;
 
 final class CartService
 {
     public function __construct(
+        private readonly PaymentReservationService $reservations,
         private readonly EntityManagerInterface $entityManager,
         private readonly ShoppingCartRepository $carts,
         private readonly CartItemRepository $cartItems,
@@ -62,6 +64,33 @@ final class CartService
         $this->entityManager->persist($cart);
         $this->entityManager->flush();
         return ['cart' => $cart, 'cookieToken' => $token, 'clearGuestCookie' => false];
+    }
+
+    /**
+     * A browser can send several cart_token cookies (an old one with another path or domain, or one set by
+     * another site on localhost). PHP keeps only the first, which may be unknown here and would hide the
+     * current cart on every request. Only a token that already belongs to an active cart is preferred.
+     */
+    public function guestTokenFrom(Request $request): ?string
+    {
+        $first = $request->cookies->get('cart_token');
+        $first = is_string($first) && $first !== '' ? $first : null;
+        $tokens = [];
+        foreach (explode(';', (string) $request->headers->get('cookie')) as $pair) {
+            [$name, $value] = array_pad(explode('=', trim($pair), 2), 2, '');
+            if ($name === 'cart_token' && $value !== '') $tokens[] = urldecode($value);
+        }
+        $tokens = array_slice(array_values(array_unique($tokens)), 0, 5);
+        if (count($tokens) < 2) return $first;
+        $now = new \DateTimeImmutable();
+        $best = null;
+        $bestCart = null;
+        foreach ($tokens as $token) {
+            $cart = $this->carts->findByGuestTokenHash(hash('sha256', $token));
+            if ($cart === null || $cart->getExpiresAt() <= $now) continue;
+            if ($bestCart === null || $cart->getUpdatedAt() > $bestCart->getUpdatedAt()) [$best, $bestCart] = [$token, $cart];
+        }
+        return $best ?? $first;
     }
 
     public function findCurrent(?User $user, ?string $guestToken): ?ShoppingCart
@@ -142,10 +171,12 @@ final class CartService
         $imagesByProduct = []; $imageIds = [];
         foreach ($this->productImages->findForProducts($products) as $image) { $pid = (string) $image->getProduct()->getId(); $imagesByProduct[$pid][] = $image; $imageIds[] = (string) $image->getId(); }
         $imageTranslations = $this->productImageTranslations->findForImages($imageIds, [$locale, 'en']);
+        // After a cancelled request, the stock is still held for this same customer.
+        $held = $this->reservations->heldByAbandonedAttempt($cart);
         $subtotal = 0; $eligibleSubtotal = 0; $promoSavings = 0; $items = [];
         foreach ($rows as $item) {
             $product = $item->getProduct(); $pid = $product->getId(); $regular = $product->getPriceMinor(); $effective = $product->getPromotionPriceMinor() ?? $regular;
-            $availableQty = $product->getStockQuantity(); $available = $product->isActive() && $effective !== null && $availableQty >= $item->getQuantity();
+            $availableQty = $product->getStockQuantity() + ($held[$pid] ?? 0); $available = $product->isActive() && $effective !== null && $availableQty >= $item->getQuantity();
             $regularAmount = $regular ?? 0; $effectiveAmount = $effective ?? 0; $line = $effectiveAmount * $item->getQuantity();
             $subtotal += $regularAmount * $item->getQuantity(); if ($product->getPromotionPriceMinor() === null) $eligibleSubtotal += $line; else $promoSavings += max(0, $regularAmount - $effectiveAmount) * $item->getQuantity();
             $translation = $translations[$pid.':'.$locale] ?? $translations[$pid.':en'] ?? null;

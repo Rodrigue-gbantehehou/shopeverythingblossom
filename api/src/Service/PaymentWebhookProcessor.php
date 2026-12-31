@@ -86,13 +86,22 @@ final class PaymentWebhookProcessor
             }
 
             if ($notification->status === 'succeeded') {
-                $payment->setStatus('paid');
-                $orderStatus = in_array($previousStatus, ['expired', 'failed'], true) ? 'paid_stock_review' : 'processing';
-                if ($orderStatus === 'paid_stock_review') $this->reservations->settleAfterExpiry($order);
-                else $this->reservations->settle($order);
-                $order->setStatus($orderStatus)->addStatusHistory(new OrderStatusHistory($orderStatus, 'Payment verified by provider webhook.'));
+                $payment->setStatus('paid')->setFailureCode(null);
+                $late = in_array($previousStatus, ['expired', 'failed'], true);
+                $otherOrder = $this->orderAlreadyPaidForTheSameCart($payment, $late);
+                if ($otherOrder !== null) {
+                    $orderStatus = 'paid_refund_due';
+                    $note = sprintf('Second payment received for the same cart, already paid with order %s. Refund this one, do not ship it.', $otherOrder);
+                    $this->reservations->settleDuplicate($order);
+                } else {
+                    $orderStatus = $late ? 'paid_stock_review' : 'processing';
+                    $note = 'Payment verified by provider webhook.';
+                    if ($late) $this->reservations->settleAfterExpiry($order, $payment->getCheckoutCartId());
+                    else $this->reservations->settle($order);
+                }
+                $order->setStatus($orderStatus)->addStatusHistory(new OrderStatusHistory($orderStatus, $note));
             } elseif ($notification->status === 'failed' && $previousStatus === 'pending') {
-                $payment->setStatus('failed');
+                $payment->setStatus('failed')->setFailureCode($notification->failureCode);
                 $order->setStatus('payment_failed')->addStatusHistory(new OrderStatusHistory('payment_failed', 'Payment attempt failed.'));
                 $this->reservations->release($order);
             }
@@ -110,5 +119,28 @@ final class PaymentWebhookProcessor
             if ($connection->isTransactionActive()) $connection->rollBack();
             throw $exception;
         }
+    }
+
+    /**
+     * Two attempts of one cart can both be paid when the customer retried before the first had a final status.
+     * A later, separate purchase with the same cart is not a duplicate: the attempts must have overlapped.
+     */
+    private function orderAlreadyPaidForTheSameCart(Payment $payment, bool $late): ?string
+    {
+        if ($payment->getCheckoutCartId() === null) return null;
+        $connection = $this->entityManager->getConnection();
+        // Serializes two confirmations of the same cart; the locking read below then sees the first one.
+        $connection->executeQuery('SELECT id FROM shopping_cart WHERE id = ? FOR UPDATE', [$payment->getCheckoutCartId()]);
+        $createdAt = $payment->getCreatedAt()->format('Y-m-d H:i:s');
+        $number = $connection->fetchOne(
+            'SELECT o.order_number FROM payment p JOIN customer_order o ON o.id = p.order_id'
+            .' WHERE p.checkout_cart_id = ? AND p.id <> ? AND p.status = ? AND o.status <> ?'
+            .' AND ((? = 1 AND p.created_at >= ?) OR (p.created_at <= ? AND EXISTS ('
+            .'SELECT 1 FROM order_status_history h WHERE h.order_id = o.id AND h.status = ? AND h.created_at >= ?)))'
+            .' LIMIT 1 FOR SHARE',
+            [$payment->getCheckoutCartId(), $payment->getId(), 'paid', 'paid_refund_due', $late ? 1 : 0, $createdAt, $createdAt, 'paid_stock_review', $createdAt],
+        );
+
+        return $number === false ? null : (string) $number;
     }
 }

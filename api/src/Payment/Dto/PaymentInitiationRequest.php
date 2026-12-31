@@ -12,6 +12,12 @@ final readonly class PaymentInitiationRequest
         public string $customerEmail,
         public string $returnUrl,
         public string $idempotencyKey,
+        public ?string $payerPhone = null,
+        public ?string $channel = null,
+        public ?string $payerName = null,
+        public ?string $city = null,
+        public ?string $postalCode = null,
+        public ?string $countryCode = null,
     ) {
     }
 }

@@ -18,6 +18,7 @@ use App\Payment\Dto\PaymentInitiationRequest;
 use App\Payment\PaymentGatewayInterface;
 use App\Payment\PaymentProviderRegistry;
 use App\Payment\FedaPayProviderDefinition;
+use App\Payment\FeexPayProviderDefinition;
 use App\Repository\AddressRepository;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -31,6 +32,7 @@ final class PaymentOrderService
         private readonly PaymentProviderRegistry $providers,
         private readonly AddressRepository $addresses,
         private readonly PaymentReservationService $reservations,
+        private readonly FeexPayPaymentService $feexPay,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(APP_FRONTEND_URL)%')]
         private readonly string $frontendUrl,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(APP_SECRET)%')]
@@ -46,9 +48,15 @@ final class PaymentOrderService
         string $locale,
         string $idempotencyKey,
     ): array {
+        if ($input->provider === FeexPayProviderDefinition::CODE) {
+            $latePayment = $this->feexPay->hasLatePayment($cart->getId());
+            // Reading the attempts resets the entity manager.
+            if ($user !== null) $user = $this->entityManager->find(User::class, $user->getId());
+            if ($latePayment) throw new PaymentCheckoutException('previous_payment_confirmed', 'The previous payment of this cart was confirmed.', 409);
+        }
         $this->reservations->expireDue();
 
-        return $this->entityManager->wrapInTransaction(function (EntityManagerInterface $entityManager) use ($cart, $input, $user, $locale, $idempotencyKey): array {
+        $result = $this->entityManager->wrapInTransaction(function (EntityManagerInterface $entityManager) use ($cart, $input, $user, $locale, $idempotencyKey): array {
             $lockedCart = $entityManager->find(ShoppingCart::class, $cart->getId(), LockMode::PESSIMISTIC_WRITE);
             if (!$lockedCart instanceof ShoppingCart || $lockedCart->getExpiresAt() <= new \DateTimeImmutable()) {
                 throw new PaymentCheckoutException('cart_not_found', 'The cart has expired or is unavailable.', 404);
@@ -66,7 +74,12 @@ final class PaymentOrderService
                 return $this->widgetPayload($existing, $input->provider);
             }
 
-            if ($lockedCart->getActiveCheckoutOrderId() !== null) {
+            if (!$this->commerce->isOfferedAtCheckout($input->provider)) {
+                throw new PaymentCheckoutException('payment_provider_unavailable', 'This payment provider is not offered at checkout.', 409);
+            }
+
+            $activeOrderId = $lockedCart->getActiveCheckoutOrderId();
+            if ($activeOrderId !== null && !$this->reservations->replaceAbandoned($activeOrderId)) {
                 throw new PaymentCheckoutException('checkout_payment_pending', 'A payment is already pending for this cart.', 409);
             }
 
@@ -90,6 +103,23 @@ final class PaymentOrderService
                 throw new PaymentCheckoutException('checkout_email_invalid', 'Enter a valid email address.', 422);
             }
             $address = $this->resolveAddress($input, $user);
+            $isFeexPay = $input->provider === FeexPayProviderDefinition::CODE;
+            $channel = $isFeexPay ? $input->feexPay?->channel : null;
+            if ($isFeexPay && !in_array($channel, $this->commerce->feexPayChannels(), true)) {
+                throw new PaymentCheckoutException('payment_method_unavailable', 'This payment method is not available.', 409);
+            }
+            $isCard = $channel === FeexPayProviderDefinition::CARD;
+            $payerPhone = match (true) {
+                $isCard => FeexPayProviderDefinition::normalizeCardPhone($address['phone']),
+                $isFeexPay => FeexPayProviderDefinition::normalizePhone((string) $input->feexPay?->phone),
+                default => null,
+            };
+            if ($isCard && $payerPhone === null) {
+                throw new PaymentCheckoutException('card_phone_invalid', 'Enter the contact phone with its country code, for example +229.', 422);
+            }
+            if ($isFeexPay && $payerPhone === null) {
+                throw new PaymentCheckoutException('mobile_money_phone_invalid', 'Enter a 10-digit Benin mobile money number starting with 01.', 422);
+            }
 
             $productsById = [];
             foreach ($items as $cartItem) {
@@ -151,6 +181,9 @@ final class PaymentOrderService
             $shippingMinor = 0;
             $total = $cartTotal;
             if ($total < 1) throw new PaymentCheckoutException('payment_amount_invalid', 'The payment total must be positive.', 409);
+            if ($isFeexPay && ($total < FeexPayProviderDefinition::MIN_AMOUNT || $total > FeexPayProviderDefinition::MAX_AMOUNT)) {
+                throw new PaymentCheckoutException('payment_amount_out_of_range', 'Online payments must be between 100 and 2,000,000 XOF.', 409);
+            }
 
             $orderNumber = 'EB-'.(new \DateTimeImmutable())->format('ymd').'-'.strtoupper(bin2hex(random_bytes(4)));
             $order = new CustomerOrder($orderNumber, $email, $currency, $regularSubtotal, $total, $user, $locale);
@@ -163,7 +196,9 @@ final class PaymentOrderService
             $order->addAddress(new OrderAddress('shipping', $address['recipientName'], $address['phone'], $address['countryCode'], $address['city'], $address['addressLine1'], $address['region'], $address['addressLine2'], $address['postalCode']));
 
             $payment = new Payment($order, $input->provider, $total, $currency);
-            $payment->setIdempotencyKey($idempotencyKey)->setExpiresAt(new \DateTimeImmutable('+30 minutes'));
+            $payment->setIdempotencyKey($idempotencyKey)->setExpiresAt(new \DateTimeImmutable($isFeexPay ? '+15 minutes' : '+30 minutes'));
+            if ($isFeexPay) $payment->setPayer((string) $payerPhone, (string) $channel);
+            $payment->setCheckoutCartId($lockedCart->getId());
             $lockedCart->setActiveCheckoutOrderId($order->getId());
             $entityManager->persist($order);
             $entityManager->persist($payment);
@@ -171,6 +206,19 @@ final class PaymentOrderService
 
             return $this->widgetPayload($payment, $input->provider);
         });
+
+        if ($input->provider === FeexPayProviderDefinition::CODE) {
+            // Called after the commit on purpose: the order must exist before the customer can be charged.
+            $payment = $this->feexPay->refresh($result['paymentId']);
+            $result['paymentStatus'] = $payment?->getStatus() ?? 'pending';
+            $result['expiresAt'] = $payment?->getExpiresAt()?->format(DATE_ATOM);
+            if ($payment?->getStatus() === 'pending' && $payment->getRedirectUrl() !== null) {
+                $result['mode'] = 'redirect';
+                $result['redirectUrl'] = $payment->getRedirectUrl();
+            }
+        }
+
+        return $result;
     }
 
     /** @return array<string, mixed> */
@@ -182,6 +230,19 @@ final class PaymentOrderService
         $order = $payment->getOrder();
         $callback = rtrim($this->frontendUrl, '/').'/'.($order->getLocale()).'/checkout?payment=verification_pending&orderId='.rawurlencode($order->getId()).'&paymentId='.rawurlencode($payment->getId());
         $statusToken = rtrim(strtr(base64_encode(hash_hmac('sha256', $order->getId().':'.$payment->getId(), $this->statusTokenSecret, true)), '+/', '-_'), '=');
+        if ($provider === FeexPayProviderDefinition::CODE) {
+            return [
+                'orderId' => $order->getId(),
+                'orderNumber' => $order->getOrderNumber(),
+                'paymentId' => $payment->getId(),
+                'statusToken' => $statusToken,
+                'provider' => $provider,
+                'mode' => 'mobile_money',
+                'redirectUrl' => null,
+                'clientPayload' => [],
+                'expiresAt' => $payment->getExpiresAt()?->format(DATE_ATOM),
+            ];
+        }
         $credentials = $this->commerce->credentialsForProvider($provider);
         $result = $provider === 'fedapay' && $gateway instanceof FedaPayProviderDefinition && $payment->getProviderReference() !== null
             ? $gateway->resume($payment->getProviderReference(), $credentials)

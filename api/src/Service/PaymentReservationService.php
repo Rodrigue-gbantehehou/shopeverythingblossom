@@ -11,6 +11,8 @@ use Doctrine\ORM\EntityManagerInterface;
 
 final class PaymentReservationService
 {
+    public const ABANDONED = 'abandoned';
+
     public function __construct(private readonly EntityManagerInterface $entityManager) {}
 
     /** Restores quantities held by an unpaid attempt exactly once. */
@@ -35,10 +37,75 @@ final class PaymentReservationService
     }
 
     /** A late success is recorded after expiry; released stock is not deducted again. */
-    public function settleAfterExpiry(CustomerOrder $order): void
+    public function settleAfterExpiry(CustomerOrder $order, ?string $cartId = null): void
     {
         foreach ($order->getItems() as $item) $item->setReservedQuantity(0);
         $this->closeCart($order, true);
+
+        // The cart was reopened for a retry. If it still holds what was just paid, empty it so it is not paid again.
+        $cart = $cartId === null ? null : $this->entityManager->find(ShoppingCart::class, $cartId);
+        if (!$cart instanceof ShoppingCart || $cart->getActiveCheckoutOrderId() !== null) return;
+        $paid = $current = [];
+        foreach ($order->getItems() as $item) $paid[(string) $item->getProductId()] = $item->getQuantity();
+        foreach ($cart->getItems() as $item) $current[$item->getProduct()->getId()] = $item->getQuantity();
+        ksort($paid);
+        ksort($current);
+        if ($paid === $current) $cart->clearItems();
+    }
+
+    /** This cart was already paid through another attempt: give the stock back and leave nothing to pay. */
+    public function settleDuplicate(CustomerOrder $order): void
+    {
+        $cart = $this->entityManager->getRepository(ShoppingCart::class)->findOneBy(['activeCheckoutOrderId' => $order->getId()]);
+        $this->release($order);
+        if ($cart instanceof ShoppingCart) $cart->clearItems();
+    }
+
+    /**
+     * The customer says that the request was cancelled. This is only a declaration: the order stays pending and keeps
+     * its stock until the provider answers, the attempt expires, or a new attempt takes its place.
+     */
+    public function markAbandoned(Payment $payment): bool
+    {
+        return $this->entityManager->wrapInTransaction(function (EntityManagerInterface $em) use ($payment): bool {
+            $locked = $em->find(Payment::class, $payment->getId(), LockMode::PESSIMISTIC_WRITE);
+            if (!$locked instanceof Payment || $locked->getStatus() !== 'pending') return false;
+            if ($locked->getFailureCode() === self::ABANDONED) return true;
+            $locked->setFailureCode(self::ABANDONED);
+            $locked->getOrder()->addStatusHistory(new \App\Entity\OrderStatusHistory('pending', 'The customer reported a cancelled request. Waiting for the provider.'));
+            $em->flush();
+            return true;
+        });
+    }
+
+    /** Hands the stock of an abandoned attempt over to a new one. Must run in the transaction that creates the new attempt. */
+    public function replaceAbandoned(string $orderId): bool
+    {
+        $em = $this->entityManager;
+        $em->getConnection()->executeQuery('SELECT id FROM customer_order WHERE id = ? FOR UPDATE', [$orderId]);
+        $payment = $this->abandonedPayment($orderId);
+        if ($payment === null) return false;
+        $em->refresh($payment, LockMode::PESSIMISTIC_WRITE);
+        if ($payment->getStatus() !== 'pending' || $payment->getFailureCode() !== self::ABANDONED) return false;
+        $payment->setStatus('expired');
+        $payment->getOrder()->setStatus('payment_expired')->addStatusHistory(new \App\Entity\OrderStatusHistory('payment_expired', 'Replaced by a new attempt after the customer reported a cancelled request.'));
+        $this->release($payment->getOrder());
+        $em->flush();
+        return true;
+    }
+
+    /** @return array<string, int> quantities by product that an abandoned attempt still holds for this cart */
+    public function heldByAbandonedAttempt(ShoppingCart $cart): array
+    {
+        $payment = $cart->getActiveCheckoutOrderId() === null ? null : $this->abandonedPayment($cart->getActiveCheckoutOrderId());
+        $held = [];
+        foreach ($payment?->getOrder()->getItems() ?? [] as $item) $held[(string) $item->getProductId()] = $item->getReservedQuantity();
+        return $held;
+    }
+
+    private function abandonedPayment(string $orderId): ?Payment
+    {
+        return $this->entityManager->getRepository(Payment::class)->findOneBy(['order' => $orderId, 'status' => 'pending', 'failureCode' => self::ABANDONED]);
     }
 
     public function expire(Payment $payment): bool
@@ -48,6 +115,20 @@ final class PaymentReservationService
             if (!$locked instanceof Payment || $locked->getStatus() !== 'pending' || $locked->getExpiresAt() === null || $locked->getExpiresAt() > new \DateTimeImmutable()) return false;
             $locked->setStatus('expired');
             $locked->getOrder()->setStatus('payment_expired')->addStatusHistory(new \App\Entity\OrderStatusHistory('payment_expired', 'Payment attempt expired.'));
+            $this->release($locked->getOrder());
+            $em->flush();
+            return true;
+        });
+    }
+
+    /** Closes an attempt that the provider never accepted, so the customer can retry at once. */
+    public function failUnsent(Payment $payment, string $failureCode): bool
+    {
+        return $this->entityManager->wrapInTransaction(function (EntityManagerInterface $em) use ($payment, $failureCode): bool {
+            $locked = $em->find(Payment::class, $payment->getId(), LockMode::PESSIMISTIC_WRITE);
+            if (!$locked instanceof Payment || $locked->getStatus() !== 'pending' || $locked->getProviderReference() !== null) return false;
+            $locked->setStatus('failed')->setFailureCode($failureCode);
+            $locked->getOrder()->setStatus('payment_failed')->addStatusHistory(new \App\Entity\OrderStatusHistory('payment_failed', 'Payment request was not accepted by the provider.'));
             $this->release($locked->getOrder());
             $em->flush();
             return true;

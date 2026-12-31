@@ -4,6 +4,7 @@ namespace App\Controller\Api;
 
 use App\Entity\CustomerOrder;
 use App\Entity\OrderItem;
+use App\Entity\Payment;
 use App\Service\ApiResponseFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Attributes as OA;
@@ -29,12 +30,12 @@ final class AdminOrderController
 
     #[Route('/{id}', name: 'show', requirements: ['id' => '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'], methods: ['GET'])]
     #[IsGranted('permission.orders.read', statusCode: Response::HTTP_FORBIDDEN)]
-    #[OA\Get(path: '/api/v1/admin/orders/{id}', operationId: 'getAdminOrder', summary: 'Get an order and its line item snapshots', tags: ['Administration'], security: [['Bearer' => []]], parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid'))], responses: [new OA\Response(response: 200, description: 'Order snapshot'), new OA\Response(response: 404, description: 'Order not found')])]
+    #[OA\Get(path: '/api/v1/admin/orders/{id}', operationId: 'getAdminOrder', summary: 'Get an order with its items, delivery address, payment attempts and history', tags: ['Administration'], security: [['Bearer' => []]], parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid'))], responses: [new OA\Response(response: 200, description: 'Order snapshot'), new OA\Response(response: 404, description: 'Order not found')])]
     public function show(string $id, EntityManagerInterface $em, ApiResponseFactory $responses): JsonResponse
     {
         $order=$em->find(CustomerOrder::class,strtolower($id));
         if(!$order)return $this->private($responses->failure([['status'=>'404','code'=>'not_found','message'=>'Order not found.']],404));
-        return $this->private($responses->success($this->data($order,true)));
+        return $this->private($responses->success($this->data($order,true)+['payments'=>$this->payments($order,$em)]));
     }
 
     /** @return array<string,mixed> */
@@ -49,6 +50,12 @@ final class AdminOrderController
             $result['statusHistory']=array_map(static fn($entry)=>['status'=>$entry->getStatus(),'note'=>$entry->getNote(),'createdAt'=>$entry->getCreatedAt()->format(DATE_ATOM)],$order->getStatusHistory()->toArray());
         }
         return $result;
+    }
+
+    /** Payment attempts, oldest first. Payer phone, keys and raw provider data are left out. @return list<array<string,mixed>> */
+    private function payments(CustomerOrder $order,EntityManagerInterface $em): array
+    {
+        return array_map(static fn(Payment $p)=>['id'=>$p->getId(),'provider'=>$p->getProvider(),'channel'=>$p->getChannel(),'reference'=>$p->getProviderReference(),'status'=>$p->getStatus(),'amountMinor'=>$p->getAmountMinor(),'currency'=>$p->getCurrency(),'createdAt'=>$p->getCreatedAt()->format(DATE_ATOM)],$em->getRepository(Payment::class)->findBy(['order'=>$order],['createdAt'=>'ASC']));
     }
 
     private function private(JsonResponse $response): JsonResponse { $response->headers->set('Cache-Control','private, no-store');return $response; }

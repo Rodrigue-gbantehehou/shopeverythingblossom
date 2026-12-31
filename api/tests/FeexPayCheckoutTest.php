@@ -2,6 +2,7 @@
 
 namespace App\Tests;
 
+use App\Controller\Api\AdminOrderController;
 use App\Entity\CartItem;
 use App\Entity\CustomerOrder;
 use App\Entity\Payment;
@@ -10,6 +11,7 @@ use App\Entity\ProductTranslation;
 use App\Entity\ShoppingCart;
 use App\Entity\SiteSetting;
 use App\Payment\FeexPayProviderDefinition;
+use App\Service\ApiResponseFactory;
 use App\Service\CommerceSettingsService;
 use App\Service\FeexPayPaymentService;
 use App\Tests\Support\FakeFeexPay;
@@ -461,6 +463,24 @@ final class FeexPayCheckoutTest extends WebTestCase
         $intent = $this->pay('0197000005');
         $this->poll(['statusToken' => 'wrong'] + $intent);
         self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testAdminOrderDetailShowsPaymentsWithoutPrivatePaymentData(): void
+    {
+        $intent = $this->pay('0197000000');
+        $this->poll($intent);
+        $this->client->request('GET', '/api/v1/admin/orders/'.$intent['orderId']);
+        self::assertResponseStatusCodeSame(401);
+
+        $container = static::getContainer();
+        $body = (string) $container->get(AdminOrderController::class)->show($intent['orderId'], $this->em(), $container->get(ApiResponseFactory::class))->getContent();
+        $order = json_decode($body, true)['data'];
+        self::assertSame('processing', $order['status']);
+        self::assertCount(1, $order['payments']);
+        self::assertSame(['id', 'provider', 'channel', 'reference', 'status', 'amountMinor', 'currency', 'createdAt'], array_keys($order['payments'][0]));
+        self::assertSame(['feexpay', 'mtn', 'paid', 4000], [$order['payments'][0]['provider'], $order['payments'][0]['channel'], $order['payments'][0]['status'], $order['payments'][0]['amountMinor']]);
+        self::assertNotEmpty($order['payments'][0]['reference']);
+        self::assertStringNotContainsString('97000000', $body, 'The payer phone is not sent.');
     }
 
     public function testScheduledCheckRecoversAPaymentWithoutPageOrWebhook(): void

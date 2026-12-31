@@ -47,6 +47,8 @@ FeexPay est le seul prestataire proposé pour les nouvelles commandes (mobile mo
 
 Les réglages commerciaux sont masqués du menu d’administration ; un compte autorisé les ouvre à `/fr/admin?section=commerce`. Voir [`decisions/2026-12-31-masquage-reglages-commerciaux.md`](decisions/2026-12-31-masquage-reglages-commerciaux.md).
 
+Chaque commande a sa page « Voir » dans l’administration. Voir [`decisions/2026-12-31-page-detail-commande.md`](decisions/2026-12-31-page-detail-commande.md).
+
 Le propriétaire a étendu Sikaluxart comme référence visuelle à tout le frontend tout en maintenant la palette Blossom et les règles métier/API ; voir [`decisions/2026-12-02-design-sikaluxart-frontend.md`](decisions/2026-12-02-design-sikaluxart-frontend.md).
 
 La règle approuvée pour les cartes et panneaux à coins droits s'applique au site entier ; voir [`decisions/2026-12-02-cartes-a-coins-droits.md`](decisions/2026-12-02-cartes-a-coins-droits.md).

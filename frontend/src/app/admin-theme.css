@@ -160,3 +160,35 @@
 .admin-shell .adm-icon-grid input:focus-visible + svg { outline: 2px solid currentColor; outline-offset: 3px; }
 .admin-shell .adm-cat-thumb svg { width: 1.4rem; height: 1.4rem; color: #82032B; }
 .admin-shell .adm-cat-thumb { display: grid; place-items: center; }
+
+/* Read-only detail page (orders first, reusable for other records) */
+.admin-shell .admin-detail { display: grid; gap: 1rem; }
+.admin-shell .admin-detail .admin-form-return { margin: 0; }
+.admin-shell .admin-detail-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem 1.5rem; }
+.admin-shell .admin-detail-head h1 { margin: 0 0 .35rem; font-size: 1.5rem; font-weight: 700; overflow-wrap: anywhere; }
+.admin-shell .admin-detail-head p { margin: 0; color: var(--adm-muted); }
+.admin-shell .admin-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.admin-shell .admin-detail-amount { font-size: 1.5rem; font-weight: 700; white-space: nowrap; }
+.admin-shell .admin-detail-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 1rem; }
+.admin-shell .admin-detail-column { display: grid; min-width: 0; gap: 1rem; }
+.admin-shell .admin-detail .admin-card h3 { margin: 0 0 .75rem; font-size: 1rem; font-weight: 700; }
+.admin-shell .admin-detail .admin-card p { margin: 0 0 .5rem; font-size: .875rem; }
+.admin-shell .admin-detail dl { display: grid; grid-template-columns: minmax(6.5rem, auto) minmax(0, 1fr); gap: .5rem 1rem; margin: 0; font-size: .875rem; }
+.admin-shell .admin-detail dt { color: var(--adm-muted); font-weight: 400; }
+.admin-shell .admin-detail dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.admin-shell .admin-detail dd a { color: var(--adm-brand); }
+.admin-shell .admin-detail-lines { display: grid; margin: 0; padding: 0; list-style: none; }
+.admin-shell .admin-detail-lines li { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--adm-line); padding: .65rem 0; font-size: .875rem; }
+.admin-shell .admin-detail-lines li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.admin-shell .admin-detail-lines small { display: block; color: var(--adm-muted); font-size: .8rem; }
+.admin-shell .admin-detail-lines b { white-space: nowrap; }
+.admin-shell .admin-detail-totals { padding-top: .75rem; }
+.admin-shell .admin-detail-totals dd { text-align: right; }
+.admin-shell .admin-detail-totals :is(dt, dd).is-total { color: var(--adm-ink); font-weight: 700; }
+.admin-shell .admin-detail-attempt + .admin-detail-attempt { margin-top: .85rem; border-top: 1px solid var(--adm-line); padding-top: .85rem; }
+.admin-shell .admin-detail-history { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; font-size: .875rem; }
+.admin-shell .admin-detail-history li { border-left: 2px solid var(--adm-line); padding-left: .75rem; }
+.admin-shell .admin-detail-history li:last-child { border-left-color: var(--adm-brand); }
+.admin-shell .admin-detail-history time { display: block; color: var(--adm-muted); font-size: .8rem; }
+.admin-shell .admin-table a.admin-table-action { display: inline-block; text-decoration: none; }
+@media (max-width: 900px) { .admin-shell .admin-detail-grid { grid-template-columns: minmax(0, 1fr); } }

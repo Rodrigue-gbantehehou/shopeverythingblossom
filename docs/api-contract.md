@@ -93,7 +93,7 @@ Ce document décrit le contrat backend produit après la décision du 2026-12-14
 | `PUT` | `/api/v1/admin/product-images/{id}` | permission `catalog.manage` | Remplacer les métadonnées d'une image ; le chemin doit référencer un fichier `/media/` local existant |
 | `DELETE` | `/api/v1/admin/product-images/{id}` | permission `catalog.manage` | Retirer l'association image-produit sans supprimer le fichier média |
 | `GET` | `/api/v1/admin/orders` | permission `orders.read` | Lister les commandes avec pagination et montants, sans e-mail ni adresses |
-| `GET` | `/api/v1/admin/orders/{id}` | permission `orders.read` | Lire une commande et ses instantanés de lignes, sans adresses ni e-mail |
+| `GET` | `/api/v1/admin/orders/{id}` | permission `orders.read` | Lire une commande : articles, client et adresse de livraison, historique et tentatives de paiement (`payments` : prestataire, réseau, référence, statut, montant, date ; jamais le numéro du payeur ni les données brutes) |
 | `GET` | `/api/v1/admin/dashboard` | permission `dashboard.read` | Agrégats commandes par statut, ventes par devise historique, nombre de comptes, produits actifs et produits les plus vendus |
 | `GET` | `/api/v1/admin/newsletter/subscribers` | permission `newsletter.read` | Lister les inscriptions et leur consentement/désinscription sans exposer de jeton de désinscription |
 | `GET` | `/api/v1/admin/newsletter/campaigns?page=1&size=50` | permission `newsletter.read` | Lister les brouillons de campagnes localisés (anglais requis, français facultatif) |

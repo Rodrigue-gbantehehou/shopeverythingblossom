@@ -3,14 +3,13 @@
 namespace App\Service;
 
 use App\Entity\SiteSetting;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * F CFA to naira rate, read once a day from a public source by the scheduled task.
- * Without a recent rate, payments from Nigeria are neither shown nor accepted.
+ * F CFA to naira rate, read once a day from a public source when a customer opens the payment page, or by the scheduled task.
+ * Without a recent rate, no payment from Nigeria is accepted.
  */
 final readonly class NairaRateService
 {
@@ -20,6 +19,9 @@ final readonly class NairaRateService
     /** The source publishes a new rate every day, about twenty minutes later each time. */
     private const REFRESH_AFTER = '+24 hours 30 minutes';
     private const RETRY_AFTER = '+1 hour';
+    /** Sooner while Nigeria cannot be paid from. */
+    private const RETRY_WITHOUT_RATE = '+5 minutes';
+    private const LOCK = 'blossom.naira_rate';
     private const VALID_FOR = '+72 hours';
     private const MAX_CHANGE_PERCENT = 15;
 
@@ -38,12 +40,35 @@ final readonly class NairaRateService
     /** Reads the source when a new rate is due. A failed or refused answer keeps the last rate. */
     public function refreshIfDue(): bool
     {
+        if (!$this->isDue()) return false;
+        $connection = $this->entityManager->getConnection();
+        // One reading at a time. Another customer only waits when there is no usable rate at all.
+        $name = self::LOCK.'.'.substr(md5((string) $connection->getDatabase()), 0, 12);
+        if ((int) $connection->fetchOne('SELECT GET_LOCK(?, ?)', [$name, $this->current() === null ? 6 : 0]) !== 1) return false;
+        try {
+            $setting = $this->setting();
+            if ($setting !== null) $this->entityManager->refresh($setting);
+
+            return $this->isDue() && $this->refresh();
+        } finally {
+            $connection->fetchOne('SELECT RELEASE_LOCK(?)', [$name]);
+        }
+    }
+
+    private function isDue(): bool
+    {
+        $now = new \DateTimeImmutable();
+        $attemptedAt = $this->stored()['attemptedAt'] ?? null;
+        $last = $this->last();
+        if ($last !== null && $last['date']->modify(self::REFRESH_AFTER) > $now) return false;
+
+        return $attemptedAt === null || (new \DateTimeImmutable($attemptedAt))->modify($this->current() === null ? self::RETRY_WITHOUT_RATE : self::RETRY_AFTER) <= $now;
+    }
+
+    private function refresh(): bool
+    {
         $now = new \DateTimeImmutable();
         $stored = $this->stored();
-        $last = $this->last();
-        $attemptedAt = isset($stored['attemptedAt']) ? new \DateTimeImmutable($stored['attemptedAt']) : null;
-        if (($last !== null && $last['date']->modify(self::REFRESH_AFTER) > $now) || ($attemptedAt !== null && $attemptedAt->modify(self::RETRY_AFTER) > $now)) return false;
-
         $value = ['attemptedAt' => $now->format(DATE_ATOM)] + $stored;
         $new = null;
         try {
@@ -59,14 +84,9 @@ final readonly class NairaRateService
         }
         if ($new !== null) $value = ['rate' => $new['rate'], 'date' => $new['date']->format(DATE_ATOM)] + $value;
 
-        $setting = $this->entityManager->getRepository(SiteSetting::class)->findOneBy(['key' => self::KEY]);
+        $setting = $this->setting();
         $setting instanceof SiteSetting ? $setting->setValue($value) : $this->entityManager->persist(new SiteSetting(self::KEY, $value));
-        try {
-            $this->entityManager->flush();
-        } catch (UniqueConstraintViolationException) {
-            // Two scheduled runs overlapped on the very first reading: the other one has saved it.
-            return false;
-        }
+        $this->entityManager->flush();
 
         return $new !== null;
     }
@@ -86,7 +106,7 @@ final readonly class NairaRateService
     /** The request holds nothing about the shop or its customers. @return array{rate: int, date: \DateTimeImmutable} */
     private function read(\DateTimeImmutable $now): array
     {
-        $response = $this->httpClient->request('GET', self::SOURCE_URL, ['headers' => ['Accept' => 'application/json'], 'timeout' => 8, 'max_duration' => 10, 'max_redirects' => 0]);
+        $response = $this->httpClient->request('GET', self::SOURCE_URL, ['headers' => ['Accept' => 'application/json'], 'timeout' => 4, 'max_duration' => 5, 'max_redirects' => 0]);
         $body = json_decode($response->getContent(), true);
         $value = $body['rates'][self::CURRENCY] ?? null;
         $time = $body['time_last_update_unix'] ?? null;
@@ -110,8 +130,13 @@ final readonly class NairaRateService
     /** @return array<string, mixed> */
     private function stored(): array
     {
-        $value = $this->entityManager->getRepository(SiteSetting::class)->findOneBy(['key' => self::KEY])?->getValue();
+        $value = $this->setting()?->getValue();
 
         return is_array($value) ? $value : [];
+    }
+
+    private function setting(): ?SiteSetting
+    {
+        return $this->entityManager->getRepository(SiteSetting::class)->findOneBy(['key' => self::KEY]);
     }
 }

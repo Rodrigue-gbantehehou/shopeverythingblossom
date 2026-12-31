@@ -30,7 +30,8 @@ final class NigeriaCheckoutTest extends CheckoutTestCase
 
         foreach (['-71 hours' => true, '-73 hours' => false] as $age => $offered) {
             $this->rate(self::RATE, $age);
-            self::assertSame($offered, $this->payCountry('NG') !== null, $age);
+            $country = $this->payCountry('NG');
+            self::assertSame([!$offered, $offered ? self::NAIRA * 100 : null, $offered ? 2 : 0], [$country['unavailable'], $country['amountMinor'], count($country['networks'])], $age);
         }
         self::assertSame('payment_method_unavailable', $this->refused(null, 'bank_transfer_ng'));
         $this->client->request('GET', '/api/v1/checkout/nigeria-banks');
@@ -48,9 +49,36 @@ final class NigeriaCheckoutTest extends CheckoutTestCase
         self::assertTrue($this->rates()->refreshIfDue());
         self::assertSame(222_315, $this->rates()->current()['rate']);
         self::assertFalse($this->rates()->refreshIfDue());
-        self::assertCount(1, FakeFeexPay::$requests);
-        self::assertSame('GET', FakeFeexPay::$requests[0]['method']);
-        self::assertSame('', (string) FakeFeexPay::$requests[0]['body']['sent']);
+        self::assertSame([['method' => 'GET', 'sent' => '']], FakeFeexPay::$rateRequests);
+    }
+
+    public function testThePaymentPageReadsTheRateWithoutAnyScheduledTask(): void
+    {
+        $this->rate(null);
+        FakeFeexPay::$rate = 2.223145;
+        self::assertSame([false, self::NAIRA * 100], [$this->payCountry('NG')['unavailable'], $this->payCountry('NG')['amountMinor']]);
+        self::assertCount(1, FakeFeexPay::$rateRequests);
+        self::assertSame('pending', $this->pay(null, 'bank_transfer_ng')['paymentStatus']);
+
+        // A rate older than a day is replaced, and one that is still usable survives an outage.
+        $this->rate(200_000, '-25 hours');
+        self::assertSame('2223.15', $this->payCountry('NG')['rate']['ngnPerThousandXof']);
+        FakeFeexPay::$rate = null;
+        $this->rate(self::RATE, '-25 hours');
+        self::assertFalse($this->payCountry('NG')['unavailable']);
+    }
+
+    public function testAnUnreachableSourceIsAskedAgainAfterFiveMinutes(): void
+    {
+        $this->rate(null);
+        self::assertTrue($this->payCountry('NG')['unavailable']);
+        FakeFeexPay::$rate = 2.223145;
+        self::assertTrue($this->payCountry('NG')['unavailable']);
+        self::assertCount(1, FakeFeexPay::$rateRequests);
+        $em = $this->em();
+        $em->getRepository(SiteSetting::class)->findOneBy(['key' => 'payment.naira_rate'])->setValue(['attemptedAt' => (new \DateTimeImmutable('-6 minutes'))->format(DATE_ATOM)]);
+        $em->flush();
+        self::assertFalse($this->payCountry('NG')['unavailable']);
     }
 
     public function testAFailedSourceKeepsTheLastRateAndWaitsAnHour(): void
@@ -58,7 +86,7 @@ final class NigeriaCheckoutTest extends CheckoutTestCase
         $this->rate(self::RATE, '-30 hours');
         self::assertFalse($this->rates()->refreshIfDue());
         self::assertFalse($this->rates()->refreshIfDue());
-        self::assertCount(1, FakeFeexPay::$requests);
+        self::assertCount(1, FakeFeexPay::$rateRequests);
         self::assertSame(self::RATE, $this->rates()->current()['rate']);
     }
 

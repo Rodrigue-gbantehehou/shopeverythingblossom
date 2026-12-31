@@ -28,10 +28,12 @@ final class FakeFeexPay
     /** Answer of the public rate source: naira for 1 F CFA, or null when it is down. */
     public static ?float $rate = null;
     public static ?int $rateTime = null;
+    /** Calls to the rate source, apart from those to FeexPay. @var list<array{method: string, sent: string}> */
+    public static array $rateRequests = [];
 
     public static function reset(): void
     {
-        self::$requests = self::$transactions = self::$keys = [];
+        self::$rateRequests = self::$requests = self::$transactions = self::$keys = [];
         self::$nextPost = self::$paymentUrl = self::$amountExpected = self::$rate = self::$rateTime = null;
         self::$banksDown = false;
     }
@@ -39,7 +41,7 @@ final class FakeFeexPay
     public function __invoke(string $method, string $url, array $options): MockResponse
     {
         if ($url === \App\Service\NairaRateService::SOURCE_URL) {
-            self::$requests[] = ['method' => $method, 'url' => $url, 'headers' => [], 'body' => ['sent' => $options['body'] ?? null]];
+            self::$rateRequests[] = ['method' => $method, 'sent' => (string) ($options['body'] ?? '')];
 
             return self::$rate === null ? self::json(503, []) : self::json(200, ['result' => 'success', 'base_code' => 'XOF', 'time_last_update_unix' => self::$rateTime ?? time(), 'rates' => ['XOF' => 1, 'NGN' => self::$rate]]);
         }

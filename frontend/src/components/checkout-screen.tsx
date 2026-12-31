@@ -6,7 +6,7 @@ import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { formatPrice, resolveProductImage } from "@/lib/catalog";
 import { useCart, type Cart } from "@/lib/cart";
 import { getMessages, type Locale } from "@/lib/i18n";
-import { cardMethod, countryMethods, isPaymentPage, phoneInputPattern, type PayCountry, type PaymentFlow } from "@/lib/payment-methods";
+import { cardMethod, countryMethods, countryOption, isPaymentPage, phoneInputPattern, type PayCountry, type PaymentFlow } from "@/lib/payment-methods";
 import { ApiRequestError, useSession } from "@/lib/session";
 import { BankTransferPanel, type BankTransfer } from "./bank-transfer-panel";
 import { CountrySelect } from "./country-select";
@@ -442,13 +442,12 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
 
             <section className={styles.section} aria-labelledby="checkout-payment-title">
               <header className={styles.sectionHeading}><span>03</span><div><h2 id="checkout-payment-title">{m.checkoutPaymentMethod}</h2><p>{m.checkoutPaymentNote}</p></div></header>
+              {payCountries.length > 1 && payCountry && <div className={styles.payCountry}>
+                <PaymentMethodSelect label={m.checkoutPayCountry} methods={payCountries.map(countryOption)} value={payCountry.code} disabled={Boolean(activePayment)} onChange={(code) => { setChosenPayCountry(code); setPayerPhone(""); setPaymentCode(""); }} />
+                {chosenPayCountry === null && payCountry.code === deliveryCountry && <p className={styles.fieldHint}>{m.checkoutPayCountryHint.replace("{country}", payCountry.name)}</p>}
+                {payCountry.unavailable && <p className={styles.error} role="alert">{m.checkoutPayCountryUnavailable.replace("{country}", payCountry.name)} <button type="button" className={styles.textButton} onClick={() => void loadQuote()}>{m.retry}</button></p>}
+              </div>}
               {methods.length > 0 ? <>
-                {payCountries.length > 1 && payCountry && <div className={styles.payCountry}>
-                  <label className={styles.field}><span>{m.checkoutPayCountry}</span><select value={payCountry.code} disabled={Boolean(activePayment)} onChange={(event) => { setChosenPayCountry(event.target.value); setPayerPhone(""); setPaymentCode(""); }}>
-                    {payCountries.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
-                  </select></label>
-                  {chosenPayCountry === null && payCountry.code === deliveryCountry && <p className={styles.fieldHint}>{m.checkoutPayCountryHint.replace("{country}", payCountry.name)}</p>}
-                </div>}
                 <div className={styles.paymentFields}>
                   <PaymentMethodSelect label={m.checkoutPaymentMethodField} groupLabels={{ mobile_money: m.checkoutGroupMobileMoney, card: m.checkoutGroupCard, bank: m.checkoutGroupBank }} methods={methods} value={channel} disabled={Boolean(activePayment)} onChange={setChannel} />
                   {payCountry && (flow === "phone" || flow === "redirect" || flow === "code") && <label className={styles.field}><span>{flow === "redirect" ? m.phone : m.checkoutPayerPhone}</span><input type="tel" inputMode="tel" autoComplete="off" required maxLength={24} pattern={phoneInputPattern(payCountry)} placeholder={payCountry.phoneExample ?? undefined} title={phoneInvalid} value={payerPhone} onChange={(event) => setPayerPhone(event.target.value)} /></label>}
@@ -465,7 +464,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
                 </div>
                 {payCountry?.rate && <p className={styles.fieldHint}>{m.checkoutNairaRate.replace("{rate}", formatPrice(Math.round(Number(payCountry.rate.ngnPerThousandXof) * 100), payCountry.currency, locale)).replace("{date}", new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(new Date(payCountry.rate.date)))} <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates By Exchange Rate API</a></p>}
                 <p className={styles.fieldHint}>{quote?.checkout.paymentMethods?.[0]?.sandbox ? m.checkoutSandboxMode : m.checkoutPaymentSecureNote}</p>
-              </> : <p className={styles.fieldHint}>
+              </> : payCountry?.unavailable ? null : <p className={styles.fieldHint}>
                 {blockers.some((code) => code === "payment_provider_credentials_missing" || code === "payment_currency_unsupported")
                   ? blockerLabel(blockers.find((code) => code === "payment_provider_credentials_missing" || code === "payment_currency_unsupported")!)
                   : feexPay ? (cartIsEmpty ? m.checkoutPaymentSecureNote : m.checkoutAmountOutOfRange) : m.checkoutProviderPending}
@@ -491,7 +490,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
                 {quoteCart.coupon && quoteCart.totalsByCurrency.map((total) => (total.couponDiscountMinor ?? 0) > 0 && <div key={`discount-${total.currency}`}><dt>{m.couponDiscount} · {quoteCart.coupon?.code}</dt><dd>−{formatPrice(total.couponDiscountMinor ?? 0, total.currency, locale)}</dd></div>)}
                 <div><dt>{m.shipping}</dt><dd>{m.checkoutShippingManualNote}</dd></div>
                 {quoteCart.totalsByCurrency.map((total) => <div className={styles.total} key={`cart-subtotal-${total.currency}`}><dt>{m.orderTotalLabel} · {total.currency}</dt><dd>{formatPrice(total.totalMinor, total.currency, locale)}</dd></div>)}
-                {payCountry && payCountry.currency !== "XOF" && channel !== "card" && <div className={styles.total}><dt>{payCountry.currency === "NGN" ? m.checkoutNairaTotal : m.checkoutXafTotal}</dt><dd>{formatPrice(payCountry.amountMinor, payCountry.currency, locale)}</dd></div>}
+                {payCountry && payCountry.currency !== "XOF" && payCountry.amountMinor !== null && channel !== "card" && <div className={styles.total}><dt>{payCountry.currency === "NGN" ? m.checkoutNairaTotal : m.checkoutXafTotal}</dt><dd>{formatPrice(payCountry.amountMinor, payCountry.currency, locale)}</dd></div>}
               </dl>
               <p className={styles.totalNote}>{quote.checkout.payableTotals === null ? m.checkoutTotalPending : m.checkoutQuotePayableDisclaimer}</p>
             </>}
@@ -506,7 +505,7 @@ export function CheckoutScreen({ locale }: { locale: Locale }) {
               {quoteError && <button type="button" onClick={() => void loadQuote()}>{m.retry}</button>}
             </div>}
 
-            <button className={styles.continueButton} type="submit" disabled={!checkoutReady || paymentBusy || Boolean(activePayment) || !channel || (flow === "bank_page" && banksFailed)}>{paymentBusy ? m.checkoutPaymentStarting : paymentError ? m.checkoutPaymentRetry : m.checkoutContinueToPayment}</button>
+            <button className={styles.continueButton} type="submit" disabled={!checkoutReady || paymentBusy || Boolean(activePayment) || !methods.some((method) => method.code === channel) || (flow === "bank_page" && banksFailed)}>{paymentBusy ? m.checkoutPaymentStarting : paymentError ? m.checkoutPaymentRetry : m.checkoutContinueToPayment}</button>
             <Link className={styles.backLink} href={`/${locale}/cart`}>{m.cartTitle}</Link>
           </aside>
         </form>

@@ -7,7 +7,8 @@ import styles from "./payment-method-select.module.css";
 
 type Props = {
   label: string;
-  groupLabels: Record<PaymentMethodType, string>;
+  /** Groups without a title show their options only. */
+  groupLabels?: Partial<Record<PaymentMethodType, string>>;
   methods: PaymentMethodDisplay[];
   value: string;
   disabled?: boolean;
@@ -16,13 +17,13 @@ type Props = {
 
 function MethodName({ method }: { method: PaymentMethodDisplay }) {
   return <>
-    {method.logos.length > 0 && <span className={styles.logos}>{method.logos.map((logo) => <Image key={logo} src={logo} alt="" width={28} height={28} />)}</span>}
+    {method.logos.length > 0 && <span className={styles.logos}>{method.logos.map((logo) => <Image key={logo} src={logo} alt="" width={28} height={28} unoptimized={logo.endsWith(".svg")} />)}</span>}
     <span className={styles.name}>{method.name}</span>
   </>;
 }
 
 /** Select-only combobox (WAI-ARIA pattern): focus stays on the field, the active option is announced. */
-export function PaymentMethodSelect({ label, groupLabels, methods, value, disabled = false, onChange }: Props) {
+export function PaymentMethodSelect({ label, groupLabels = {}, methods, value, disabled = false, onChange }: Props) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -30,7 +31,7 @@ export function PaymentMethodSelect({ label, groupLabels, methods, value, disabl
   const list = useRef<HTMLDivElement>(null);
   const typed = useRef({ text: "", at: 0 });
   const selected = methods.find((method) => method.code === value) ?? methods[0];
-  const groups = (["mobile_money", "card", "bank"] as const).map((type) => ({ type, items: methods.filter((method) => method.type === type) })).filter((group) => group.items.length > 0);
+  const groups = (["country", "mobile_money", "card", "bank"] as const).map((type) => ({ type, items: methods.filter((method) => method.type === type) })).filter((group) => group.items.length > 0);
   const ordered = groups.flatMap((group) => group.items);
 
   useEffect(() => {
@@ -88,8 +89,8 @@ export function PaymentMethodSelect({ label, groupLabels, methods, value, disabl
       <span className={styles.chevron} aria-hidden="true" />
     </button>
     <div className={styles.list} id={`${id}-list`} role="listbox" aria-labelledby={`${id}-label`} hidden={!open} ref={list}>
-      {groups.map((group) => <div role="group" aria-labelledby={`${id}-${group.type}`} key={group.type}>
-        <div className={styles.group} id={`${id}-${group.type}`} role="presentation">{groupLabels[group.type]}</div>
+      {groups.map((group) => <div role="group" aria-labelledby={groupLabels[group.type] ? `${id}-${group.type}` : `${id}-label`} key={group.type}>
+        {groupLabels[group.type] && <div className={styles.group} id={`${id}-${group.type}`} role="presentation">{groupLabels[group.type]}</div>}
         {group.items.map((method) => {
           const index = ordered.indexOf(method);
           return <div key={method.code} id={`${id}-${method.code}`} role="option" aria-selected={method.code === selected.code} data-active={index === active}

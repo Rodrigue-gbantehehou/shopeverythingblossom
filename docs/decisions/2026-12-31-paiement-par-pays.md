@@ -26,6 +26,7 @@ Coris et B-MO (Bénin) ne sont pas intégrés.
 
 ## Règles communes
 
+- Chaque moyen de paiement a son logo et chaque pays son drapeau (demande du propriétaire). Les logos viennent des fichiers officiels de la documentation FeexPay (`docs.feexpay.me/operator/`), ramenés au même disque de 128 px ; les drapeaux sont des SVG locaux. Un pays ouvert mais momentanément indisponible reste dans la liste avec un message.
 - Montants : 100 à 2 000 000 par paiement ; Nigeria 100 (virement) ou 200 (Pay with Bank) à 10 000 000 nairas. Un réseau hors limites n'est pas proposé.
 - Un paiement n'est accepté que si la référence, le montant, la devise du pays et la commande correspondent. Le franc d'Afrique centrale (XAF) a la même valeur que le XOF : le montant ne change pas, mais XOF et XAF ne se remplacent jamais.
 - Pages de paiement autorisées, en https et par nom exact : `feexpay.me` et ses sous-domaines pour tous ; `pay.wave.com` (Wave) ; `mpayment.orange-money.com` (Orange CI) ; `sugu.orange-sonatel.com` (Orange SN) ; `pay.djamo.com` (Djamo) ; `pay.moov.com` (Moov CI) ; `checkout.korapay.com` (Pay with Bank). Toute autre adresse fait échouer la tentative et son domaine est journalisé. Ces domaines viennent des exemples de la documentation : à vérifier au premier paiement réel.
@@ -35,8 +36,8 @@ Coris et B-MO (Bénin) ne sont pas intégrés.
 
 ## Nigeria
 
-- Taux : `https://open.er-api.com/v6/latest/XOF`, une fois par jour, par la tâche `app:payments:expire-pending`. Aucune donnée du client ou de la boutique n'est envoyée. Usage commercial permis avec le lien « Rates By Exchange Rate API », affiché au checkout. La source déconseille ses taux pour des transactions réelles et ne garantit rien : le taux est indicatif et peut différer de celui appliqué au retrait des nairas.
-- Un taux nul, négatif ou qui varie de plus de 15 % est refusé et journalisé. Le dernier taux sert 72 heures au plus ; ensuite le Nigeria est masqué et refusé. Sans tâche planifiée, le Nigeria reste donc fermé.
+- Taux : `https://open.er-api.com/v6/latest/XOF`, une fois par jour, quand un client ouvre la page de paiement ou par la tâche `app:payments:expire-pending`. Un verrou évite les lectures simultanées ; la lecture dure 5 secondes au plus. Aucune donnée du client ou de la boutique n'est envoyée. Usage commercial permis avec le lien « Rates By Exchange Rate API », affiché au checkout. La source déconseille ses taux pour des transactions réelles et ne garantit rien : le taux est indicatif et peut différer de celui appliqué au retrait des nairas.
+- Un taux nul, négatif ou qui varie de plus de 15 % est refusé et journalisé. Le dernier taux sert 72 heures au plus ; ensuite aucun paiement n'est accepté depuis le Nigeria, qui reste dans la liste avec un message, et la source est relue toutes les 5 minutes au plus.
 - Montant arrondi au naira supérieur. Montant, devise et taux sont figés sur la tentative.
 - FeexPay peut ajouter ses frais. Le montant exact du virement est celui qu'il renvoie ; un écart de plus de 10 % et 100 nairas est refusé.
 - Virement : le compte, le montant et l'heure limite sont affichés, y compris après un rechargement. Le stock est gardé 10 minutes de plus que l'heure limite.

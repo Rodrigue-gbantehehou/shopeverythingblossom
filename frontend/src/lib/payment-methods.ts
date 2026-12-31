@@ -2,23 +2,32 @@
  * What the page needs to show the payment methods. Countries, networks, names and rules come from the API
  * (FeexPayCatalog): to add a network there, nothing changes here, except its logo when an official file exists.
  */
-export type PaymentMethodType = "mobile_money" | "card" | "bank";
+export type PaymentMethodType = "mobile_money" | "card" | "bank" | "country";
 export type PaymentMethodDisplay = { code: string; name: string; type: PaymentMethodType; logos: string[] };
 export type PaymentFlow = "phone" | "redirect" | "code" | "bank_transfer" | "bank_page";
 export type PayCountry = {
-  code: string; name: string; currency: string; amountMinor: number;
+  code: string; name: string; currency: string; amountMinor: number | null;
+  /** Open, but it cannot be paid from right now. */
+  unavailable?: boolean;
   dialCode: string | null; phonePattern: string | null; phoneExample: string | null;
   rate: { ngnPerThousandXof: string; date: string } | null;
   networks: { code: string; name: string; flow: PaymentFlow; ussd: string | null }[];
 };
 
-/** Official files stored in /public, by brand. Without a file, the name is shown alone. */
-const logos: Record<string, string> = { mtn: "/images/payments/mtn.png", moov: "/images/payments/moov.png", celtiis: "/images/payments/celtiis.png" };
+/** Files made from the official logos published by FeexPay, by brand. Without a file, the name is shown alone. */
+const logos: Record<string, string> = Object.fromEntries(["mtn", "moov", "celtiis", "togocom", "wave", "orange", "djamo", "free"].map((brand) => [brand, `/images/payments/${brand}.png`]));
+const bankLogo = "/images/payments/bank_transfer.png";
+const flags = ["BJ", "NG", "TG", "CI", "SN", "BF", "CG"];
+
+export function countryOption({ code, name }: PayCountry): PaymentMethodDisplay {
+  return { code, name, type: "country", logos: flags.includes(code) ? [`/images/flags/${code.toLowerCase()}.svg`] : [] };
+}
 
 export function countryMethods(country: PayCountry): PaymentMethodDisplay[] {
   return country.networks.map(({ code, name, flow }) => {
-    const logo = logos[code.split("_")[0]];
-    return { code, name, type: flow === "bank_transfer" || flow === "bank_page" ? "bank" : "mobile_money", logos: logo ? [logo] : [] };
+    const isBank = flow === "bank_transfer" || flow === "bank_page";
+    const logo = isBank ? bankLogo : logos[code.split("_")[0]];
+    return { code, name, type: isBank ? "bank" : "mobile_money", logos: logo ? [logo] : [] };
   });
 }
 

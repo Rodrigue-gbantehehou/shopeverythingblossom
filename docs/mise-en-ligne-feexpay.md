@@ -73,7 +73,7 @@ Toutes les 5 minutes, dans « Tâches Cron » :
 php <PROJET>/api/bin/console app:payments:expire-pending --env=prod
 ```
 
-Elle lit aussi le taux du naira une fois par jour : sans elle, le Nigeria reste fermé.
+Elle met aussi à jour le taux du naira, en complément de la page de paiement qui le lit elle-même.
 
 ## 7. Réglages
 

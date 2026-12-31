@@ -104,14 +104,18 @@ final class CommerceSettingsService
     }
 
     /**
-     * Countries a customer can pay this total from, with the amount in their currency.
+     * Countries a customer can pay this total from, with the amount in their currency. An open country that cannot be paid
+     * from right now (no naira rate, every network refused by FeexPay) stays in the list as unavailable.
      *
      * @return list<array<string, mixed>>
      */
     public function payCountries(?int $totalXof, string $locale): array
     {
         if (($totalXof ?? 0) < 1 || !in_array('feexpay', array_column($this->publicPaymentOptions(), 'code'), true)) return [];
+        $closed = self::codes($this->feexPayDisabledCountries);
+        if (!in_array('ng', $closed, true)) $this->nairaRate->refreshIfDue();
         $open = $this->feexPayChannels();
+        $switchedOff = self::codes($this->feexPayDisabledNetworks);
         $rate = $this->nairaRate->current();
         $countries = [];
         foreach (FeexPayCatalog::countries() as $code) {
@@ -124,11 +128,13 @@ final class CommerceSettingsService
                 $network = FeexPayCatalog::network($channel);
                 $networks[] = ['code' => $channel, 'name' => FeexPayCatalog::name($channel, $locale), 'flow' => $network['flow'], 'ussd' => $network['ussd'] === null ? null : str_replace('{amount}', (string) $amount, $network['ussd'])];
             }
-            if ($networks === []) continue;
+            $offered = array_diff(array_keys($country['networks']), $switchedOff);
+            $unavailable = !in_array(strtolower($code), $closed, true) && $offered !== [] && array_intersect($offered, $open) === [];
+            if ($networks === [] && !$unavailable) continue;
             $countries[] = [
-                'code' => $code, 'name' => $country['name'][$locale === 'fr' ? 'fr' : 'en'], 'currency' => $country['currency'], 'amountMinor' => $amount,
+                'code' => $code, 'name' => $country['name'][$locale === 'fr' ? 'fr' : 'en'], 'currency' => $country['currency'], 'amountMinor' => $unavailable && $isNaira ? null : $amount, 'unavailable' => $unavailable,
                 'dialCode' => $country['dial'], 'phonePattern' => $country['phone'], 'phoneExample' => $country['example'],
-                'rate' => $isNaira ? ['ngnPerThousandXof' => NairaRateService::format($rate['rate']), 'date' => $rate['date']->format(DATE_ATOM)] : null,
+                'rate' => $isNaira && $rate !== null ? ['ngnPerThousandXof' => NairaRateService::format($rate['rate']), 'date' => $rate['date']->format(DATE_ATOM)] : null,
                 'networks' => $networks,
             ];
         }

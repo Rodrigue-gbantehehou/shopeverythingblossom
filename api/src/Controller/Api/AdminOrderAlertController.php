@@ -49,7 +49,7 @@ final class AdminOrderAlertController
         } catch (\InvalidArgumentException $exception) {
             return $this->private($responses->failure([['status' => '422', 'code' => 'order_alert_recipient_required', 'message' => $exception->getMessage()]], Response::HTTP_UNPROCESSABLE_ENTITY));
         } catch (\Throwable $exception) {
-            $logger->error('Order alert test could not be sent.', ['exceptionType' => get_debug_type($exception)]);
+            $logger->error('Order alert test could not be sent: {reason}.', ['reason' => \App\Service\TransactionalEmailSender::reason($exception)]);
 
             return $this->private($responses->failure([['status' => '502', 'code' => 'order_alert_test_failed', 'message' => 'The mail server refused the test e-mail.']], Response::HTTP_BAD_GATEWAY));
         }

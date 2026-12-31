@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n";
@@ -14,8 +14,12 @@ export function VerifyEmailScreen({ locale }: { locale: Locale }) {
   const [token, setToken] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "busy" | "success" | "invalid" | "failed" | "requested">("idle");
   const [email, setEmail] = useState("");
+  const tokenRead = useRef(false);
 
   useEffect(() => {
+    // React runs effects twice in development: the token leaves the address bar on the first pass.
+    if (tokenRead.current) return;
+    tokenRead.current = true;
     const fragment = new URLSearchParams(window.location.hash.slice(1));
     setToken(fragment.get("token"));
     window.history.replaceState(null, "", window.location.pathname);
@@ -55,7 +59,7 @@ export function VerifyEmailScreen({ locale }: { locale: Locale }) {
       <p className={styles.formEyebrow}>{messages.account}</p>
       <h1>{messages.verifyEmailTitle}</h1>
       <p className={styles.formDescription}>{messages.verifyEmailDescription}</p>
-      <form className={styles.form} onSubmit={submit}>
+      <form className={styles.form} onSubmit={submit} aria-busy={status === "busy"}>
         {status === "success" && <p className={styles.status} role="status">{messages.verifyEmailSuccess}</p>}
         {status === "requested" && <p className={styles.status} role="status">{messages.verificationRequestAccepted}</p>}
         {status === "invalid" && <p className={styles.status} role="alert">{messages.verifyEmailInvalid}</p>}

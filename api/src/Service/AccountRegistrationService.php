@@ -121,7 +121,7 @@ final readonly class AccountRegistrationService
                 $user->clearEmailVerification();
                 $this->entityManager->flush();
             }
-            $this->logger->error('Account verification email delivery failed.', ['userId' => $user->getId(), 'exceptionType' => get_debug_type($exception)]);
+            $this->logger->error('Account verification email delivery failed for user {userId}: {reason}.', ['userId' => $user->getId(), 'reason' => TransactionalEmailSender::reason($exception)]);
         }
     }
 }

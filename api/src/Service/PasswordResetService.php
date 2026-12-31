@@ -51,7 +51,7 @@ final class PasswordResetService
                 $user->clearPasswordReset();
                 $this->entityManager->flush();
             }
-            $this->logger->error('Password reset email delivery failed.', ['userId' => $user->getId(), 'exceptionType' => get_debug_type($exception)]);
+            $this->logger->error('Password reset email delivery failed for user {userId}: {reason}.', ['userId' => $user->getId(), 'reason' => TransactionalEmailSender::reason($exception)]);
         }
     }
 

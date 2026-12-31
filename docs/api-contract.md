@@ -20,7 +20,7 @@ Ce document décrit le contrat backend produit après la décision du 2026-12-14
 | `POST` | `/api/v1/auth/register?lang=en\|fr` | public | Corps `{email,password}` ; créer un compte sans rôle et envoyer un lien de vérification ; réponse générique `202`; 5 demandes/IP/heure |
 | `POST` | `/api/v1/auth/verify-email/request?lang=en\|fr` | public | Corps `{email}` ; renvoyer un lien sans révéler si un compte non vérifié existe ; limites 5/IP/15 min et 3/adresse/15 min |
 | `POST` | `/api/v1/auth/verify-email` | public | Corps `{token}` ; valider une fois un jeton stocké haché et valable une heure ; limite 10/IP/15 min |
-| `POST` | `/api/v1/auth/forgot-password?lang=en\|fr` | public | Corps `{email}` ; demande de lien, réponse générique `202` sans révéler si le compte existe ; limites 5/IP/15 min et 3/adresse/15 min |
+| `POST` | `/api/v1/auth/forgot-password?lang=en\|fr` | public | Corps `{email}` ; demande de lien, réponse générique `202` sans révéler si le compte existe ; `503 email_unavailable` pour toutes les adresses si l'envoi d'e-mails n'est pas configuré ; limites 5/IP/15 min et 3/adresse/15 min |
 | `POST` | `/api/v1/auth/reset-password` | public | Corps `{token, password}` ; le jeton à usage unique dure 1 h ; limite 10/IP/15 min ; les sessions refresh sont révoquées |
 | `GET` | `/api/v1/auth/csrf` | public | Émettre un token CSRF pour une session refresh active; répondre `204 No Content` et effacer un cookie obsolète si aucune session n'existe |
 | `POST` | `/api/v1/auth/refresh` | refresh-cookie + `X-CSRF-Token` | Rotation du refresh token et émission d'un nouvel access token |

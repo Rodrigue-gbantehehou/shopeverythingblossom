@@ -58,6 +58,13 @@ Le dépôt fournit actuellement l’adaptateur Kkiapay. L’éligibilité du com
 
 Pour les courriels, créer/vérifier la boîte choisie et renseigner `MAILER_DSN` SMTP SSL/TLS sur `avatar.o2switch.net:465`, ainsi que `MAILER_FROM_ADDRESS`, `MAILER_FROM_NAME` et `APP_FRONTEND_URL`. Encoder en URL le nom de boîte complet et son mot de passe dans le DSN. Les courriels transactionnels ne sont pas validés en production tant qu’un envoi et les liens HTTPS n’ont pas été contrôlés. Les campagnes newsletter restent des brouillons et ne doivent pas être envoyées sans validation.
 
+En production, un `MAILER_DSN` absent ou resté à `null://null` n'est plus accepté en silence : aucun e-mail ne part et la cause est écrite dans le journal d'erreurs PHP. Depuis `api/`, contrôler les réglages sans afficher leur valeur, puis envoyer un essai :
+
+```bash
+php bin/console app:email:check --env=prod
+php bin/console app:email:check adresse@exemple.com --env=prod
+```
+
 ## Première installation de la base
 
 1. Avant toute migration, sauvegarder la base et confirmer qu’il s’agit de la bonne base de production. Pour une base existante, la migration `Version20261214120000` supprime les variantes et leurs tables. Si un produit a plusieurs variantes, son nouveau prix reste vide et son stock passe à zéro; renseigner ensuite ses valeurs dans l’administration. Les lignes de panier du même produit sont regroupées et leurs quantités additionnées. Les prix de marché incompatibles, promotions planifiées, stocks réservés, paiements en attente et paniers checkout actifs restent des blocages : si le contrôle échoue, traiter les cas signalés, refaire une sauvegarde et relancer. Les migrations de cette version ne sont pas réversibles; ne jamais supprimer les anciennes tables manuellement. Une base neuve peut appliquer toutes les migrations après configuration.

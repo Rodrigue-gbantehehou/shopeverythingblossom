@@ -44,10 +44,10 @@ final readonly class ShipmentStatusEmailNotifier
                 sprintf('emails/shipment-%s.%s.txt.twig', $status, $locale),
             );
         } catch (\Throwable $exception) {
-            $this->logger->error('Shipment status email could not be sent.', [
+            $this->logger->error('Shipment status email could not be sent for shipment {shipment_id} ({status}): {reason}.', [
                 'shipment_id' => $shipment->getId(),
                 'status' => $status,
-                'exceptionType' => get_debug_type($exception),
+                'reason' => TransactionalEmailSender::reason($exception),
             ]);
         }
     }

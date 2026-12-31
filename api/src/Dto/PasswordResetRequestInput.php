@@ -14,7 +14,7 @@ final readonly class PasswordResetRequestInput
 {
     public function __construct(
         #[Assert\NotBlank(normalizer: 'trim')]
-        #[Assert\Email]
+        #[Assert\Email(normalizer: 'trim')]
         #[Assert\Length(max: 190)]
         public string $email,
     ) {

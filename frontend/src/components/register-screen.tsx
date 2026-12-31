@@ -53,7 +53,7 @@ export function RegisterScreen({ locale }: { locale: Locale }) {
       <h1>{messages.registrationPage}</h1>
       <p className={styles.formDescription}>{messages.registrationDescription}</p>
 
-      <form className={styles.form} onSubmit={submit}>
+      <form className={styles.form} onSubmit={submit} aria-busy={busy}>
         <label className={styles.field} htmlFor="register-email">
           {messages.email}
           <input id="register-email" name="email" type="email" autoComplete="email" required disabled={busy || status === "accepted"} />

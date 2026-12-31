@@ -5,8 +5,11 @@ namespace App\Controller\Api;
 use App\Dto\PasswordResetConfirmInput;
 use App\Dto\PasswordResetRequestInput;
 use App\Service\ApiResponseFactory;
+use App\Service\PasswordResetQueue;
 use App\Service\PasswordResetService;
+use App\Service\TransactionalEmailSender;
 use OpenApi\Attributes as OA;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -40,12 +43,15 @@ final class PasswordResetController
             new OA\Response(response: 202, description: 'Accepted without revealing whether the account exists'),
             new OA\Response(response: 422, description: 'Invalid email'),
             new OA\Response(response: 429, description: 'Too many reset requests'),
+            new OA\Response(response: 503, description: 'The server cannot send e-mails, whoever asks'),
         ],
     )]
     public function requestReset(
         Request $request,
         #[MapRequestPayload(acceptFormat: 'json', validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)] PasswordResetRequestInput $input,
-        PasswordResetService $passwordResets,
+        PasswordResetQueue $queue,
+        TransactionalEmailSender $emails,
+        LoggerInterface $logger,
         ApiResponseFactory $responses,
     ): JsonResponse {
         $ip = $request->getClientIp() ?? 'unknown';
@@ -60,7 +66,14 @@ final class PasswordResetController
             return $this->rateLimited($responses, $retryAfter);
         }
 
-        $passwordResets->requestReset($input->email, (string) $request->attributes->get('_api_locale', 'en'));
+        // The same answer for every address: it only depends on the server settings.
+        if (!$emails->isReady()) {
+            $logger->error('Password reset is unavailable, e-mail is not configured: {settings}. Run app:email:check.', ['settings' => implode(', ', array_keys($emails->problems()))]);
+
+            return $this->noStore($responses->failure([['status' => '503', 'code' => 'email_unavailable', 'message' => 'E-mails cannot be sent at the moment.']], Response::HTTP_SERVICE_UNAVAILABLE));
+        }
+
+        $queue->add($input->email, (string) $request->attributes->get('_api_locale', 'en'));
 
         return $this->noStore($responses->success(['accepted' => true], [], Response::HTTP_ACCEPTED));
     }

@@ -55,7 +55,7 @@ final class OrderNotificationSender
                 if ($delivered) $sent++;
             } catch (\Throwable $exception) {
                 // The message of a mail error can hold an address, so only its type is logged.
-                $this->logger->error('Order e-mail could not be sent.', ['notification_id' => $row['id'], 'attempt' => $attempts + 1, 'exceptionType' => get_debug_type($exception)]);
+                $this->logger->error('Order e-mail {notification_id} could not be sent (attempt {attempt}): {reason}.', ['notification_id' => $row['id'], 'attempt' => $attempts + 1, 'reason' => TransactionalEmailSender::reason($exception)]);
             }
         }
 

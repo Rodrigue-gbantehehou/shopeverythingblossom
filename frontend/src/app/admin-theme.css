@@ -42,6 +42,7 @@
 /* Sections and cards */
 .admin-shell .admin-section { gap: 1rem; }
 .admin-shell .admin-section-heading, .admin-shell .admin-section > header { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: .25rem; }
+@media (max-width: 900px) { .admin-shell .admin-section > .admin-section-heading { align-items: flex-start; } }
 .admin-shell .admin-section-heading h2, .admin-shell .admin-section > header h2 { margin: 0; color: var(--adm-ink); font-size: 1.5rem; font-weight: 700; }
 .admin-shell .admin-section-heading p, .admin-shell .admin-section > header p { margin: .25rem 0 0; color: var(--adm-muted); font-size: .9rem; line-height: 1.5; }
 .admin-shell :is(.admin-table-card, .admin-card, .dash-panel, .dash-card, .admin-quick-actions, .admin-dashboard-state) { border: 1px solid var(--adm-line); border-radius: var(--adm-r); background: #fff; box-shadow: none; }
@@ -81,6 +82,7 @@
 
 /* Buttons */
 .admin-shell :is(.button, .admin-section-create, .dash-button) { height: 2.4rem; min-height: 0; border-radius: 8px; padding: 0 1rem; font-size: .875rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.admin-shell .admin-section-create { display: inline-flex; align-items: center; text-decoration: none; }
 .admin-shell :is(.button-primary, .admin-section-create, .dash-button-primary) { border: 1px solid var(--adm-brand); background: var(--adm-brand); color: #fff; }
 .admin-shell :is(.button-primary, .admin-section-create, .dash-button-primary):hover { border-color: var(--adm-brand-deep); background: var(--adm-brand-deep); color: #fff; }
 .admin-shell .dash-button:not(.dash-button-primary) { border-color: var(--adm-line); background: #fff; color: var(--adm-ink); }
@@ -245,9 +247,6 @@
   .admin-shell .access-list a { grid-template-columns: minmax(0, 1fr) auto; }
   .admin-shell .access-list-count { grid-column: 1 / -1; }
 }
-
-/* An account that can only view a section never sees its creation form */
-.admin-shell .admin-workspace[data-view-only] .admin-section > .admin-form { display: none; }
 
 /* Activity log and connected devices */
 .admin-shell .activity-views { width: fit-content; }

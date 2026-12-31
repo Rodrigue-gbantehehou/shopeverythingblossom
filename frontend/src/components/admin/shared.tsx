@@ -72,11 +72,6 @@ export function adminDetailPath(pathname: string, resource: AdminDetailSection, 
   return `${adminRootPath(pathname)}/${resource}/${encodeURIComponent(record)}`;
 }
 
-export function adminFormPath(pathname: string, tab: Tab, record: string): string | null {
-  const resource = formResourceByTab[tab];
-  return resource ? `${adminRootPath(pathname)}/forms/${resource}/${record}` : null;
-}
-
 export function adminResourceFormPath(pathname: string, resource: string, record: string): string {
   return `${adminRootPath(pathname)}/forms/${resource}/${record}`;
 }
@@ -102,59 +97,56 @@ export function ReadOnlyRecords({ title, note, headers, empty, rows, loadMorePro
   return <section className="admin-section"><header className="admin-section-heading"><div><h2>{title}</h2><p>{note}</p></div>{action}</header><AdminTable headers={headers} emptyLabel={empty} rows={rows} /><LoadMoreButton resource={resource} props={loadMoreProps} /></section>;
 }
 
-export type ManagerProps = { locale: Locale; busy: boolean; m: Copy; submit: (path: string, method: "POST" | "PUT", payload: unknown, success: string, after?: () => void) => Promise<void>; hasMore: Record<ListResource, boolean>; loadingMore: ListResource | null; loadMore: (resource: ListResource) => Promise<void> };
+export type ManagerProps = { locale: Locale; formRecord: FormRecord; busy: boolean; m: Copy; submit: (path: string, method: "POST" | "PUT", payload: unknown, success: string) => Promise<void>; hasMore: Record<ListResource, boolean>; loadingMore: ListResource | null; loadMore: (resource: ListResource) => Promise<void> };
 
 export function LoadMoreButton({ resource, props }: { resource: ListResource; props: Pick<ManagerProps, "hasMore" | "loadingMore" | "loadMore" | "m"> }) {
   if (!props.hasMore[resource]) return null;
   return <button className="text-button load-more" type="button" disabled={props.loadingMore !== null} onClick={() => void props.loadMore(resource)}>{props.loadingMore === resource ? props.m.loading : props.m.loadMore}</button>;
 }
 
-export type AdminTableRow = { id: string; label: string; visualLabel?: ReactNode; cells: ReactNode[]; selected?: boolean; onSelect?: () => void; /** Read-only page of the record: shows a "View" link instead of the "Edit" button. */ viewHref?: string };
+export type AdminTableRow = { id: string; label: string; visualLabel?: ReactNode; cells: ReactNode[]; /** Read-only page of the record: adds a "View" link. */ viewHref?: string };
 
-export function revealAdminForm() {
-  requestAnimationFrame(() => {
-    const form = document.querySelector<HTMLElement>(".admin-section > .admin-form");
-    if (!form) return;
-    form.scrollIntoView({ behavior: "smooth", block: "start" });
-    form.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)")?.focus({ preventScroll: true });
-  });
-}
-
-export function AdminTable({ headers: allHeaders, rows: allRows, emptyLabel, formResource }: { headers: string[]; rows: AdminTableRow[]; emptyLabel: string; formResource?: string }) {
-  const canManage = useContext(AdminCanManage);
+/** With `formResource`, each row links to the page of its form. */
+export function AdminTable({ headers, rows, emptyLabel, formResource }: { headers: string[]; rows: AdminTableRow[]; emptyLabel: string; formResource?: string }) {
+  const editable = useContext(AdminCanManage) && formResource !== undefined;
   const pathname = usePathname();
-  const router = useRouter();
   const locale = pathname.split("/")[1] === "fr" ? "fr" : "en";
   const m = getMessages(locale);
   const [search, setSearch] = useState("");
-  const editable = allHeaders.at(-1) === m.edit;
-  const headers = editable && !canManage ? allHeaders.slice(0, -1) : allHeaders;
-  const rows = canManage ? allRows : allRows.map((row) => row.onSelect ? { ...row, onSelect: undefined, cells: editable ? row.cells.slice(0, -1) : row.cells } : row);
-  const actionColumn = headers.at(-1) === m.edit;
   const filteredRows = rows.filter((row) => `${row.label} ${row.cells.filter((cell) => typeof cell === "string" || typeof cell === "number").join(" ")}`.toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale)));
-  const columns = actionColumn ? headers : rows.some((row) => row.viewHref) ? [...headers, m.adminView] : rows.some((row) => row.onSelect) ? [...headers, m.edit] : headers;
-  return <div className="admin-table-card"><div className="admin-table-toolbar"><form className="admin-table-search-form" role="search" onSubmit={(event) => event.preventDefault()}><label className="admin-table-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 5 5"/></svg><input aria-label={m.adminSearch} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={m.adminSearch} /></label>{search && <button type="button" className="admin-search-clear" onClick={() => setSearch("")}>{m.cancel}</button>}</form><span className="admin-table-count">{filteredRows.length} {m.adminRecordsCount}</span></div><div className="admin-table-scroll"><table className="admin-table"><caption className="visually-hidden">{headers.join(" · ")}</caption><thead><tr>{columns.map((header) => <th scope="col" key={header}>{header}</th>)}</tr></thead><tbody>{filteredRows.length ? filteredRows.map((row) => <tr key={row.id} data-admin-record-id={row.id} aria-selected={row.selected || undefined}><th scope="row">{row.visualLabel ? <span className="admin-table-visual-label">{row.visualLabel}<span>{row.label}</span></span> : row.label}</th>{row.cells.slice(0, actionColumn && row.onSelect ? -1 : row.cells.length).map((cell, index) => <td key={`${row.id}-${index}`}>{cell}</td>)}{(actionColumn || columns.length > headers.length) && <td className="admin-table-action-cell">{row.viewHref ? <Link className="admin-table-action" href={row.viewHref} aria-label={`${m.adminView} ${row.label}`}>{m.adminView}</Link> : row.onSelect && <button type="button" className="admin-table-action" onClick={(event) => { row.onSelect?.(); const workspace = event.currentTarget.closest<HTMLElement>(".admin-workspace"); const target = formResource ? adminResourceFormPath(pathname, formResource, row.id) : actionColumn && workspace?.dataset.adminTab ? adminFormPath(pathname, workspace.dataset.adminTab as Tab, row.id) : null; if (target) router.push(target); else revealAdminForm(); }}>{m.edit}</button>}</td>}</tr>) : <tr><td className="admin-table-empty" colSpan={columns.length}>{emptyLabel}</td></tr>}</tbody></table></div></div>;
+  const action = (row: AdminTableRow) => row.viewHref ? { href: row.viewHref, label: m.adminView } : editable ? { href: adminResourceFormPath(pathname, formResource, row.id), label: m.edit } : null;
+  const actionLabel = editable ? m.edit : rows.some((row) => row.viewHref) ? m.adminView : null;
+  const columns = actionLabel ? [...headers, actionLabel] : headers;
+  return <div className="admin-table-card"><div className="admin-table-toolbar"><form className="admin-table-search-form" role="search" onSubmit={(event) => event.preventDefault()}><label className="admin-table-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 5 5"/></svg><input aria-label={m.adminSearch} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={m.adminSearch} /></label>{search && <button type="button" className="admin-search-clear" onClick={() => setSearch("")}>{m.cancel}</button>}</form><span className="admin-table-count">{filteredRows.length} {m.adminRecordsCount}</span></div><div className="admin-table-scroll"><table className="admin-table"><caption className="visually-hidden">{headers.join(" · ")}</caption><thead><tr>{columns.map((header) => <th scope="col" key={header}>{header}</th>)}</tr></thead><tbody>{filteredRows.length ? filteredRows.map((row) => { const link = action(row); return <tr key={row.id}><th scope="row">{row.visualLabel ? <span className="admin-table-visual-label">{row.visualLabel}<span>{row.label}</span></span> : row.label}</th>{row.cells.map((cell, index) => <td key={`${row.id}-${index}`}>{cell}</td>)}{actionLabel && <td className="admin-table-action-cell">{link && <Link className="admin-table-action" href={link.href} aria-label={`${link.label} ${row.label}`}>{link.label}</Link>}</td>}</tr>; }) : <tr><td className="admin-table-empty" colSpan={columns.length}>{emptyLabel}</td></tr>}</tbody></table></div></div>;
 }
 
-export function AdminCreateAction({ m, label = m.create, formResource }: { m: Copy; label?: string; formResource?: string }) {
+/** Record opened by the address of a form page: its id, "new" for a creation, null on a list. */
+export type FormRecord = string | null;
+
+/** Fills a form with the record of the address, once this record is loaded. */
+export function useFormRecord(formRecord: FormRecord, rows: { id: string }[], choose: (id: string) => void) {
+  const known = formRecord === "new" || rows.some((row) => row.id === formRecord);
+  // Not on later changes of the rows: they would overwrite what is being typed.
+  useEffect(() => { if (formRecord && known) choose(formRecord === "new" ? "" : formRecord); }, [formRecord, known]);
+  return known;
+}
+
+/** A list and its form never show together: the form only exists on its own page.
+ * There, the list stays mounted but hidden, so its search, tabs and loaded rows are kept on return. */
+export function AdminListAndForm({ formRecord, openId, known, list, form, m }: { formRecord: FormRecord; openId: string; known: boolean; list: ReactNode; form: ReactNode; m: Copy }) {
+  return <>
+    <div hidden={formRecord !== null}>{list}</div>
+    {formRecord !== null && (!known ? <p className="form-status" role="alert">{m.adminRecordNotFound}</p> : openId === (formRecord === "new" ? "" : formRecord) && <section className="admin-section">{form}</section>)}
+  </>;
+}
+
+export function AdminSectionHeader({ title, note, m, createLabel, formResource }: { title: string; note: string; m: Copy; createLabel?: string; formResource: string }) {
   const pathname = usePathname();
-  const router = useRouter();
-  if (!useContext(AdminCanManage)) return null;
-  return <button type="button" className="admin-section-create" onClick={() => {
-    document.querySelector<HTMLButtonElement>(".admin-section > .admin-form .admin-form-actions .text-button, .admin-section > .admin-form .inline-actions .text-button")?.click();
-    const section = document.activeElement?.closest?.(".admin-section") as HTMLElement | null;
-    const tab = document.querySelector<HTMLElement>(".admin-workspace")?.dataset.adminTab as Tab | undefined;
-    const resource = section?.dataset.adminFormResource;
-    const target = formResource ? adminResourceFormPath(pathname, formResource, "new") : resource ? adminResourceFormPath(pathname, resource, "new") : tab ? adminFormPath(pathname, tab, "new") : null;
-    if (target) router.push(target);
-  }}>{label}</button>;
+  const canCreate = useContext(AdminCanManage);
+  return <header className="admin-section-heading"><div><h2>{title}</h2><p>{note}</p></div>{canCreate && <Link className="admin-section-create" href={adminResourceFormPath(pathname, formResource, "new")}>{createLabel ?? m.create}</Link>}</header>;
 }
 
-export function AdminSectionHeader({ title, note, m, canCreate = true, createLabel, formResource }: { title: string; note: string; m: Copy; canCreate?: boolean; createLabel?: string; formResource?: string }) {
-  return <header className="admin-section-heading"><div><h2>{title}</h2><p>{note}</p></div>{canCreate && <AdminCreateAction m={m} label={createLabel} formResource={formResource} />}</header>;
-}
-
-export type ContentManagerProps = Pick<ManagerProps, "locale" | "busy" | "m" | "submit">;
+export type ContentManagerProps = Pick<ManagerProps, "locale" | "busy" | "m" | "submit" | "formRecord">;
 
 export function TranslationFields({ locale, value, set, m, required = false, includeSeo = true, includeSeoOnly = false }: { locale: "en" | "fr"; value: Translation; set: (value: Translation) => void; m: Copy; required?: boolean; includeSeo?: boolean; includeSeoOnly?: boolean }) {
   const field = (key: keyof Translation, label: string, max?: number) => <label className="field-label" key={key}><span>{label}</span>{key === "description" || key === "seoDescription" ? <textarea rows={key === "description" ? 4 : 3} maxLength={max} value={value[key] ?? ""} onChange={(e) => set({ ...value, [key]: e.target.value })} /> : <input required={required && key === "name"} maxLength={max} value={value[key] ?? ""} onChange={(e) => set({ ...value, [key]: e.target.value })} />}</label>;
@@ -169,9 +161,7 @@ export function AdminFormTitle({ title, m }: { title: string; m: Copy }) {
   return <div className="admin-form-page-title"><h3>{title}</h3></div>;
 }
 
-export function FormActions({ busy, m, reset, editing }: { busy: boolean; m: Copy; reset: () => void; editing: boolean }) {
+export function FormActions({ busy, m, editing }: { busy: boolean; m: Copy; editing: boolean }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const cancel = () => /\/admin\/forms\//.test(pathname) ? router.push(adminRootPath(pathname)) : reset();
-  return <div className="inline-actions admin-form-actions"><button className="button button-primary" disabled={busy}>{busy ? m.loading : editing ? m.saveChanges : m.create}</button><button className="text-button" type="button" disabled={busy} onClick={cancel}>{m.cancel}</button></div>;
+  return <div className="inline-actions admin-form-actions"><button className="button button-primary" disabled={busy}>{busy ? m.loading : editing ? m.saveChanges : m.create}</button><Link className="text-button" href={adminRootPath(pathname)}>{m.cancel}</Link></div>;
 }

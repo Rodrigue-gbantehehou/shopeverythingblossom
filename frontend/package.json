@@ -7,7 +7,8 @@
     "build": "next build --webpack",
     "postbuild": "node scripts/prepare-passenger.mjs",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/open-sans": "^5.3.0",

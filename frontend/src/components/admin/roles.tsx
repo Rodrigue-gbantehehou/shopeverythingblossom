@@ -62,8 +62,13 @@ function StatusBadge({ active, t }: { active: boolean; t: AccessMessages }) {
   return <span className={`dash-badge ${active ? "dash-status-delivered" : "dash-status-cancelled"}`}>{active ? t.on : t.off}</span>;
 }
 
+/** Managing the newsletter only served campaign drafts, which are not shown any more: offered only to a role that already has it. */
+function offeredLevels({ area, levels }: Area, current?: AccessLevel): AccessLevel[] {
+  return area === "newsletter" && current !== "manage" ? levels.filter((level) => level !== "manage") : levels;
+}
+
 function accessSummary(role: Role, areas: Area[], t: AccessMessages): string {
-  if (areas.every(({ area, levels }) => role.access[area] === levels.at(-1))) return t.fullAccess;
+  if (areas.every((area) => role.access[area.area] === offeredLevels(area, role.access[area.area]).at(-1))) return t.fullAccess;
   const named = (level: AccessLevel) => areas.filter(({ area }) => role.access[area] === level).map(({ area }) => t.areas[area].name).join(", ");
   return ([["manage", t.manages], ["view", t.views]] as const).map(([level, label]) => [label, named(level)]).filter(([, names]) => names).map(([label, names]) => `${label}${t.colon}${names}`).join(" · ") || t.noAccess;
 }
@@ -153,7 +158,7 @@ function RoleSheetPage({ id, canManage, canAssign, justCreated, m, t, onChanged,
         return <li key={area}>
           <label htmlFor={`access-${area}`}>{t.areas[area].name}</label>
           <select id={`access-${area}`} aria-describedby={`access-${area}-note`} disabled={!editable || busy} value={level} onChange={(event) => setDraft({ ...draft, access: { ...draft.access, [area]: event.target.value as AccessLevel } })}>
-            {levels.map((option) => { const blocked = editable && !grantable.includes(option); return <option key={option} value={option} disabled={blocked}>{t.levels[option]}{blocked ? ` (${t.notGrantable})` : ""}</option>; })}
+            {offeredLevels({ area, levels, grantable }, role?.access[area]).map((option) => { const blocked = editable && !grantable.includes(option); return <option key={option} value={option} disabled={blocked}>{t.levels[option]}{blocked ? ` (${t.notGrantable})` : ""}</option>; })}
           </select>
           <p id={`access-${area}-note`}>{level === "none" ? t.areaNone : t.areas[area][level]}{role?.partial.includes(area) && level === role.access[area] ? ` ${t.partial}` : ""}</p>
         </li>;

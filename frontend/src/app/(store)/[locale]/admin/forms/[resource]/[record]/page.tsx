@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 const formResources = new Set([
   "products", "categories",
   "roles", "users", "pages", "faqs", "media", "banners", "coupons",
-  "newsletter",
 ]);
 
 export default async function AdminFormRoute({ params }: { params: Promise<{ resource: string; record: string }> }) {

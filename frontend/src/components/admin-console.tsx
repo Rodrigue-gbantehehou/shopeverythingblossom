@@ -12,7 +12,7 @@ import { getAccessMessages } from "@/lib/access-messages";
 import { canAccessAdminTab, canManageAdminTab, type Tab } from "@/lib/admin-access";
 import { AccessManager } from "./admin/roles";
 import { ProductManager, CategoryManager } from "./admin/catalog";
-import { NewsletterSubscriberExport, CmsPageManager, FaqManager, NewsletterCampaignManager } from "./admin/content";
+import { NewsletterSubscriberExport, CmsPageManager, FaqManager } from "./admin/content";
 import { DashboardManager } from "./admin/dashboard";
 import { StockManager } from "./admin/stock";
 import { MediaManager, BannerManager } from "./admin/media";
@@ -20,7 +20,7 @@ import { CustomerManager, OrderManager, CouponManager } from "./admin/sales";
 import { OrderDetailPage } from "./admin/order-detail";
 import { ContactDetailPage, CustomerDetailPage, ReviewDetailPage } from "./admin/record-details";
 import { CommerceSettingsManager } from "./commerce-settings-manager";
-import { Product, Category, CmsPage, FaqItem, Customer, Order, Media, Banner, Coupon, DashboardData, NewsletterRecord, NewsletterCampaign, ContactRecord, ReviewRecord, ListResource, Copy, tabByFormResource, adminRootPath, adminDetailPath, adminResourceFormPath, adminNavGroups, recordList, ReadOnlyRecords, AdminCanManage } from "./admin/shared";
+import { Product, Category, CmsPage, FaqItem, Customer, Order, Media, Banner, Coupon, DashboardData, NewsletterRecord, ContactRecord, ReviewRecord, ListResource, Copy, tabByFormResource, adminRootPath, adminDetailPath, adminResourceFormPath, adminNavGroups, recordList, ReadOnlyRecords, AdminCanManage } from "./admin/shared";
 
 export function AdminConsole({ locale }: { locale: Locale }) {
   const pathname = usePathname();
@@ -51,7 +51,6 @@ export function AdminConsole({ locale }: { locale: Locale }) {
   const [navSummary, setNavSummary] = useState<DashboardData | null>(null);
   const [dashboardAccessDenied, setDashboardAccessDenied] = useState(false);
   const [newsletterRecords, setNewsletterRecords] = useState<NewsletterRecord[]>([]);
-  const [newsletterCampaigns, setNewsletterCampaigns] = useState<NewsletterCampaign[]>([]);
   const [contactRecords, setContactRecords] = useState<ContactRecord[]>([]);
   const [reviewRecords, setReviewRecords] = useState<ReviewRecord[]>([]);
   const loadedPages = useRef<Record<ListResource, number>>({ products: 1, categories: 1, customers: 1, orders: 1, newsletter: 1, contacts: 1, reviews: 1, pages: 1 });
@@ -89,8 +88,7 @@ export function AdminConsole({ locale }: { locale: Locale }) {
       if (target === "banners") setBanners(await rows<Banner>("banners"));
       if (target === "coupons") setCoupons(await rows<Coupon>("coupons?page=1&size=100"));
       if (target === "newsletter") {
-        const [subscribers, campaigns] = await Promise.all([pagedRows<NewsletterRecord>("newsletter", "newsletter/subscribers"), rows<NewsletterCampaign>("newsletter/campaigns?page=1&size=100")]);
-        setNewsletterRecords(subscribers); setNewsletterCampaigns(campaigns);
+        setNewsletterRecords(await pagedRows<NewsletterRecord>("newsletter", "newsletter/subscribers"));
       }
       if (target === "contacts") setContactRecords(await pagedRows<ContactRecord>("contacts", "contact-messages"));
       if (target === "reviews") setReviewRecords(await pagedRows<ReviewRecord>("reviews"));
@@ -240,7 +238,7 @@ export function AdminConsole({ locale }: { locale: Locale }) {
       {tab === "media" && <MediaManager uploadOnly={isAdminFormPage && formRecord === "new"} media={media} m={m} refresh={() => load("media", true)} onUploaded={(uploaded) => setMedia((items) => [uploaded, ...items.filter((item) => item.path !== uploaded.path)])} reportError={reportAdminError} />}
       {tab === "banners" && <BannerManager formRecord={formRecord} banners={banners} locale={locale} canUploadMedia={accountPermissions?.includes("media.manage") === true} busy={busy} m={m} submit={submit} refresh={() => load("banners", true)} reportError={reportAdminError} />}
       {tab === "coupons" && <CouponManager formRecord={formRecord} coupons={coupons} locale={locale} busy={busy} m={m} submit={submit} />}
-      {tab === "newsletter" && <div className="admin-stack"><NewsletterCampaignManager formRecord={formRecord} campaigns={newsletterCampaigns} locale={locale} canManage={accountPermissions?.includes("newsletter.manage") === true} busy={busy} m={m} submit={submit} reportError={reportAdminError} /><div hidden={formRecord !== null}><ReadOnlyRecords title={m.adminNewsletter} note={m.newsletterAdminNote} headers={[m.email, m.language, m.consentRecorded, m.unsubscribed]} empty={m.noAdminRecords} rows={newsletterRecords.map((r) => ({ id: r.id, label: r.email, cells: [r.locale.toUpperCase(), new Date(r.consentAt).toLocaleString(locale), r.unsubscribedAt ? new Date(r.unsubscribedAt).toLocaleString(locale) : m.no] }))} loadMoreProps={{ hasMore, loadingMore, loadMore, m }} resource="newsletter" action={<NewsletterSubscriberExport locale={locale} m={m} />} /></div></div>}
+      {tab === "newsletter" && <div className="admin-stack"><div><ReadOnlyRecords title={m.adminNewsletter} note={m.newsletterAdminNote} headers={[m.email, m.language, m.consentRecorded, m.unsubscribed]} empty={m.noAdminRecords} rows={newsletterRecords.map((r) => ({ id: r.id, label: r.email, cells: [r.locale.toUpperCase(), new Date(r.consentAt).toLocaleString(locale), r.unsubscribedAt ? new Date(r.unsubscribedAt).toLocaleString(locale) : m.no] }))} loadMoreProps={{ hasMore, loadingMore, loadMore, m }} resource="newsletter" action={<NewsletterSubscriberExport locale={locale} m={m} />} /></div></div>}
       {tab === "contacts" && <div hidden={detail !== null}><ReadOnlyRecords title={m.adminContacts} note={m.contactAdminNote} headers={[m.contactName, m.email, m.contactSubject, m.adminStatus, m.createdAt, m.message, m.moderationAction]} empty={m.noAdminRecords} rows={contactRecords.map((r) => ({ id: r.id, label: r.name, cells: [r.email, r.subject, r.status, new Date(r.createdAt).toLocaleString(locale), excerpt(r.message), <select aria-label={m.moderationAction} value={r.status} disabled={busy || !canManage} onChange={(event) => void submit(`/api/v1/admin/contact-messages/${encodeURIComponent(r.id)}`, "PUT", { status: event.target.value }, m.adminSaved)}><option value="new">{m.messageStatusNew}</option><option value="read">{m.messageStatusRead}</option><option value="closed">{m.messageStatusClosed}</option></select>], viewHref: adminDetailPath(pathname, "contacts", r.id) }))} loadMoreProps={{ hasMore, loadingMore, loadMore, m }} resource="contacts" /></div>}
       {tab === "contacts" && detailSection === "contacts" && detail && <ContactDetailPage key={detail.id} id={detail.id} locale={locale} m={m} backHref={listPath} canManage={accountPermissions?.includes("contact.manage") === true} onUpdated={(updated) => setContactRecords((rows) => rows.map((row) => row.id === updated.id ? updated : row))} />}
       {tab === "reviews" && <div hidden={detail !== null}><ReadOnlyRecords title={m.adminReviews} note={m.reviewAdminNote} headers={[m.reviewTitleColumn, m.reviewContent, m.rating, m.adminStatus, m.createdAt, m.moderationAction]} empty={m.noAdminRecords} rows={reviewRecords.map((r) => ({ id: r.id, label: r.title || "—", cells: [excerpt(r.content), r.rating, r.status, new Date(r.createdAt).toLocaleString(locale), <select aria-label={m.moderationAction} value={r.status} disabled={busy || !canManage} onChange={(event) => void submit(`/api/v1/admin/reviews/${encodeURIComponent(r.id)}`, "PUT", { status: event.target.value }, m.adminSaved)}><option value="pending">{m.reviewStatusPending}</option><option value="approved">{m.reviewStatusApproved}</option><option value="rejected">{m.reviewStatusRejected}</option></select>], viewHref: adminDetailPath(pathname, "reviews", r.id) }))} loadMoreProps={{ hasMore, loadingMore, loadMore, m }} resource="reviews" /></div>}

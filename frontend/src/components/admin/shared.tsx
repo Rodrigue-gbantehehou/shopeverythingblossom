@@ -58,7 +58,7 @@ export type ListResource = "products" | "categories" | "customers" | "orders" | 
 
 export type Copy = ReturnType<typeof getMessages>;
 
-export const formResourceByTab: Partial<Record<Tab, string>> = { products: "products", categories: "categories", users: "users", pages: "pages", faqs: "faqs", media: "media", banners: "banners", coupons: "coupons", newsletter: "newsletter" };
+export const formResourceByTab: Partial<Record<Tab, string>> = { products: "products", categories: "categories", users: "users", pages: "pages", faqs: "faqs", media: "media", banners: "banners", coupons: "coupons" };
 
 export const tabByFormResource = { ...Object.fromEntries(Object.entries(formResourceByTab).map(([tab, resource]) => [resource, tab])), roles: "users" } as Record<string, Tab>;
 

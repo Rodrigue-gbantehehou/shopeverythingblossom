@@ -135,7 +135,6 @@ export function CartScreen({ locale }: { locale: Locale }) {
                 {cart.exhaustedCoupon && !couponError && <p className={styles.inlineError} role="status">{messages.couponExhaustedNotice.replace("{code}", cart.exhaustedCoupon)}</p>}
                 {couponError && <p className={styles.inlineError} role="alert">{couponError}</p>}
               </form>
-              <p className={styles.checkoutNote}>{messages.checkoutExplanation}</p>
               <a className={styles.checkoutButton} href={`/${locale}/checkout`}>{messages.checkout}</a>
             </aside>
           </div>

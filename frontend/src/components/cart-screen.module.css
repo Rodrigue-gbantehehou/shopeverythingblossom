@@ -52,8 +52,7 @@
 .couponForm button:disabled { opacity: .5; cursor: not-allowed; }
 .couponApplied { display: flex; align-items: center; gap: .4rem; margin: 0; color: var(--bs-body-color); font-size: .74rem; }
 .couponApplied button { margin-left: auto; padding: .2rem; border: 0; background: transparent; color: var(--rose-strong); text-decoration: underline; cursor: pointer; }
-.checkoutNote { margin: 1.1rem 0; color: var(--bs-body-color); font-size: .74rem; line-height: 1.65; }
-.checkoutButton { display: flex; min-height: 3rem; align-items: center; justify-content: center; padding: .8rem 1.1rem; border: 1px solid var(--cacao); border-radius: 0; background: var(--cacao); color: var(--ivory-cream); font-size: .76rem; font-weight: 650; text-align: center; }
+.checkoutButton { display: flex; min-height: 3rem; margin-top: 1.1rem; align-items: center; justify-content: center; padding: .8rem 1.1rem; border: 1px solid var(--cacao); border-radius: 0; background: var(--cacao); color: var(--ivory-cream); font-size: .76rem; font-weight: 650; text-align: center; }
 .checkoutButton:hover { background: var(--rose-nude); color: var(--cacao); }
 .backToShop { display: inline-flex; margin-top: 1.1rem; color: var(--cacao); font-size: .74rem; text-decoration: underline; text-underline-offset: .2rem; }
 

@@ -20,6 +20,7 @@ function historyLabel(entry: HistoryEntry, locale: Locale, m: Copy): { label: st
   if (note.startsWith("Awaiting verified payment") || note.startsWith("En attente de la vérification")) return { label: m.orderEventCreated, note: null };
   if (note.startsWith("Replaced by a new attempt")) return { label: m.orderEventReplaced, note: null };
   if (note.startsWith("Payment request was not accepted")) return { label: m.orderEventRefused, note: null };
+  if (note.startsWith("FeexPay answered that this network")) return { label: m.orderEventNetworkClosed, note: m.orderEventNetworkClosedNote };
   const mismatch = /^FeexPay reports a payment of (.+?) instead of (.+?)\. /.exec(note);
   if (mismatch) return { label: m.orderEventMismatch, note: m.orderEventMismatchNote.replace("{received}", mismatch[1]).replace("{expected}", mismatch[2]) };
   const duplicate = /already paid with order (\S+?)\. /.exec(note);

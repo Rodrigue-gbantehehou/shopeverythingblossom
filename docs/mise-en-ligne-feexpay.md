@@ -36,11 +36,11 @@ FEEXPAY_API_KEY=
 FEEXPAY_SHOP_ID=
 FEEXPAY_WEBHOOK_SECRET=
 FEEXPAY_CARD_ENABLED=false
-FEEXPAY_COUNTRIES=BJ
+FEEXPAY_DISABLED_COUNTRIES=
 FEEXPAY_DISABLED_NETWORKS=
 ```
 
-Utiliser une nouvelle clé API. Tant qu'une des quatre premières valeurs FeexPay manque, le paiement reste fermé. `FEEXPAY_COUNTRIES` vaut `BJ` par défaut ; ajouter un pays seulement après la confirmation de FeexPay ([règles par pays](decisions/2026-12-31-paiement-par-pays.md)).
+Utiliser une nouvelle clé API. Tant qu'une des quatre premières valeurs FeexPay manque, le paiement reste fermé. Les sept pays sont ouverts ; `FEEXPAY_DISABLED_COUNTRIES` et `FEEXPAY_DISABLED_NETWORKS` servent à en fermer ([règles par pays](decisions/2026-12-31-paiement-par-pays.md)).
 
 ## 4. Base et cache
 
@@ -91,6 +91,27 @@ Elle lit aussi le taux du naira une fois par jour : sans elle, le Nigeria reste 
 2. Payer un article à 100 F (le minimum de FeexPay) et annuler sur le téléphone : « J'ai annulé » apparaît après 15 secondes, puis la commande passe en « paiement échoué ».
 3. Payer 100 F et valider : la commande passe en « Payée, à préparer » et le panier se vide.
 4. Refaire l'essai 3 en fermant la page juste après la demande : la commande doit être mise à jour par le webhook ou la tâche planifiée.
+
+## Essai réel de chaque pays
+
+À faire par le propriétaire ou un proche qui possède un compte dans le pays, avec un article à 100 F. Tout n'a été prouvé qu'avec un FeexPay simulé avant cet essai.
+
+1. Choisir le pays et le réseau, saisir le numéro du payeur, puis payer 100 F.
+2. Vérifier que la commande passe en « Payée, à préparer », que le réseau et le montant sont justes dans « Voir », et que l'e-mail et le reçu arrivent.
+3. Dans le tableau de bord FeexPay, comparer la référence, le montant, la devise et les frais.
+4. Si « Moyens de paiement refusés par FeexPay » apparaît dans le tableau de bord, demander l'activation du réseau à FeexPay. La boutique le propose à nouveau après une heure.
+
+| Pays | Réseaux à essayer | Ce que fait le payeur |
+|---|---|---|
+| Bénin | MTN, Moov, Celtiis | valide sur le téléphone |
+| Nigeria | virement ; Pay with Bank | vire le montant exact ; valide sur la page de sa banque |
+| Togo | Togocom, Moov | valide sur le téléphone |
+| Côte d'Ivoire | MTN, Moov ; Wave, Orange, Djamo | téléphone ; page de l'opérateur |
+| Sénégal | Orange, Wave ; Free | page de l'opérateur ; téléphone |
+| Burkina Faso | Moov ; Orange ; Wave | téléphone ; code reçu avec le numéro affiché ; page de l'opérateur |
+| Congo-Brazzaville | MTN | valide sur le téléphone |
+
+Si une page d'opérateur ne s'ouvre pas, chercher « its answer cannot be shown » dans le journal d’erreurs PHP du serveur (cPanel, « Erreurs ») : le domaine reçu y est écrit et doit être ajouté à la liste autorisée. Le payeur peut alors avoir une demande ouverte chez l'opérateur ; ne pas la valider.
 
 ## Retour arrière
 

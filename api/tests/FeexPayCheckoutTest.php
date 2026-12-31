@@ -358,7 +358,7 @@ final class FeexPayCheckoutTest extends CheckoutTestCase
     public function testCardIsHiddenAndRefusedWhenDisabled(): void
     {
         $this->boot(['FEEXPAY_CARD_ENABLED' => 'false']);
-        self::assertSame(['mtn', 'moov', 'celtiis_bj'], $this->availability()['payment']['methods'][0]['channels']);
+        self::assertNotContains('card', $this->availability()['payment']['methods'][0]['channels']);
         self::assertSame('payment_method_unavailable', $this->refused(null, 'card'));
         self::assertSame([], FakeFeexPay::$requests);
     }

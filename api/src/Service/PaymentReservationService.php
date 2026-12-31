@@ -128,7 +128,7 @@ final class PaymentReservationService
             $locked = $em->find(Payment::class, $payment->getId(), LockMode::PESSIMISTIC_WRITE);
             if (!$locked instanceof Payment || $locked->getStatus() !== 'pending' || $locked->getProviderReference() !== null) return false;
             $locked->setStatus('failed')->setFailureCode($failureCode);
-            $locked->getOrder()->setStatus('payment_failed')->addStatusHistory(new \App\Entity\OrderStatusHistory('payment_failed', 'Payment request was not accepted by the provider.'));
+            $locked->getOrder()->setStatus('payment_failed')->addStatusHistory(new \App\Entity\OrderStatusHistory('payment_failed', $failureCode === \App\Payment\FeexPayProviderDefinition::NETWORK_CLOSED ? 'FeexPay answered that this network is not available for the shop.' : 'Payment request was not accepted by the provider.'));
             $this->release($locked->getOrder());
             $em->flush();
             return true;

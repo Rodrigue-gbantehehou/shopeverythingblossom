@@ -8,7 +8,9 @@ use App\Entity\OrderItem;
 use App\Entity\Product;
 use App\Entity\ProductReview;
 use App\Entity\User;
+use App\Payment\FeexPayCatalog;
 use App\Service\ApiResponseFactory;
+use App\Service\CommerceSettingsService;
 use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -27,7 +29,7 @@ final class AdminDashboardController
     #[Route('', name: 'summary', methods: ['GET'])]
     #[IsGranted('permission.dashboard.read', statusCode: Response::HTTP_FORBIDDEN)]
     #[OA\Get(path: '/api/v1/admin/dashboard', operationId: 'getAdminDashboard', summary: 'Get aggregate administration metrics', tags: ['Administration'], security: [['Bearer' => []]], responses: [new OA\Response(response: 200, description: 'Order and customer aggregates')])]
-    public function summary(EntityManagerInterface $em, ApiResponseFactory $responses): JsonResponse
+    public function summary(EntityManagerInterface $em, ApiResponseFactory $responses, CommerceSettingsService $commerce): JsonResponse
     {
         $orderRepo = $em->getRepository(CustomerOrder::class);
         $ordersByStatus = $orderRepo->createQueryBuilder('o')
@@ -113,6 +115,7 @@ final class AdminDashboardController
             'recentOrders' => $recentOrders,
             'lowStock' => $lowStock,
             'lowStockThreshold' => self::LOW_STOCK_THRESHOLD,
+            'refusedNetworks' => array_map(static fn (string $channel): array => ['en' => FeexPayCatalog::label($channel, 'en'), 'fr' => FeexPayCatalog::label($channel, 'fr')], array_keys($commerce->refusedNetworks('-24 hours'))),
             'pending' => ['contacts' => $newContacts, 'reviews' => $pendingReviews],
             'bestSellers' => array_map(static fn (array $row): array => ['productId' => $row['productId'], 'productName' => $row['productName'], 'quantitySold' => (int) $row['quantitySold'], 'imagePath' => $coverPaths[(string) $row['productId']] ?? null], $bestSellers),
         ]);

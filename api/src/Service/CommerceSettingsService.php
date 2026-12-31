@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Entity\Payment;
 use App\Entity\SiteSetting;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Payment\FeexPayCatalog;
@@ -13,6 +14,8 @@ final class CommerceSettingsService
 {
     private const SETTINGS_KEY = 'commerce.settings';
     private const CREDENTIALS_KEY = 'commerce.payment_credentials';
+    /** A network that FeexPay refuses for the shop is hidden this long, then offered again. */
+    private const NETWORK_PAUSE = '-1 hour';
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly PaymentProviderRegistry $providers,
@@ -39,8 +42,8 @@ final class CommerceSettingsService
         private readonly string $feexPayWebhookSecret,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(bool:FEEXPAY_CARD_ENABLED)%')]
         private readonly bool $feexPayCardEnabled,
-        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:FEEXPAY_COUNTRIES)%')]
-        private readonly string $feexPayCountries,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:FEEXPAY_DISABLED_COUNTRIES)%')]
+        private readonly string $feexPayDisabledCountries,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:FEEXPAY_DISABLED_NETWORKS)%')]
         private readonly string $feexPayDisabledNetworks,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%env(string:CHECKOUT_PAYMENT_PROVIDERS)%')]
@@ -57,22 +60,47 @@ final class CommerceSettingsService
     }
 
     /**
-     * Networks open for new payments. A country is open when FEEXPAY_COUNTRIES names it, and Nigeria also needs a recent
-     * naira rate. FEEXPAY_DISABLED_NETWORKS closes single networks. Cards need an approved "Cards KYB" file at FeexPay.
+     * Networks open for new payments. Every country is open unless FEEXPAY_DISABLED_COUNTRIES names it, and Nigeria also
+     * needs a recent naira rate. FEEXPAY_DISABLED_NETWORKS closes single networks, and a network that FeexPay has just
+     * refused for the shop is paused. Cards need an approved "Cards KYB" file at FeexPay.
      *
      * @return list<string>
      */
     public function feexPayChannels(): array
     {
-        $countries = self::codes($this->feexPayCountries);
-        $disabled = self::codes($this->feexPayDisabledNetworks);
+        $closed = self::codes($this->feexPayDisabledCountries);
+        $disabled = [...self::codes($this->feexPayDisabledNetworks), ...array_keys($this->refusedNetworks(self::NETWORK_PAUSE))];
         $channels = [];
         foreach (FeexPayCatalog::countries() as $country) {
-            if (!in_array(strtolower($country), $countries, true) || (FeexPayCatalog::country($country)['currency'] === NairaRateService::CURRENCY && $this->nairaRate->current() === null)) continue;
+            if (in_array(strtolower($country), $closed, true) || (FeexPayCatalog::country($country)['currency'] === NairaRateService::CURRENCY && $this->nairaRate->current() === null)) continue;
             array_push($channels, ...array_values(array_diff(array_keys(FeexPayCatalog::country($country)['networks']), $disabled)));
         }
 
         return $this->feexPayCardEnabled ? [...$channels, FeexPayProviderDefinition::CARD] : $channels;
+    }
+
+    /**
+     * Networks that FeexPay refused for the shop itself, never for a customer, and that it has not accepted since.
+     * Read from the attempts: only a request refused before any transaction existed has this code and no reference.
+     *
+     * @return array<string, \DateTimeImmutable> time of the last refusal by network
+     */
+    public function refusedNetworks(string $since): array
+    {
+        $rows = $this->entityManager->getRepository(Payment::class)->createQueryBuilder('payment')
+            ->select('payment.channel AS channel, payment.createdAt AS createdAt, payment.providerReference AS reference')
+            ->andWhere('payment.provider = :provider')->andWhere('payment.createdAt >= :since')->andWhere('payment.channel IS NOT NULL')
+            ->andWhere('payment.providerReference IS NOT NULL OR (payment.status = :failed AND payment.failureCode = :closed)')
+            ->setParameter('provider', FeexPayProviderDefinition::CODE)->setParameter('since', new \DateTimeImmutable($since))
+            ->setParameter('failed', 'failed')->setParameter('closed', FeexPayProviderDefinition::NETWORK_CLOSED)
+            ->orderBy('payment.createdAt', 'ASC')->getQuery()->getArrayResult();
+        $refused = [];
+        foreach ($rows as $row) {
+            unset($refused[$row['channel']]);
+            if ($row['reference'] === null) $refused[$row['channel']] = $row['createdAt'];
+        }
+
+        return $refused;
     }
 
     /**

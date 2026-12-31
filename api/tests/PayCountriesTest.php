@@ -10,20 +10,121 @@ use PHPUnit\Framework\Attributes\DataProvider;
 /** Payments from the other countries of FeexPay. The cart is worth 4,000 F CFA. */
 final class PayCountriesTest extends CheckoutTestCase
 {
-    private const ALL = 'BJ,NG,TG,CI,SN,BF,CG';
-
-    public function testOnlyBeninIsOpenByDefault(): void
+    public function testEveryCountryIsOpenWithItsOwnNetworks(): void
     {
-        foreach (['NG', 'TG', 'CI', 'SN', 'BF', 'CG'] as $code) self::assertNull($this->payCountry($code), $code);
-        self::assertSame(['mtn', 'moov', 'celtiis_bj'], array_column($this->payCountry('BJ')['networks'], 'code'));
-        self::assertSame('payment_method_unavailable', $this->refused('90000055', 'togocom_tg'));
-        self::assertSame([], FakeFeexPay::$requests);
-        self::assertSame(10, $this->stock());
+        $this->openNigeria();
+        $networks = [
+            'BJ' => ['mtn', 'moov', 'celtiis_bj'], 'NG' => ['bank_transfer_ng', 'pay_with_bank_ng'], 'TG' => ['togocom_tg', 'moov_tg'],
+            'CI' => ['mtn_ci', 'moov_ci', 'wave_ci', 'orange_ci', 'djamo_ci'], 'SN' => ['orange_sn', 'wave_sn', 'free_sn'],
+            'BF' => ['moov_bf', 'orange_bf', 'wave_bf'], 'CG' => ['mtn_cg'],
+        ];
+        foreach ($networks as $country => $codes) self::assertSame($codes, array_column($this->payCountry($country)['networks'], 'code'), $country);
     }
 
-    public function testCountriesAndNetworksAreOpenedByTheServerConfiguration(): void
+    /** Answers documented by FeexPay for a network that is closed for the shop. */
+    #[DataProvider('closedNetworkAnswers')]
+    public function testANetworkRefusedForTheShopIsHiddenForAnHour(int $status, array $answer): void
     {
-        $this->boot(['FEEXPAY_COUNTRIES' => ' bj, CI ,CG', 'FEEXPAY_DISABLED_NETWORKS' => 'moov_ci, djamo_ci']);
+        FakeFeexPay::$nextPost = [$status, $answer];
+        $intent = $this->pay('90000055', 'togocom_tg');
+        self::assertSame(['failed', 'network_unavailable'], [$intent['paymentStatus'], $this->payment($intent)->getFailureCode()]);
+        self::assertSame(['payment_failed', 10], [$this->order($intent)->getStatus(), $this->stock()]);
+        self::assertSame('FeexPay answered that this network is not available for the shop.', $this->em()->getConnection()->fetchOne("SELECT note FROM order_status_history WHERE status = 'payment_failed'"));
+
+        self::assertSame(['moov_tg'], array_column($this->payCountry('TG')['networks'], 'code'));
+        self::assertSame('payment_method_unavailable', $this->refused('90000055', 'togocom_tg'));
+        self::assertSame(['togocom_tg'], array_keys(static::getContainer()->get(\App\Service\CommerceSettingsService::class)->refusedNetworks('-24 hours')));
+        // The cart is intact: another network works at once.
+        self::assertSame('pending', $this->pay('99000055', 'moov_tg')['paymentStatus']);
+
+        $this->em()->getConnection()->executeStatement("UPDATE payment SET created_at = ? WHERE channel = 'togocom_tg'", [(new \DateTimeImmutable('-61 minutes'))->format('Y-m-d H:i:s')]);
+        self::assertSame(['togocom_tg', 'moov_tg'], array_column($this->payCountry('TG')['networks'], 'code'));
+    }
+
+    public static function closedNetworkAnswers(): iterable
+    {
+        yield 'not configured' => [404, ['message' => 'TOGOCOM TG channel not configured']];
+        yield 'not supported' => [400, ['code' => 'NETWORK_UNAVAILABLE']];
+        yield 'maintenance' => [503, ['code' => 'NETWORK_UNAVAILABLE']];
+        yield 'blocked' => [403, ['code' => 'ACCESS_DENIED']];
+    }
+
+    #[DataProvider('otherRefusals')]
+    public function testOtherRefusalsHideNothing(int $status, array $answer, string $expected): void
+    {
+        FakeFeexPay::$nextPost = [$status, $answer];
+        $intent = $this->pay('90000055', 'togocom_tg');
+        self::assertSame($expected, $this->payment($intent)->getStatus());
+        self::assertSame(['togocom_tg', 'moov_tg'], array_column($this->payCountry('TG')['networks'], 'code'));
+    }
+
+    public static function otherRefusals(): iterable
+    {
+        yield 'shop not found' => [404, ['message' => 'Merchant or Shop not found'], 'failed'];
+        yield 'wrong key' => [401, ['code' => 'UNAUTHORIZED'], 'failed'];
+        yield 'server address' => [403, ['code' => 'IP_NOT_ALLOWED'], 'failed'];
+        yield 'wrong number' => [400, ['code' => 'ERR_INVALID_PHONE_NUMBER'], 'failed'];
+        yield 'provider error' => [502, [], 'pending'];
+        yield 'too many requests' => [429, [], 'pending'];
+        yield 'unknown outcome' => [422, [], 'pending'];
+    }
+
+    public function testACustomerFailureHidesNothing(): void
+    {
+        foreach (['LOW_BALANCE_OR_PAYEE_LIMIT_REACHED_OR_NOT_ALLOWED', 'REJECTED', 'TIMEOUT', 'NETWORK_UNAVAILABLE'] as $reason) {
+            $intent = $this->pay('90000055', 'togocom_tg');
+            FakeFeexPay::settle($this->reference($intent), 'FAILED', $reason);
+            self::assertSame('failed', $this->poll($intent)['paymentStatus'], $reason);
+            self::assertCount(2, $this->payCountry('TG')['networks'], $reason);
+        }
+    }
+
+    /** Complete journey of every network in both languages: failure, success, e-mail and receipt. */
+    #[DataProvider('everyNetwork')]
+    public function testFailureThenSuccessWithEmailAndReceipt(string $channel, ?string $phone, string $locale): void
+    {
+        $this->openNigeria();
+        $emails = [];
+        static::getContainer()->get('event_dispatcher')->addListener(\Symfony\Component\Mailer\Event\SentMessageEvent::class, static function ($event) use (&$emails): void { $emails[] = $event->getMessage()->getOriginalMessage(); });
+        $extra = match ($channel) {
+            'orange_bf' => ['feexPay' => ['channel' => $channel, 'phone' => $phone, 'code' => '918273']],
+            'pay_with_bank_ng' => ['feexPay' => ['channel' => $channel, 'bankCode' => '100004']],
+            default => [],
+        };
+        $failed = $this->pay($phone, $channel, $extra);
+        FakeFeexPay::settle($this->reference($failed), 'FAILED', 'REJECTED');
+        $state = $this->poll($failed);
+        self::assertSame(['failed', 'declined', 10], [$state['paymentStatus'], $state['failureCode'], $this->stock()]);
+        self::assertSame([], $emails);
+
+        $paid = $this->pay($phone, $channel, $extra);
+        $this->em()->getConnection()->executeStatement('UPDATE customer_order SET locale = ?', [$locale]);
+        FakeFeexPay::settle($this->reference($paid), 'SUCCESSFUL');
+        self::assertSame('paid', $this->poll($paid)['paymentStatus']);
+        self::assertSame(['processing', 8], [$this->order($paid)->getStatus(), $this->stock()]);
+        self::assertCount(1, $emails);
+        foreach ([(string) $emails[0]->getHtmlBody(), (string) $emails[0]->getTextBody()] as $body) self::assertStringContainsString(\App\Payment\FeexPayCatalog::label($channel, $locale), html_entity_decode($body, ENT_QUOTES));
+        self::assertStringStartsWith('%PDF-', $emails[0]->getAttachments()[0]->getBody());
+    }
+
+    public static function everyNetwork(): iterable
+    {
+        $networks = [['mtn', '0166000055'], ['moov', '0195000055'], ['celtiis_bj', '0140000055'], ['bank_transfer_ng', null], ['pay_with_bank_ng', null], ['orange_bf', '70000055'],
+            ...array_map(static fn (array $row): array => [$row[0], $row[1]], array_values([...iterator_to_array(self::phoneNetworks()), ...iterator_to_array(self::pageNetworks())]))];
+        foreach ($networks as [$channel, $phone]) foreach (['fr', 'en'] as $locale) yield $channel.' '.$locale => [$channel, $phone, $locale];
+    }
+
+    private function openNigeria(): void
+    {
+        $em = $this->em();
+        $em->getConnection()->executeStatement("DELETE FROM site_setting WHERE setting_key = 'payment.naira_rate'");
+        $em->persist(new \App\Entity\SiteSetting('payment.naira_rate', ['rate' => 222315, 'date' => (new \DateTimeImmutable('-1 hour'))->format(DATE_ATOM)]));
+        $em->flush();
+    }
+
+    public function testTheServerConfigurationOnlyClosesCountriesAndNetworks(): void
+    {
+        $this->boot(['FEEXPAY_DISABLED_COUNTRIES' => ' tg, NG', 'FEEXPAY_DISABLED_NETWORKS' => 'moov_ci, djamo_ci']);
         self::assertNull($this->payCountry('TG'));
         self::assertSame(['mtn_ci', 'wave_ci', 'orange_ci'], array_column($this->payCountry('CI')['networks'], 'code'));
         self::assertSame(['XAF', 4000, '242'], [$this->payCountry('CG')['currency'], $this->payCountry('CG')['amountMinor'], $this->payCountry('CG')['dialCode']]);
@@ -33,7 +134,6 @@ final class PayCountriesTest extends CheckoutTestCase
     #[DataProvider('phoneNetworks')]
     public function testApprovalOnThePhone(string $channel, string $phone, string $sent, string $currency): void
     {
-        $this->boot(['FEEXPAY_COUNTRIES' => self::ALL]);
         $intent = $this->pay($phone, $channel);
         $request = $this->lastPost();
         self::assertStringEndsWith('/requesttopay/'.$channel, $request['url']);
@@ -62,7 +162,6 @@ final class PayCountriesTest extends CheckoutTestCase
     #[DataProvider('pageNetworks')]
     public function testPaymentPage(string $channel, string $phone, string $host, array $urls): void
     {
-        $this->boot(['FEEXPAY_COUNTRIES' => self::ALL]);
         $intent = $this->pay($phone, $channel);
         self::assertSame($host, parse_url((string) $intent['redirectUrl'], PHP_URL_HOST));
         $body = $this->lastPost()['body'];
@@ -91,7 +190,6 @@ final class PayCountriesTest extends CheckoutTestCase
 
     public function testAPageOfAnotherNetworkIsRefused(): void
     {
-        $this->boot(['FEEXPAY_COUNTRIES' => self::ALL]);
         foreach (['https://pay.djamo.com/c/1', 'https://pay.wave.com.evil.example/c/1', 'http://pay.wave.com/c/1'] as $url) {
             FakeFeexPay::$paymentUrl = $url;
             $intent = $this->pay('770000055', 'wave_sn');
@@ -102,7 +200,6 @@ final class PayCountriesTest extends CheckoutTestCase
 
     public function testOrangeBurkinaNeedsACodeThatIsNeverKept(): void
     {
-        $this->boot(['FEEXPAY_COUNTRIES' => self::ALL]);
         self::assertSame('#144*4*6*4000#', array_column($this->payCountry('BF')['networks'], null, 'code')['orange_bf']['ussd']);
         self::assertSame('payment_code_invalid', $this->refused('70000055', 'orange_bf'));
         self::assertSame([], FakeFeexPay::$requests);
@@ -118,7 +215,6 @@ final class PayCountriesTest extends CheckoutTestCase
 
     public function testALostAnswerNeverSendsTheRequestWithoutItsCode(): void
     {
-        $this->boot(['FEEXPAY_COUNTRIES' => self::ALL]);
         FakeFeexPay::$nextPost = [503, []];
         $intent = $this->pay('70000055', 'orange_bf', ['feexPay' => ['channel' => 'orange_bf', 'phone' => '70000055', 'code' => '918273']]);
         self::assertSame('pending', $this->poll($intent)['paymentStatus']);
@@ -127,7 +223,6 @@ final class PayCountriesTest extends CheckoutTestCase
 
     public function testTheCurrencyOfTheCountryIsChecked(): void
     {
-        $this->boot(['FEEXPAY_COUNTRIES' => self::ALL]);
         foreach ([['mtn_cg', '066000055', 'XOF'], ['mtn_ci', '0500000055', 'XAF']] as [$channel, $phone, $wrong]) {
             $intent = $this->pay($phone, $channel);
             FakeFeexPay::$transactions[$this->reference($intent)]['currency'] = $wrong;
@@ -140,7 +235,6 @@ final class PayCountriesTest extends CheckoutTestCase
 
     public function testNumbersOfAnotherCountryAreRefused(): void
     {
-        $this->boot(['FEEXPAY_COUNTRIES' => self::ALL]);
         self::assertSame('mobile_money_phone_invalid', $this->refused('+229 01 66 00 00 55', 'togocom_tg'));
         self::assertSame('mobile_money_phone_invalid', $this->refused('90000055', 'mtn_ci'));
         self::assertSame([], FakeFeexPay::$requests);

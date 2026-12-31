@@ -8,7 +8,8 @@
 
 - Le client choisit le pays depuis lequel il paie. Le choix est prérempli par l'adresse de livraison, jamais par l'adresse IP, et reste modifiable. Il ne crée aucune zone de livraison.
 - La liste unique des pays et réseaux est `api/src/Payment/FeexPayCatalog.php`. Le checkout, les contrôles, les e-mails et l'administration la lisent.
-- `FEEXPAY_COUNTRIES` ouvre les pays (`BJ` par défaut). `FEEXPAY_DISABLED_NETWORKS` ferme des réseaux précis. Un pays n'est ouvert qu'après confirmation de FeexPay pour le compte de la boutique. Aucune page ni entrée de menu n'est ajoutée.
+- Les sept pays sont ouverts par défaut (demande du propriétaire du 2026-12-31, qui remplace « seul le Bénin est ouvert »). `FEEXPAY_DISABLED_COUNTRIES` et `FEEXPAY_DISABLED_NETWORKS` servent seulement à en fermer. Aucune page ni entrée de menu n'est ajoutée.
+- Si FeexPay répond qu'un réseau est fermé pour la boutique (`NETWORK_UNAVAILABLE`, 403 `ACCESS_DENIED`, ou 404 « channel not configured »), la tentative est close sans débit, le panier et le stock sont rendus, et le réseau est masqué une heure. Le tableau de bord et l'historique de la commande le signalent. Un refus du client, une erreur de clé ou de boutique et une réponse incertaine ne masquent rien.
 - Les prix et les statistiques restent en F CFA (XOF).
 
 | Pays | Devise | Réseaux et parcours |
@@ -41,8 +42,8 @@ Coris et B-MO (Bénin) ne sont pas intégrés.
 - Virement : le compte, le montant et l'heure limite sont affichés, y compris après un rechargement. Le stock est gardé 10 minutes de plus que l'heure limite.
 - Un paiement d'un autre montant ne valide pas la commande ; il est inscrit dans son historique, à vérifier avec FeexPay.
 
-## Ouvrir un pays
+## Fermer un pays
 
-Dans `api/.env.local` : `FEEXPAY_COUNTRIES=BJ,NG`, puis vider le cache. Wave demande d'abord l'activation du compte Wave dans le tableau de bord FeexPay.
+Dans `api/.env.local` : `FEEXPAY_DISABLED_COUNTRIES=NG,CG` par exemple, puis vider le cache. Wave demande d'abord l'activation du compte Wave dans le tableau de bord FeexPay.
 
-À confirmer avant d'ouvrir le Nigeria : retrait des nairas vers le Bénin, taux et frais.
+À confirmer avec FeexPay : réseaux actifs sur le compte ; pour le Nigeria, retrait des nairas vers le Bénin, taux et frais.

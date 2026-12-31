@@ -22,7 +22,7 @@
         <server name="FEEXPAY_SHOP_ID" value="shop_fake" force="true" />
         <server name="FEEXPAY_WEBHOOK_SECRET" value="fxp_whsec_fake" force="true" />
         <server name="FEEXPAY_CARD_ENABLED" value="true" force="true" />
-        <server name="FEEXPAY_COUNTRIES" value="BJ" force="true" />
+        <server name="FEEXPAY_DISABLED_COUNTRIES" value="" force="true" />
         <server name="FEEXPAY_DISABLED_NETWORKS" value="" force="true" />
     </php>
 

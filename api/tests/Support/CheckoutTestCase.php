@@ -51,7 +51,7 @@ abstract class CheckoutTestCase extends WebTestCase
     protected function tearDown(): void
     {
         parent::tearDown();
-        foreach (['FEEXPAY_CARD_ENABLED' => 'true', 'FEEXPAY_ENV' => 'sandbox', 'FEEXPAY_COUNTRIES' => 'BJ', 'FEEXPAY_DISABLED_NETWORKS' => ''] as $name => $value) $_SERVER[$name] = $_ENV[$name] = $value;
+        foreach (['FEEXPAY_CARD_ENABLED' => 'true', 'FEEXPAY_ENV' => 'sandbox', 'FEEXPAY_DISABLED_COUNTRIES' => '', 'FEEXPAY_DISABLED_NETWORKS' => ''] as $name => $value) $_SERVER[$name] = $_ENV[$name] = $value;
     }
 
     protected function boot(array $env = []): void

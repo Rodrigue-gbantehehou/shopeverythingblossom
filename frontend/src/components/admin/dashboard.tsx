@@ -26,7 +26,9 @@ export function DashboardManager({ data, locale, m, onNavigate, onCreateProduct,
   const periods = data.salesByPeriod;
   const toPrepare = countOf("processing", "paid_stock_review");
   const lowStock = data.lowStock ?? [];
+  const refusedNetworks = data.refusedNetworks ?? [];
   const todo = [
+    { key: "payments", count: refusedNetworks.length, title: m.dashRefusedNetworks, hint: m.dashRefusedNetworksHint.replace("{networks}", refusedNetworks.map((name) => name[locale]).join(", ")), go: () => onNavigate("orders"), show: canViewOrders },
     { key: "orders", count: toPrepare, title: m.dashOrdersToPrepare, hint: m.dashOrdersToPrepareHint, go: () => onNavigate("orders"), show: canViewOrders },
     { key: "contacts", count: data.pending?.contacts ?? 0, title: m.dashNewMessages, hint: m.dashNewMessagesHint, go: () => onNavigate("contacts"), show: true },
     { key: "reviews", count: data.pending?.reviews ?? 0, title: m.dashPendingReviews, hint: m.dashPendingReviewsHint, go: () => onNavigate("reviews"), show: true },

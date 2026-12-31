@@ -57,6 +57,9 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
     }
 
     /** Card payments accept foreign customers, so other countries must give the international prefix. */
+    /** Failure code of a request refused because the network is not open for the shop. Such an attempt has no provider reference. */
+    public const NETWORK_CLOSED = 'network_unavailable';
+
     public static function normalizeCardPhone(string $phone): ?string
     {
         $benin = self::normalizePhone($phone);
@@ -244,7 +247,10 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
 
         $code = is_string($body['code'] ?? null) ? $body['code'] : '';
         $this->logger->warning('FeexPay refused a payment request.', ['http_status' => $statusCode, 'code' => $code, 'order_id' => $request->orderId]);
-        $networkDown = str_contains($code, 'NETWORK_UNAVAILABLE');
+        // The documented answers that mean "this network is closed for the shop". A shop, key or server error is not one of them.
+        $message = is_string($body['message'] ?? null) ? $body['message'] : '';
+        $networkDown = str_contains($code, 'NETWORK_UNAVAILABLE') || ($statusCode === 403 && str_contains($code, 'ACCESS_DENIED'))
+            || ($statusCode === 404 && preg_match('/channel not configured/i', $message) === 1);
         // 422 means that this key already belongs to a transaction, so its outcome is still unknown.
         $definitive = $networkDown || ($statusCode >= 400 && $statusCode < 500 && !in_array($statusCode, [408, 409, 422, 429], true));
         return new FeexPayRequestException(
@@ -252,7 +258,7 @@ final class FeexPayProviderDefinition extends ProviderDefinition implements Paym
             definitive: $definitive,
             serverError: $statusCode >= 500,
             failureCode: match (true) {
-                $networkDown => 'network_unavailable',
+                $networkDown => self::NETWORK_CLOSED,
                 str_contains($code, 'OTP') => 'code_invalid',
                 str_contains($code, 'PHONE_NUMBER'), str_contains($code, 'TEST_NUMBER') => 'invalid_number',
                 in_array($statusCode, [401, 403, 404], true), $statusCode >= 500 => 'provider_unavailable',

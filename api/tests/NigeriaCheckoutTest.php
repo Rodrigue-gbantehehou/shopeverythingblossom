@@ -18,7 +18,7 @@ final class NigeriaCheckoutTest extends CheckoutTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->boot(['FEEXPAY_COUNTRIES' => 'BJ,NG']);
+        $this->boot(['FEEXPAY_DISABLED_COUNTRIES' => '']);
         static::getContainer()->get('cache.app')->clear();
         $this->rate(self::RATE);
     }

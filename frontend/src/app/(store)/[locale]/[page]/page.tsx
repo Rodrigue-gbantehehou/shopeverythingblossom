@@ -20,6 +20,16 @@ const pageTitles = {
 type InfoPage = keyof typeof pageTitles;
 function isInfoPage(value: string): value is InfoPage { return Object.hasOwn(pageTitles, value); }
 
+/** Plain text from the admin: "## " starts a heading and lines starting with "- " form a list. */
+function CmsBody({ body }: { body: string }) {
+  return body.trim().split(/\r?\n\s*\n/).map((block, index) => {
+    const lines = block.trim().split(/\r?\n/);
+    if (lines.length === 1 && lines[0].startsWith("## ")) return <h2 key={index}>{lines[0].slice(3)}</h2>;
+    if (lines.every((line) => line.startsWith("- "))) return <ul key={index}>{lines.map((line, item) => <li key={item}>{line.slice(2)}</li>)}</ul>;
+    return <p key={index}>{block}</p>;
+  });
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ locale: string; page: string }> }): Promise<Metadata> {
   const { locale, page } = await params;
   if (!isLocale(locale)) return {};
@@ -176,7 +186,7 @@ export default async function InformationPage({ params }: { params: Promise<{ lo
     </section>
   </main>;
 
-  if (cmsPage && (page === "about" || page === "shipping" || page === "returns" || page === "privacy" || page === "terms" || page === "promotions")) return <main id="main-content" className={`ds-page ${styles.infoShell}`}>{intro(cmsPage.title)}<article className={styles.prose}>{cmsPage.body.split(/\n\s*\n/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</article>{backLink}</main>;
+  if (cmsPage && (page === "about" || page === "shipping" || page === "returns" || page === "privacy" || page === "terms" || page === "promotions")) return <main id="main-content" className={`ds-page ${styles.infoShell}`}>{intro(cmsPage.title)}<article className={styles.prose}><CmsBody body={cmsPage.body} /></article>{backLink}</main>;
 
   return <main id="main-content" className={`ds-page ${styles.infoShell}`}>{intro(messages[pageTitles[page]])}<p className={styles.prose} role="status">{messages.informationNotPublished}</p>{backLink}</main>;
 }

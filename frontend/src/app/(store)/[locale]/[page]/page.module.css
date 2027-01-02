@@ -34,6 +34,10 @@ a.contactMethod:focus-visible { outline: 2px solid var(--cacao); outline-offset:
 /* FAQ, about, shipping, returns, privacy, terms */
 .prose { max-width: 46rem; }
 .prose p, p.prose { margin: 0 0 1.1rem; font-size: 1rem; line-height: 1.75; }
+.prose h2 { margin: 2.2rem 0 .8rem; color: var(--cacao); font-family: var(--font-editorial, Georgia, serif); font-size: clamp(1.25rem, 1.8vw, 1.55rem); font-weight: 600; line-height: 1.25; }
+.prose > h2:first-child { margin-top: 0; }
+.prose ul { margin: 0 0 1.1rem; padding-left: 1.25rem; list-style: disc; }
+.prose li { margin-bottom: .45rem; font-size: 1rem; line-height: 1.7; }
 .faqList { max-width: 52rem; margin-bottom: 2rem; border-top: 1px solid rgb(78 5 25 / 14%); }
 .faqItem { border-bottom: 1px solid rgb(78 5 25 / 14%); }
 .faqItem summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem 0; color: var(--cacao); font-family: var(--font-editorial, Georgia, serif); font-size: clamp(1.05rem, 1.4vw, 1.25rem); font-weight: 600; cursor: pointer; list-style: none; }

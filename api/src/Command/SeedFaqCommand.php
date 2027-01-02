@@ -26,16 +26,16 @@ final class SeedFaqCommand extends Command
             'fr' => ['question' => 'Où se trouve Blossom Treasure Cosmetics ?', 'answer' => 'Blossom Treasure Cosmetics est une boutique en ligne basée à Cotonou, au Bénin.'],
         ],
         'destinations' => [
-            'en' => ['question' => 'Where do you deliver?', 'answer' => 'We deliver in Benin and ship to Nigeria, Ghana, Togo, Côte d’Ivoire and other destinations. Please contact us to confirm delivery availability for your location before ordering.'],
-            'fr' => ['question' => 'Où livrez-vous ?', 'answer' => 'Nous livrons au Bénin et expédions vers le Nigeria, le Ghana, le Togo, la Côte d’Ivoire et d’autres destinations. Contactez-nous pour confirmer la disponibilité de la livraison dans votre zone avant de commander.'],
+            'en' => ['question' => 'Where do you deliver?', 'answer' => PublishShopPoliciesCommand::FAQ['destinations']['en']],
+            'fr' => ['question' => 'Où livrez-vous ?', 'answer' => PublishShopPoliciesCommand::FAQ['destinations']['fr']],
         ],
         'orders' => [
-            'en' => ['question' => 'How do I place an order?', 'answer' => 'Orders are placed on shopeverythingblossom.com. Add the products you want to your cart and follow the instructions shown by the shop. If checkout is temporarily unavailable, contact us for help.'],
-            'fr' => ['question' => 'Comment passer une commande ?', 'answer' => 'Les commandes se passent sur shopeverythingblossom.com. Ajoutez les produits souhaités au panier et suivez les instructions affichées par la boutique. Si le paiement est temporairement indisponible, contactez-nous.'],
+            'en' => ['question' => 'How do I place an order?', 'answer' => PublishShopPoliciesCommand::FAQ['orders']['en']],
+            'fr' => ['question' => 'Comment passer une commande ?', 'answer' => PublishShopPoliciesCommand::FAQ['orders']['fr']],
         ],
         'delivery-cost' => [
-            'en' => ['question' => 'Are delivery costs included in the online payment?', 'answer' => 'No. Delivery arrangements and their cost are agreed with you after the order. The online payment covers the products and any discount shown at checkout; it does not include a delivery charge.'],
-            'fr' => ['question' => 'Les frais de livraison sont-ils inclus dans le paiement en ligne ?', 'answer' => 'Non. Les modalités et le montant de la livraison sont convenus avec vous après la commande. Le paiement en ligne couvre les produits et les réductions affichées au paiement ; il n’inclut pas les frais de livraison.'],
+            'en' => ['question' => 'Are delivery costs included in the online payment?', 'answer' => PublishShopPoliciesCommand::FAQ['delivery-cost']['en']],
+            'fr' => ['question' => 'Les frais de livraison sont-ils inclus dans le paiement en ligne ?', 'answer' => PublishShopPoliciesCommand::FAQ['delivery-cost']['fr']],
         ],
         'payment' => [
             'en' => ['question' => 'Which payment methods can I use?', 'answer' => 'The payment methods available for your order are shown at checkout. Please use only the payment options presented by the shop.'],
@@ -46,8 +46,8 @@ final class SeedFaqCommand extends Command
             'fr' => ['question' => 'Comment vous contacter au sujet d’un produit ou d’une commande ?', 'answer' => 'Écrivez-nous sur WhatsApp au +229 01 51 31 39 44 ou par e-mail à ebereemmanuel072@gmail.com. Pour une question sur une commande, ajoutez sa référence à votre message.'],
         ],
         'returns' => [
-            'en' => ['question' => 'What should I do if I have a question about a return or refund?', 'answer' => 'Contact us before sending an item back or assuming that a refund is available. We will review your order and confirm the applicable options with you.'],
-            'fr' => ['question' => 'Que faire si j’ai une question sur un retour ou un remboursement ?', 'answer' => 'Contactez-nous avant de renvoyer un article ou de considérer qu’un remboursement est possible. Nous examinerons votre commande et vous confirmerons les options applicables.'],
+            'en' => ['question' => 'What should I do if I have a question about a return or refund?', 'answer' => PublishShopPoliciesCommand::FAQ['returns']['en']],
+            'fr' => ['question' => 'Que faire si j’ai une question sur un retour ou un remboursement ?', 'answer' => PublishShopPoliciesCommand::FAQ['returns']['fr']],
         ],
     ];
 

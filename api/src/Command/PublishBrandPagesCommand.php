@@ -16,8 +16,8 @@ final class PublishBrandPagesCommand extends Command
 {
     private const PAGES = [
         'about' => [
-            'en' => ['About Blossom Treasure Cosmetics', "Blossom Treasure Cosmetics is an online store selling skincare and beauty products. Based in Cotonou, Benin, we deliver in Benin and ship to Nigeria, Ghana, Togo, Côte d’Ivoire and other destinations.\n\nOrders are placed on shopeverythingblossom.com."],
-            'fr' => ['À propos de Blossom Treasure Cosmetics', "Blossom Treasure Cosmetics est une boutique en ligne de produits de soin de la peau et de beauté. Basée à Cotonou, au Bénin, la boutique livre au Bénin et expédie vers le Nigeria, le Ghana, le Togo, la Côte d’Ivoire et d’autres destinations.\n\nLes commandes se passent sur shopeverythingblossom.com."],
+            'en' => ['About Blossom Treasure Cosmetics', "Blossom Treasure Cosmetics is an online store selling skincare and beauty products. Based in Cotonou, Benin, we deliver in Benin and ship to Nigeria, Ghana, Togo and Côte d’Ivoire.\n\nOrders are placed on shopeverythingblossom.com."],
+            'fr' => ['À propos de Blossom Treasure Cosmetics', "Blossom Treasure Cosmetics est une boutique en ligne de produits de soin de la peau et de beauté. Basée à Cotonou, au Bénin, la boutique livre au Bénin et expédie vers le Nigeria, le Ghana, le Togo et la Côte d’Ivoire.\n\nLes commandes se passent sur shopeverythingblossom.com."],
         ],
         'contact' => [
             'en' => ['Contact Blossom Treasure Cosmetics', "WhatsApp: +229 01 51 31 39 44\nEmail: ebereemmanuel072@gmail.com\n\nOnline skincare products store based in Cotonou, Benin."],

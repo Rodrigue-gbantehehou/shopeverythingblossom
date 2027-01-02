@@ -29,11 +29,11 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
   const messages = getMessages(locale);
   const localized = (path: string) => `/${locale}${path}`;
 
-  const [contact, about, shipping, returns, privacy, terms, promotions, faqs] = await Promise.all([
+  const [contact, about, shipping, returns, privacy, terms, legal, promotions, faqs] = await Promise.all([
     getPublishedCmsPage("contact", locale),
-    ...(["about", "shipping", "returns", "privacy", "terms", "promotions"] as const).map((key) => getPublishedCmsPage(key, locale)),
+    ...(["about", "shipping", "returns", "privacy", "terms", "legal", "promotions"] as const).map((key) => getPublishedCmsPage(key, locale)),
     getPublishedFaqs(locale),
-  ]) as [Awaited<ReturnType<typeof getPublishedCmsPage>>, unknown, unknown, unknown, unknown, unknown, unknown, unknown[]];
+  ]) as [Awaited<ReturnType<typeof getPublishedCmsPage>>, unknown, unknown, unknown, unknown, unknown, unknown, unknown, unknown[]];
 
   const contactLines = (contact?.body ?? "").split("\n");
   const email = contactLines.find((line) => /e-?mail/i.test(line))?.replace(/^.*?e-?mail\s*:?\s*/i, "").trim() || null;
@@ -59,6 +59,7 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
       Boolean(about) && { label: messages.aboutPage, href: localized("/about") },
       Boolean(privacy) && { label: messages.privacyPage, href: localized("/privacy") },
       Boolean(terms) && { label: messages.termsPage, href: localized("/terms") },
+      Boolean(legal) && { label: messages.legalPage, href: localized("/legal") },
     ]) },
   ].filter((column) => column.links.length > 0);
 

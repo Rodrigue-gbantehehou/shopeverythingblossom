@@ -33,6 +33,7 @@ final class PublicContentController
         $response = $responses->success([
             'key' => $page->getKey(), 'locale' => $translation->getLocale(), 'title' => $translation->getTitle(),
             'body' => $translation->getBody(), 'seoTitle' => $translation->getSeoTitle(), 'seoDescription' => $translation->getSeoDescription(),
+            'updatedAt' => $page->getPublishedAt()?->format(\DATE_ATOM),
         ]);
         $response->headers->set('Cache-Control', 'public, max-age=300, s-maxage=300');
         return $response;

@@ -16,7 +16,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * Rules given by the shop on 2027-01-02. In a page body, "## " starts a heading and "- " a list entry.
  * Texts edited in the administration are kept: only missing pages, untouched drafts and initial FAQ answers are written.
  */
-#[AsCommand(name: 'app:content:publish-policies', description: 'Publish the delivery, returns and terms pages and update the matching FAQ answers, without replacing edited texts.')]
+#[AsCommand(name: 'app:content:publish-policies', description: 'Publish the delivery, returns, terms, privacy and legal pages and update the matching FAQ answers, without replacing edited texts.')]
 final class PublishShopPoliciesCommand extends Command
 {
     private const DRAFT_PREFIXES = ['DRAFT —', 'BROUILLON —'];
@@ -41,6 +41,17 @@ final class PublishShopPoliciesCommand extends Command
         'fr' => 'En payant, vous acceptez cette politique.',
     ];
 
+    private const PRIVACY = [
+        'en' => "We explain here what information Blossom Treasure Cosmetics collects on shopeverythingblossom.com, and why.\n\n## Information we collect\n\n- When you order: your name, phone number, email address, delivery address and the products ordered.\n- When you create an account: your email address, your password (stored encrypted, we cannot read it) and the addresses you save.\n- When you subscribe to the newsletter: your email address and your language.\n- When you write to us or leave a review: your message and your contact details.\n- For security: sign-ins, orders and payment attempts are recorded with their date, IP address and type of device.\n\n## Why we use it\n\nWe use this information to prepare and deliver your orders, follow payments, answer you, protect the site and, if you subscribed, send you our news. We do not sell it.\n\n## Payment\n\nPayments are handled by FeexPay. We send FeexPay the information needed for the payment, such as the amount and your phone number. We never store bank card details.\n\n## Who receives it\n\nOnly the people and services that need it: our team, FeexPay for the payment, the delivery person for your parcel, and our web host.\n\n## How long we keep it\n\n- Security records: 12 months, then they are deleted automatically.\n- Account and orders: as long as they are needed to manage your account and follow your orders.\n- Newsletter: until you unsubscribe or ask us to remove you.\n\n## Cookies\n\nThe site uses only the storage it needs to work: signing in, cart, wishlist and your cookie choices. You can change your choices at any time from the bottom of the page.\n\n## Your rights\n\nYou can ask to see, correct or delete your information. Write to us at ebereemmanuel072@gmail.com or on WhatsApp at +229 01 51 31 39 44. We may keep what we need to follow an order or meet a legal obligation.",
+        'fr' => "Nous expliquons ici quelles informations Blossom Treasure Cosmetics recueille sur shopeverythingblossom.com, et pourquoi.\n\n## Informations recueillies\n\n- Quand vous commandez : votre nom, votre téléphone, votre adresse e-mail, votre adresse de livraison et les produits commandés.\n- Quand vous créez un compte : votre adresse e-mail, votre mot de passe (enregistré chiffré, nous ne pouvons pas le lire) et les adresses que vous enregistrez.\n- Quand vous vous inscrivez à la newsletter : votre adresse e-mail et votre langue.\n- Quand vous nous écrivez ou laissez un avis : votre message et vos coordonnées.\n- Pour la sécurité : les connexions, les commandes et les essais de paiement sont enregistrés avec leur date, l’adresse IP et le type d’appareil.\n\n## Pourquoi nous les utilisons\n\nCes informations servent à préparer et livrer vos commandes, suivre les paiements, vous répondre, protéger le site et, si vous êtes inscrit, vous envoyer nos nouveautés. Nous ne les vendons pas.\n\n## Paiement\n\nLes paiements sont traités par FeexPay. Nous lui transmettons les informations nécessaires au paiement, comme le montant et votre numéro de téléphone. Nous n’enregistrons jamais de données de carte bancaire.\n\n## Qui les reçoit\n\nSeulement les personnes et services qui en ont besoin : notre équipe, FeexPay pour le paiement, le livreur pour votre colis et notre hébergeur.\n\n## Durée de conservation\n\n- Données de sécurité : 12 mois, puis elles sont effacées automatiquement.\n- Compte et commandes : tant qu’elles sont utiles pour gérer votre compte et suivre vos commandes.\n- Newsletter : jusqu’à votre désinscription ou votre demande de retrait.\n\n## Cookies\n\nLe site utilise seulement ce qui est nécessaire à son fonctionnement : connexion, panier, favoris et vos choix de cookies. Vous pouvez modifier ces choix à tout moment en bas de page.\n\n## Vos droits\n\nVous pouvez demander à consulter, corriger ou effacer vos informations. Écrivez-nous à ebereemmanuel072@gmail.com ou sur WhatsApp au +229 01 51 31 39 44. Nous pouvons garder ce qui est nécessaire au suivi d’une commande ou à une obligation légale.",
+    ];
+
+    /** Only what the site already shows: the shop's registered name and number are not known here. */
+    private const LEGAL = [
+        'en' => "## Publisher of the site\n\n- Shop: Blossom Treasure Cosmetics\n- Activity: online store selling skincare and beauty products\n- City: Cotonou, Benin\n- WhatsApp: +229 01 51 31 39 44\n- Email: ebereemmanuel072@gmail.com\n\n## Hosting\n\nThe site is hosted by o2switch, France (www.o2switch.fr).\n\n## Payment\n\nOnline payments are handled by FeexPay.\n\n## Other information\n\nOrders follow the Terms of use and sale. The use of your personal information is explained on the Privacy page. Both are linked at the bottom of the site.",
+        'fr' => "## Éditeur du site\n\n- Boutique : Blossom Treasure Cosmetics\n- Activité : vente en ligne de produits de soin de la peau et de beauté\n- Ville : Cotonou, Bénin\n- WhatsApp : +229 01 51 31 39 44\n- E-mail : ebereemmanuel072@gmail.com\n\n## Hébergement\n\nLe site est hébergé par o2switch, France (www.o2switch.fr).\n\n## Paiement\n\nLes paiements en ligne sont traités par FeexPay.\n\n## Autres informations\n\nLes commandes suivent les Conditions d’utilisation et de vente. L’utilisation de vos informations personnelles est expliquée sur la page Confidentialité. Les liens vers ces deux pages sont en bas du site.",
+    ];
+
     /** @var array<string, array<string, array{title: string, parts: list<string>, seoDescription: string}>> */
     private const PAGES = [
         'shipping' => [
@@ -54,6 +65,14 @@ final class PublishShopPoliciesCommand extends Command
         'terms' => [
             'en' => ['title' => 'Terms of use and sale', 'parts' => ['These terms apply to orders placed on shopeverythingblossom.com.', self::ORDER_STEPS['en'], self::DELIVERY['en'], self::AFTER_SALE['en'], self::ACCEPTANCE['en']], 'seoDescription' => 'Terms for orders on shopeverythingblossom.com: ordering, delivery, cancellation, refund and replacement.'],
             'fr' => ['title' => 'Conditions d’utilisation et de vente', 'parts' => ['Ces conditions s’appliquent aux commandes passées sur shopeverythingblossom.com.', self::ORDER_STEPS['fr'], self::DELIVERY['fr'], self::AFTER_SALE['fr'], self::ACCEPTANCE['fr']], 'seoDescription' => 'Conditions des commandes sur shopeverythingblossom.com : commande, livraison, annulation, remboursement et remplacement.'],
+        ],
+        'privacy' => [
+            'en' => ['title' => 'Privacy', 'parts' => [self::PRIVACY['en']], 'seoDescription' => 'What information the shop collects, why, how long it is kept and how to ask for its correction or deletion.'],
+            'fr' => ['title' => 'Confidentialité', 'parts' => [self::PRIVACY['fr']], 'seoDescription' => 'Quelles informations la boutique recueille, pourquoi, combien de temps, et comment demander leur correction ou leur effacement.'],
+        ],
+        'legal' => [
+            'en' => ['title' => 'Legal notice', 'parts' => [self::LEGAL['en']], 'seoDescription' => 'Publisher, contact details and hosting of shopeverythingblossom.com.'],
+            'fr' => ['title' => 'Mentions légales', 'parts' => [self::LEGAL['fr']], 'seoDescription' => 'Éditeur, coordonnées et hébergement de shopeverythingblossom.com.'],
         ],
     ];
 

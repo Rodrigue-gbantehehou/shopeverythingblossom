@@ -16,8 +16,11 @@ const pageTitles = {
   returns: "returnsPage",
   privacy: "privacyPage",
   terms: "termsPage",
+  legal: "legalPage",
 } as const;
 type InfoPage = keyof typeof pageTitles;
+/** Pages that show the date of their last update. */
+const datedPages: InfoPage[] = ["shipping", "returns", "privacy", "terms", "legal"];
 function isInfoPage(value: string): value is InfoPage { return Object.hasOwn(pageTitles, value); }
 
 /** Plain text from the admin: "## " starts a heading and lines starting with "- " form a list. */
@@ -34,7 +37,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const { locale, page } = await params;
   if (!isLocale(locale)) return {};
   if (!isInfoPage(page)) return privatePageMetadata(getMessages(locale).notFoundTitle.replace(/\.$/, ""));
-  const cmsPage = ["about", "contact", "shipping", "returns", "privacy", "terms", "promotions"].includes(page)
+  const cmsPage = ["about", "contact", "shipping", "returns", "privacy", "terms", "legal", "promotions"].includes(page)
     ? await getPublishedCmsPage(page, locale)
     : null;
   const publishedFaqs = page === "faq" ? await getPublishedFaqs(locale) : null;
@@ -51,7 +54,7 @@ export default async function InformationPage({ params }: { params: Promise<{ lo
   const { locale, page } = await params;
   if (!isLocale(locale) || !isInfoPage(page)) notFound();
   const messages = getMessages(locale);
-  const cmsPage = ["about", "contact", "shipping", "returns", "privacy", "terms", "promotions"].includes(page)
+  const cmsPage = ["about", "contact", "shipping", "returns", "privacy", "terms", "legal", "promotions"].includes(page)
     ? await getPublishedCmsPage(page, locale)
     : null;
   const faqs = page === "faq" ? await getPublishedFaqs(locale) : [];
@@ -186,7 +189,11 @@ export default async function InformationPage({ params }: { params: Promise<{ lo
     </section>
   </main>;
 
-  if (cmsPage && (page === "about" || page === "shipping" || page === "returns" || page === "privacy" || page === "terms" || page === "promotions")) return <main id="main-content" className={`ds-page ${styles.infoShell}`}>{intro(cmsPage.title)}<article className={styles.prose}><CmsBody body={cmsPage.body} /></article>{backLink}</main>;
+  const lastUpdated = cmsPage?.updatedAt && datedPages.includes(page)
+    ? messages.lastUpdatedOn.replace("{date}", new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Africa/Porto-Novo" }).format(new Date(cmsPage.updatedAt)))
+    : undefined;
+
+  if (cmsPage && (page === "about" || page === "shipping" || page === "returns" || page === "privacy" || page === "terms" || page === "legal" || page === "promotions")) return <main id="main-content" className={`ds-page ${styles.infoShell}`}>{intro(cmsPage.title, lastUpdated)}<article className={styles.prose}><CmsBody body={cmsPage.body} /></article>{backLink}</main>;
 
   return <main id="main-content" className={`ds-page ${styles.infoShell}`}>{intro(messages[pageTitles[page]])}<p className={styles.prose} role="status">{messages.informationNotPublished}</p>{backLink}</main>;
 }

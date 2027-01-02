@@ -9,6 +9,8 @@ export type PublishedCmsPage = {
   body: string;
   seoTitle: string | null;
   seoDescription: string | null;
+  /** Last time the page was saved while published. */
+  updatedAt?: string | null;
 };
 
 export type PublishedFaq = {

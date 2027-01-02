@@ -39,6 +39,8 @@ class CmsPage
     public function getId(): string { return $this->id; }
     public function getKey(): string { return $this->key; }
     public function isPublished(): bool { return $this->published; }
+    /** Each save of a published page sets it again, so it is also the date of its last update. */
+    public function getPublishedAt(): ?\DateTimeImmutable { return $this->publishedAt; }
     public function publish(?\DateTimeImmutable $at = null): self { $this->published = true; $this->publishedAt = $at ?? new \DateTimeImmutable(); return $this; }
     public function unpublish(): self { $this->published = false; return $this; }
     /** @return Collection<int, CmsPageTranslation> */

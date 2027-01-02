@@ -62,6 +62,8 @@ Photos, bandeau cookies, réponses 404, données pour Google et newsletter : voi
 
 Commande, livraison, annulation et remboursement : voir [`decisions/2027-01-02-regles-commande-livraison-retours.md`](decisions/2027-01-02-regles-commande-livraison-retours.md).
 
+Prix fixes en naira et en cedi par produit : voir [`decisions/2027-01-02-prix-fixes-par-pays.md`](decisions/2027-01-02-prix-fixes-par-pays.md).
+
 Sections de l'accueil sous le hero : voir [`decisions/2026-12-31-accueil-sections.md`](decisions/2026-12-31-accueil-sections.md).
 
 Le propriétaire a étendu Sikaluxart comme référence visuelle à tout le frontend tout en maintenant la palette Blossom et les règles métier/API ; voir [`decisions/2026-12-02-design-sikaluxart-frontend.md`](decisions/2026-12-02-design-sikaluxart-frontend.md).

@@ -23,7 +23,7 @@
     <tr{% if not converted_amount %} class="due"{% endif %}><td>{{ converted_amount ? 'Total' : (fr ? 'Total payé' : 'Total paid') }}</td><td class="number">{{ total }}</td></tr>
     {% if converted_amount %}<tr class="due"><td>{{ fr ? 'Payé en nairas' : 'Paid in naira' }}</td><td class="number">{{ converted_amount }}</td></tr>{% endif %}
   </table>
-  {% if converted_amount %}<p>{{ fr ? 'Taux utilisé :' : 'Rate used:' }} {{ converted_rate }}{% if converted_fees %}<br>{{ fr ? 'dont frais de paiement :' : 'including payment fees:' }} {{ converted_fees }}{% endif %}</p>{% endif %}
+  {% if converted_rate or converted_fees %}<p>{% if converted_rate %}{{ fr ? 'Taux utilisé :' : 'Rate used:' }} {{ converted_rate }}{% if converted_fees %}<br>{% endif %}{% endif %}{% if converted_fees %}{{ fr ? 'dont frais de paiement :' : 'including payment fees:' }} {{ converted_fees }}{% endif %}</p>{% endif %}
   {% if order_status == 'paid_refund_due' %}<p class="note">{{ fr ? 'Ce paiement concerne des articles déjà payés. La boutique vous contactera pour vous le rembourser.' : 'This payment is for items you had already paid for. The store will contact you to refund it.' }}</p>
   {% elseif not shipping %}<p class="note">{{ fr ? 'La livraison n’est pas incluse dans ce montant. La boutique vous contactera pour convenir de la livraison et de son prix.' : 'Delivery is not included in this amount. The store will contact you to agree on delivery and its price.' }}</p>{% endif %}
 {% endblock %}

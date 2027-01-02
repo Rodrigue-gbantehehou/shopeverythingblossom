@@ -17,6 +17,8 @@ use Symfony\Component\Validator\Constraints as Assert;
         new OA\Property(property: 'packageQuantity', type: 'string', maxLength: 80, nullable: true),
         new OA\Property(property: 'priceMinor', type: 'integer', nullable: true, minimum: 0, description: 'Sale price in XOF minor units; null means the product is not currently for sale.'),
         new OA\Property(property: 'promotionPriceMinor', type: 'integer', nullable: true, minimum: 0, description: 'Optional promotional unit price in XOF minor units.'),
+        new OA\Property(property: 'priceNgnMinor', type: 'integer', nullable: true, minimum: 100, multipleOf: 100, description: 'Optional fixed unit price in kobo, whole naira only; null means converted at the daily rate.'),
+        new OA\Property(property: 'priceGhsMinor', type: 'integer', nullable: true, minimum: 1, description: 'Optional fixed unit price in pesewas. Saved only: no payment from Ghana exists yet.'),
         new OA\Property(property: 'stockQuantity', type: 'integer', minimum: 0),
         new OA\Property(property: 'imagePath', type: 'string', nullable: true, maxLength: 255, pattern: '^/media/[a-f0-9]{32}\\.(jpg|png|webp)$', description: 'Optional path of an uploaded image from the managed media library.'),
         new OA\Property(property: 'removeImage', type: 'boolean', description: 'Remove the current managed image when true. Omit or use false to preserve it.'),
@@ -67,6 +69,11 @@ final readonly class SaveProductInput
         public ?int $promotionPriceMinor = null,
         #[Assert\PositiveOrZero]
         public int $stockQuantity = 0,
+        #[Assert\Range(min: 100, max: 1_000_000_000)]
+        #[Assert\DivisibleBy(100)]
+        public ?int $priceNgnMinor = null,
+        #[Assert\Range(min: 1, max: 1_000_000_000)]
+        public ?int $priceGhsMinor = null,
     ) {
     }
 }

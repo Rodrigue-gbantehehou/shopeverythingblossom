@@ -57,12 +57,16 @@ class Payment
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $lastCheckedAt = null;
 
-    /** Hundredths of a naira for 1,000 F CFA, frozen when the attempt is created. Null when paid in the order currency. */
+    /** Hundredths of a naira for 1,000 F CFA, frozen when the attempt is created. Null when nothing was converted. */
     #[ORM\Column(nullable: true)]
     private ?int $exchangeRate = null;
 
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $exchangeRateDate = null;
+
+    /** Total of the order, in its own currency, when the attempt was created. Null for the attempts made before 2027-01-02. */
+    #[ORM\Column(nullable: true)]
+    private ?int $orderTotalMinor = null;
 
     /** Nigeria only: chosen bank, or temporary account to credit. @var array<string, int|string>|null */
     #[ORM\Column(type: 'json', nullable: true)]
@@ -98,6 +102,8 @@ class Payment
     public function getPayerPhone(): ?string { return $this->payerPhone; }
     public function getChannel(): ?string { return $this->channel; }
     public function setExchangeRate(?int $rate, ?\DateTimeImmutable $date): self { $this->exchangeRate = $rate; $this->exchangeRateDate = $date; return $this; }
+    public function setOrderTotalMinor(int $amount): self { $this->orderTotalMinor = $amount; return $this; }
+    public function getOrderTotalMinor(): ?int { return $this->orderTotalMinor; }
     public function getExchangeRate(): ?int { return $this->exchangeRate; }
     public function getExchangeRateDate(): ?\DateTimeImmutable { return $this->exchangeRateDate; }
     /** @param array<string, int|string>|null $details */

@@ -97,6 +97,37 @@ final readonly class NairaRateService
         return intdiv($xof * $rate + 99_999, 100_000) * 100;
     }
 
+    /**
+     * Kobo to pay for a cart: the fixed naira price of each product that has one, the rate of the day for the others.
+     * A fixed price is used as it is, whatever the F CFA promotion. A coupon takes off the same share as in F CFA.
+     *
+     * @param array<string, mixed> $cart cart as given by CartService::serializeForApi()
+     *
+     * @return array{amount: int, converted: bool} converted: the rate was used for at least one article
+     */
+    public static function cartTotal(array $cart, int $rate): array
+    {
+        $totals = $cart['totalsByCurrency'][0];
+        if (array_filter(array_column($cart['items'], 'fixedNgnMinor')) === []) return ['amount' => self::convert($totals['totalMinor'], $rate), 'converted' => true];
+
+        // In thousandths of a kobo, so that nothing is rounded before the total.
+        $sum = $eligible = $eligibleXof = 0;
+        $converted = false;
+        foreach ($cart['items'] as $item) {
+            $fixed = $item['fixedNgnMinor'] ?? null;
+            $converted = $converted || $fixed === null;
+            $line = $item['quantity'] * ($fixed === null ? $item['unitPrice']['amountMinor'] * $rate : $fixed * 1000);
+            $sum += $line;
+            // Coupons do not apply to articles on promotion.
+            if ($item['unitPrice']['amountMinor'] !== $item['regularUnitPrice']['amountMinor']) continue;
+            $eligible += $line;
+            $eligibleXof += $item['lineTotal']['amountMinor'];
+        }
+        if ($eligibleXof > 0) $sum -= intdiv(intdiv($eligible, 1000) * $totals['couponDiscountMinor'], $eligibleXof) * 1000;
+
+        return ['amount' => intdiv($sum + 99_999, 100_000) * 100, 'converted' => $converted];
+    }
+
     /** Naira for 1,000 F CFA. */
     public static function format(int $rate): string
     {

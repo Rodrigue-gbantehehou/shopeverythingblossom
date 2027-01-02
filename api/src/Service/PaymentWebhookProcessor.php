@@ -189,10 +189,12 @@ final class PaymentWebhookProcessor
         );
     }
 
-    /** The amount must come from the total of this order: unchanged in both CFA francs, or at the rate frozen on the attempt in naira. */
+    /** The amount must come from the total of this order: unchanged since the attempt was created. */
     private function isPriceOfOrder(Payment $payment, CustomerOrder $order): bool
     {
         if (strtoupper($payment->getCurrency()) === strtoupper($order->getCurrency()) || ($payment->getCurrency() === 'XAF' && $order->getCurrency() === 'XOF')) return $payment->getAmountMinor() === $order->getTotalMinor();
+
+        if ($payment->getOrderTotalMinor() !== null) return $payment->getOrderTotalMinor() === $order->getTotalMinor();
 
         return $payment->getCurrency() === NairaRateService::CURRENCY && $order->getCurrency() === 'XOF' && $payment->getExchangeRate() !== null
             && $payment->getAmountMinor() === NairaRateService::convert($order->getTotalMinor(), $payment->getExchangeRate());

@@ -180,7 +180,7 @@ final class OrderNotificationSender
         }
 
         $discount = array_sum($order->getItems()->map(static fn (OrderItem $item): int => $item->getLineTotalMinor())->toArray()) + $order->getShippingMinor() - $order->getTotalMinor();
-        $converted = $payment !== null && $payment->getExchangeRate() !== null;
+        $converted = $payment !== null && $payment->getCurrency() === NairaRateService::CURRENCY;
 
         return [
             'order_number' => $order->getOrderNumber(),
@@ -195,7 +195,7 @@ final class OrderNotificationSender
             'total' => $this->money($order->getTotalMinor(), $order->getCurrency(), $locale),
             'network' => $payment?->getChannel() === null ? null : FeexPayCatalog::label($payment->getChannel(), $locale),
             'converted_amount' => $converted ? $this->money($payment->getChargedMinor(), $payment->getCurrency(), $locale) : null,
-            'converted_rate' => $converted ? $this->money(1000, 'XOF', $locale).' = '.$this->money($payment->getExchangeRate(), $payment->getCurrency(), $locale) : null,
+            'converted_rate' => $converted && $payment->getExchangeRate() !== null ? $this->money(1000, 'XOF', $locale).' = '.$this->money($payment->getExchangeRate(), $payment->getCurrency(), $locale) : null,
             'converted_fees' => $converted && $payment->getChargedMinor() > $payment->getAmountMinor() ? $this->money($payment->getChargedMinor() - $payment->getAmountMinor(), $payment->getCurrency(), $locale) : null,
         ];
     }

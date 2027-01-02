@@ -19,8 +19,8 @@ Address : {{ address }}
 {% endfor %}{% if discount %}Discount : -{{ discount }}
 {% endif %}{{ converted_amount ? 'Total' : 'Total paid' }}: {{ total }}
 {% if converted_amount %}Paid in naira: {{ converted_amount }}
-Rate used: {{ converted_rate }}
-{% if converted_fees %}including payment fees: {{ converted_fees }}
+{% if converted_rate %}Rate used: {{ converted_rate }}
+{% endif %}{% if converted_fees %}including payment fees: {{ converted_fees }}
 {% endif %}{% endif %}{% if network %}Paid with {{ network }}
 {% endif %}
 

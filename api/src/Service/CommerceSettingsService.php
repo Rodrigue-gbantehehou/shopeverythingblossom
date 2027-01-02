@@ -107,21 +107,25 @@ final class CommerceSettingsService
      * Countries a customer can pay this total from, with the amount in their currency. An open country that cannot be paid
      * from right now (no naira rate, every network refused by FeexPay) stays in the list as unavailable.
      *
+     * @param array<string, mixed>|null $cart
+     *
      * @return list<array<string, mixed>>
      */
-    public function payCountries(?int $totalXof, string $locale): array
+    public function payCountries(?array $cart, string $locale): array
     {
-        if (($totalXof ?? 0) < 1 || !in_array('feexpay', array_column($this->publicPaymentOptions(), 'code'), true)) return [];
+        $totalXof = $cart['totalsByCurrency'][0]['totalMinor'] ?? 0;
+        if ($totalXof < 1 || !in_array('feexpay', array_column($this->publicPaymentOptions(), 'code'), true)) return [];
         $closed = self::codes($this->feexPayDisabledCountries);
         if (!in_array('ng', $closed, true)) $this->nairaRate->refreshIfDue();
         $open = $this->feexPayChannels();
         $switchedOff = self::codes($this->feexPayDisabledNetworks);
         $rate = $this->nairaRate->current();
+        $naira = $rate === null ? null : NairaRateService::cartTotal($cart, $rate['rate']);
         $countries = [];
         foreach (FeexPayCatalog::countries() as $code) {
             $country = FeexPayCatalog::country($code);
             $isNaira = $country['currency'] === NairaRateService::CURRENCY;
-            $amount = $isNaira && $rate !== null ? NairaRateService::convert((int) $totalXof, $rate['rate']) : (int) $totalXof;
+            $amount = $isNaira && $naira !== null ? $naira['amount'] : $totalXof;
             $networks = [];
             foreach (array_keys($country['networks']) as $channel) {
                 if (!in_array($channel, $open, true) || !FeexPayCatalog::acceptsAmount($channel, $amount)) continue;
@@ -134,7 +138,7 @@ final class CommerceSettingsService
             $countries[] = [
                 'code' => $code, 'name' => $country['name'][$locale === 'fr' ? 'fr' : 'en'], 'currency' => $country['currency'], 'amountMinor' => $unavailable && $isNaira ? null : $amount, 'unavailable' => $unavailable,
                 'dialCode' => $country['dial'], 'phonePattern' => $country['phone'], 'phoneExample' => $country['example'],
-                'rate' => $isNaira && $rate !== null ? ['ngnPerThousandXof' => NairaRateService::format($rate['rate']), 'date' => $rate['date']->format(DATE_ATOM)] : null,
+                'rate' => $isNaira && ($naira['converted'] ?? false) ? ['ngnPerThousandXof' => NairaRateService::format($rate['rate']), 'date' => $rate['date']->format(DATE_ATOM)] : null,
                 'networks' => $networks,
             ];
         }
@@ -149,7 +153,7 @@ final class CommerceSettingsService
         if($cart===null)$blockers[]='cart_not_found';elseif($items===[])$blockers[]='cart_empty';if($items!==[]&&!$valid)$blockers[]='cart_item_unavailable';
         $blockers=array_merge($blockers,$this->checkoutBlockers());$methods=$this->publicPaymentOptions();if($methods!==[]&&count(array_filter($methods,static fn(array $m):bool=>in_array('XOF',$m['currencies'],true)))===0)$blockers[]='payment_currency_unsupported';
         $total=$cart['totalsByCurrency'][0]['totalMinor']??null;
-        return ['available'=>$blockers===[],'itemsValid'=>$valid,'shipping'=>$this->shippingQuote(),'paymentMethods'=>array_map(static fn(array $m):array=>['code'=>$m['code'],'publicKey'=>$m['publicKey'],'sandbox'=>$m['sandbox'],'currencies'=>$m['currencies'],'channels'=>$m['channels']],$methods),'payCountries'=>$this->payCountries($total,$locale),'payableTotals'=>$cart===null?null:[['currency'=>'XOF','amountMinor'=>$total]],'blockers'=>array_values(array_unique($blockers))];
+        return ['available'=>$blockers===[],'itemsValid'=>$valid,'shipping'=>$this->shippingQuote(),'paymentMethods'=>array_map(static fn(array $m):array=>['code'=>$m['code'],'publicKey'=>$m['publicKey'],'sandbox'=>$m['sandbox'],'currencies'=>$m['currencies'],'channels'=>$m['channels']],$methods),'payCountries'=>$this->payCountries($cart,$locale),'payableTotals'=>$cart===null?null:[['currency'=>'XOF','amountMinor'=>$total]],'blockers'=>array_values(array_unique($blockers))];
     }
 
     /** @return list<string> */

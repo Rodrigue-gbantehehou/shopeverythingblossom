@@ -27,6 +27,14 @@ class Product
     #[ORM\Column(type: 'integer', nullable: true)]
     private ?int $promotionPriceMinor = null;
 
+    /** Fixed price in kobo for payments in naira. Null: converted at the rate of the day. */
+    #[ORM\Column(nullable: true)]
+    private ?int $priceNgnMinor = null;
+
+    /** Fixed price in pesewas. Saved only: no payment from Ghana exists yet. */
+    #[ORM\Column(nullable: true)]
+    private ?int $priceGhsMinor = null;
+
     #[ORM\Column(type: 'integer', options: ['default' => 0])]
     private int $stockQuantity = 0;
 
@@ -94,6 +102,10 @@ class Product
     public function setPriceMinor(?int $priceMinor): self { $this->priceMinor = $priceMinor; $this->touch(); return $this; }
     public function getPromotionPriceMinor(): ?int { return $this->promotionPriceMinor; }
     public function setPromotionPriceMinor(?int $promotionPriceMinor): self { $this->promotionPriceMinor = $promotionPriceMinor; $this->touch(); return $this; }
+    public function getPriceNgnMinor(): ?int { return $this->priceNgnMinor; }
+    public function setPriceNgnMinor(?int $amount): self { $this->priceNgnMinor = $amount; $this->touch(); return $this; }
+    public function getPriceGhsMinor(): ?int { return $this->priceGhsMinor; }
+    public function setPriceGhsMinor(?int $amount): self { $this->priceGhsMinor = $amount; $this->touch(); return $this; }
     public function getStockQuantity(): int { return $this->stockQuantity; }
     public function setStockQuantity(int $stockQuantity): self { $this->stockQuantity = $stockQuantity; $this->touch(); return $this; }
     public function getBrand(): ?string { return $this->brand; }

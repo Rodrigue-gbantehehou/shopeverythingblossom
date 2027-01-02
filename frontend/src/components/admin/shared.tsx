@@ -16,7 +16,7 @@ export const AdminCanManage = createContext(true);
 
 export type Translation = { name: string; description: string | null; seoTitle: string | null; seoDescription: string | null };
 
-export type Product = { id: string; slug: string; brand: string | null; barcode: string | null; packageQuantity: string | null; priceMinor: number | null; promotionPriceMinor: number | null; stockQuantity: number; active: boolean; featured: boolean; coverImagePath?: string | null; managedImagePath?: string | null; translations: Record<string, Translation>; categories: { id: string; slug: string }[] };
+export type Product = { id: string; slug: string; brand: string | null; barcode: string | null; packageQuantity: string | null; priceMinor: number | null; promotionPriceMinor: number | null; priceNgnMinor: number | null; priceGhsMinor: number | null; stockQuantity: number; active: boolean; featured: boolean; coverImagePath?: string | null; managedImagePath?: string | null; translations: Record<string, Translation>; categories: { id: string; slug: string }[] };
 
 export type Category = { id: string; slug: string; icon: string | null; active: boolean; parentId: string | null; translations: Record<string, Translation> };
 

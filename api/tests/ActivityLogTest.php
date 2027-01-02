@@ -213,6 +213,22 @@ final class ActivityLogTest extends CheckoutTestCase
         self::assertSame([], $this->lines());
     }
 
+    public function testCountryPricesAreCheckedSavedAndLoggedInTheirCurrency(): void
+    {
+        $body = ['slug' => 'fictional-soap', 'active' => true, 'featured' => false, 'categoryIds' => [], 'translations' => ['en' => ['name' => 'Fictional soap']], 'priceMinor' => 2500, 'promotionPriceMinor' => 2000, 'stockQuantity' => 10];
+        $this->admin('PUT', '/products/'.$this->productId, $body);
+        $this->emptyLog();
+        // FeexPay only takes whole naira.
+        $this->admin('PUT', '/products/'.$this->productId, $body + ['priceNgnMinor' => 590_050]);
+        self::assertResponseStatusCodeSame(422);
+        $this->admin('PUT', '/products/'.$this->productId, $body + ['priceNgnMinor' => 590_000, 'priceGhsMinor' => 4_900]);
+        self::assertResponseIsSuccessful();
+        $saved = json_decode((string) $this->client->getResponse()->getContent(), true)['data'];
+        self::assertSame([590_000, 4_900], [$saved['priceNgnMinor'], $saved['priceGhsMinor']]);
+        [$line] = $this->lines();
+        self::assertSame(['priceNgnMinor' => 'NGN', 'priceGhsMinor' => 'GHS'], array_column($line['changes'], 'currency', 'field'));
+    }
+
     public function testLongTextsKeepThePartThatChanged(): void
     {
         $long = str_repeat('é', 5000);

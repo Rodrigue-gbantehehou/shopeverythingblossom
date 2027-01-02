@@ -75,6 +75,8 @@ final class ProductManagementService
             ->setPackageQuantity($this->nullableTrim($input->packageQuantity))
             ->setPriceMinor($input->priceMinor)
             ->setPromotionPriceMinor($input->promotionPriceMinor)
+            ->setPriceNgnMinor($input->priceNgnMinor)
+            ->setPriceGhsMinor($input->priceGhsMinor)
             ->setStockQuantity($input->stockQuantity)
             ->replaceCategories($categories);
         $this->applyTranslations($product, $input->translations);
@@ -109,6 +111,8 @@ final class ProductManagementService
             ->setPackageQuantity($this->nullableTrim($input->packageQuantity))
             ->setPriceMinor($input->priceMinor)
             ->setPromotionPriceMinor($input->promotionPriceMinor)
+            ->setPriceNgnMinor($input->priceNgnMinor)
+            ->setPriceGhsMinor($input->priceGhsMinor)
             ->setStockQuantity($input->stockQuantity)
             ->replaceCategories($categories);
         $this->applyTranslations($product, $input->translations);
@@ -312,6 +316,8 @@ final class ProductManagementService
             'packageQuantity' => $product->getPackageQuantity(),
             'priceMinor' => $product->getPriceMinor(),
             'promotionPriceMinor' => $product->getPromotionPriceMinor(),
+            'priceNgnMinor' => $product->getPriceNgnMinor(),
+            'priceGhsMinor' => $product->getPriceGhsMinor(),
             'stockQuantity' => $product->getStockQuantity(),
             'dataSource' => $product->getDataSourceName() === null ? null : [
                 'name' => $product->getDataSourceName(),

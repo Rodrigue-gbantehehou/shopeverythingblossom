@@ -71,8 +71,8 @@ export function OrderDetailPage({ id, locale, m, backHref, canManage, onUpdated 
           <dt>{m.orderStatus}</dt><dd><span className={`dash-badge dash-status-${paymentBadge[payment.status] ?? ""}`}>{paymentStatus(payment)}</span></dd>
           <dt>{m.createdAt}</dt><dd>{date(payment.createdAt)}</dd>
           {payment.channel && <><dt>{m.orderPaymentNetwork}</dt><dd>{payment.channelName?.[locale] ?? payment.channel}</dd></>}
-          {payment.ngnPerThousandXof && <><dt>{payment.status === "paid" ? m.orderPaymentNaira : m.orderPaymentNairaDue}</dt><dd>{money(payment.chargedMinor, payment.currency)}</dd>
-            <dt>{m.orderPaymentRate}</dt><dd>{m.orderPaymentRateValue.replace("{rate}", money(Math.round(Number(payment.ngnPerThousandXof) * 100), "NGN")).replace("{date}", payment.rateDate ? new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(payment.rateDate)) : "—")}</dd></>}
+          {payment.currency === "NGN" && <><dt>{payment.status === "paid" ? m.orderPaymentNaira : m.orderPaymentNairaDue}</dt><dd>{money(payment.chargedMinor, payment.currency)}</dd>
+            {payment.ngnPerThousandXof && <><dt>{m.orderPaymentRate}</dt><dd>{m.orderPaymentRateValue.replace("{rate}", money(Math.round(Number(payment.ngnPerThousandXof) * 100), "NGN")).replace("{date}", payment.rateDate ? new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(payment.rateDate)) : "—")}</dd></>}</>}
           <dt>{payment.provider === "feexpay" ? m.orderPaymentReference : m.orderPaymentProviderReference}</dt><dd>{payment.reference ?? "—"}</dd>
           {payment.refundDue && <><dt>{m.refundLabel}</dt><dd><span className="dash-badge dash-badge-warn">{m.refundDueBadge}</span></dd></>}
           {payment.refund && <><dt>{m.refundLabel}</dt><dd>{m.refundDone.replace("{amount}", money(payment.refund.amountMinor, payment.refund.currency)).replace("{date}", new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(payment.refund.refundedOn))).replace("{method}", refundMethodName(payment.refund.method, m))}{payment.refund.reference && <> · {payment.refund.reference}</>}</dd></>}

@@ -180,7 +180,7 @@ final class PaymentOrderService
             $total = $cartTotal;
             if ($total < 1) throw new PaymentCheckoutException('payment_amount_invalid', 'The payment total must be positive.', 409);
             $this->assertExpectedTotal($snapshot, $input->expectedTotalMinor);
-            $price = $this->price($total, $channel);
+            $price = $this->price($snapshot, $channel);
 
             $orderNumber = 'EB-'.(new \DateTimeImmutable())->format('ymd').'-'.strtoupper(bin2hex(random_bytes(4)));
             $order = new CustomerOrder($orderNumber, $email, $currency, $regularSubtotal, $total, $user, $locale);
@@ -285,7 +285,7 @@ final class PaymentOrderService
             $total = $totals['totalMinor'];
             if ($total < 1) throw new PaymentCheckoutException('payment_amount_invalid', 'The payment total must be positive.', 409);
             $this->assertExpectedTotal($snapshot, $input->expectedTotalMinor);
-            $price = $this->price($total, $input->feexPay->channel);
+            $price = $this->price($snapshot, $input->feexPay->channel);
 
             $note = 'The customer tried to pay this order again.'.($total === $order->getTotalMinor() ? '' : sprintf(' Total confirmed by the customer: %d F CFA instead of %d F CFA.', $total, $order->getTotalMinor()));
             $order->setSubtotalMinor($totals['subtotalMinor'])->setDiscountMinor($totals['discountMinor'])->setTotalMinor($total)->setStatus('pending')->addStatusHistory(new OrderStatusHistory('pending', $note));
@@ -388,14 +388,16 @@ final class PaymentOrderService
         return $phone;
     }
 
-    /** @return array{charge: int, rate: array{rate: int, date: \DateTimeImmutable}|null} */
-    private function price(int $total, ?string $channel): array
+    /** @param array<string, mixed> $snapshot @return array{charge: int, rate: array{rate: int, date: \DateTimeImmutable}|null} the rate is null when it was not used */
+    private function price(array $snapshot, ?string $channel): array
     {
+        $total = $snapshot['totalsByCurrency'][0]['totalMinor'];
         $network = FeexPayCatalog::network($channel);
         $isNigeria = $network !== null && $network['currency'] === NairaRateService::CURRENCY;
         $rate = $isNigeria ? $this->nairaRate->current() : null;
         if ($isNigeria && $rate === null) throw new PaymentCheckoutException('payment_method_unavailable', 'This payment method is not available.', 409);
-        $charge = $rate === null ? $total : NairaRateService::convert($total, $rate['rate']);
+        $naira = $rate === null ? null : NairaRateService::cartTotal($snapshot, $rate['rate']);
+        $charge = $naira['amount'] ?? $total;
         if ($network !== null && !FeexPayCatalog::acceptsAmount((string) $channel, $charge)) {
             throw new PaymentCheckoutException('payment_amount_out_of_range', 'This amount is outside the limits of the payment method.', 409);
         }
@@ -403,7 +405,7 @@ final class PaymentOrderService
             throw new PaymentCheckoutException('payment_amount_out_of_range', 'Online payments must be between 100 and 2,000,000 XOF.', 409);
         }
 
-        return ['charge' => $charge, 'rate' => $rate];
+        return ['charge' => $charge, 'rate' => ($naira['converted'] ?? false) ? $rate : null];
     }
 
     /** @param array{charge: int, rate: array{rate: int, date: \DateTimeImmutable}|null} $price @param array{code: string, name: string}|null $bank */
@@ -412,7 +414,7 @@ final class PaymentOrderService
         $network = FeexPayCatalog::network($channel);
         $isFeexPay = $provider === FeexPayProviderDefinition::CODE;
         $payment = new Payment($order, $provider, $price['charge'], $network['currency'] ?? $order->getCurrency());
-        $payment->setExchangeRate($price['rate']['rate'] ?? null, $price['rate']['date'] ?? null)->setBankDetails($bank === null ? null : ['bankCode' => $bank['code'], 'bankName' => $bank['name']]);
+        $payment->setOrderTotalMinor($order->getTotalMinor())->setExchangeRate($price['rate']['rate'] ?? null, $price['rate']['date'] ?? null)->setBankDetails($bank === null ? null : ['bankCode' => $bank['code'], 'bankName' => $bank['name']]);
         $payment->setIdempotencyKey($idempotencyKey)->setExpiresAt(new \DateTimeImmutable($isFeexPay && !in_array($network['flow'] ?? null, [FeexPayCatalog::REDIRECT, FeexPayCatalog::BANK_PAGE], true) ? '+15 minutes' : '+30 minutes'));
         if ($isFeexPay) $payment->setPayer($payerPhone, (string) $channel);
 

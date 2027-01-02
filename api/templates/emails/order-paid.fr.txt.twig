@@ -10,8 +10,8 @@
 {% endfor %}{% if discount %}Réduction : -{{ discount }}
 {% endif %}{{ converted_amount ? 'Total' : 'Total payé' }} : {{ total }}
 {% if converted_amount %}Payé en nairas : {{ converted_amount }}
-Taux utilisé : {{ converted_rate }}
-{% if converted_fees %}dont frais de paiement : {{ converted_fees }}
+{% if converted_rate %}Taux utilisé : {{ converted_rate }}
+{% endif %}{% if converted_fees %}dont frais de paiement : {{ converted_fees }}
 {% endif %}{% endif %}{% if network %}Payé avec {{ network }}
 {% endif %}
 

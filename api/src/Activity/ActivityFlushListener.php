@@ -71,8 +71,9 @@ final readonly class ActivityFlushListener
             if (is_object($before) && !$before instanceof \DateTimeInterface) $before = self::label($before);
             if (is_object($after) && !$after instanceof \DateTimeInterface) $after = self::label($after);
             // A translation can be removed and added again in one save: that is one change.
+            [$kind, $ownCurrency] = [...explode(':', $kind), null];
             $known = $line['changes'][$field.$suffix] ?? [null, null, null];
-            $line['changes'][$field.$suffix] = [$kind, $known[1] ?? $before, $known[2] ?? $after, method_exists($entity, 'getCurrency') && $kind === 'money' ? $entity->getCurrency() : ($kind === 'money' ? 'XOF' : null)];
+            $line['changes'][$field.$suffix] = [$kind, $known[1] ?? $before, $known[2] ?? $after, $kind !== 'money' ? null : $ownCurrency ?? (method_exists($entity, 'getCurrency') ? $entity->getCurrency() : 'XOF')];
         }
     }
 
